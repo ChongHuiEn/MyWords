@@ -30,7 +30,8 @@ public class CommunicationRules
                 || "WRONG_MEANING".equals(reasonCode)
                 || "WRONG_TONE".equals(reasonCode)
                 || "WRONG_PERSON_CONTEXT".equals(reasonCode)
-                || "OTHER_UNSURE".equals(reasonCode);
+                || "OTHER_UNSURE".equals(reasonCode)
+                || "UNNATURAL".equals(reasonCode); // D11: "sounds unnatural"
     }
 
     public static boolean hasText(String value)

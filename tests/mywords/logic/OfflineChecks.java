@@ -1,6 +1,10 @@
 package mywords.logic;
 
+import mywords.ai.GenerationRequest;
+import mywords.ai.PromptBuilder;
 import mywords.ai.StyleExamples;
+import mywords.model.Feedback;
+import mywords.model.Phrase;
 import mywords.model.Codes;
 import mywords.model.Suggestion;
 
@@ -44,6 +48,14 @@ public class OfflineChecks
         check(examples.length == 2 && !examples[0][0].contains("tapau") && !examples[1][0].contains("tapau"),
                 "style examples avoid sharing content words with the current keywords");
         check(StyleExamples.pick("Simple Chinese", "回家")[0][1].matches(".*[\\u4e00-\\u9fff].*"), "Chinese style uses Chinese examples");
+
+        // D12: personal dictionary words reach the prompt and help the offline phrasebook.
+        String prompt = new PromptBuilder().build(new GenerationRequest("R6", "P1", "CP1", "FAMILY", "Boboi, come",
+                "Casual rojak", "Warm", true, new Phrase[0], new Feedback[0], new String[] {"Boboi = my youngest son"}));
+        check(prompt.contains("Boboi = my youngest son"), "a personal word meaning is added to the prompt");
+        Suggestion[] tea = offline.offline("R7", "teh O", "teh O tea without milk", "", new Suggestion[0]);
+        check(tea[0].getText().contains("tea") && "Teh O.".equals(tea[tea.length - 1].getText()),
+                "a personal meaning finds the right built-in sentence, the own words stay unchanged");
 
         System.out.println("Offline and on-topic checks passed: " + passed);
     }

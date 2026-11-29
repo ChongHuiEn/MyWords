@@ -42,6 +42,9 @@
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
   <symbol id="logo" viewBox="0 0 32 32"><path d="M6 4h20a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H14l-6 5v-5H6a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z" fill="currentColor"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M10 11v4M14 9v8M18 11.5v3M22 10v6"/></g></symbol>
 </svg>
@@ -93,6 +96,7 @@
     </div>
     <div class="dr-group">
       <h3 data-t="grpMine">Mine</h3>
+      <button class="dr-item" type="button" data-go="dashboard"><svg class="ico"><use href="#i-chart"/></svg><span data-t="navDashboard">My MyWords</span></button>
       <button class="dr-item" type="button" data-go="phrases"><svg class="ico"><use href="#i-star"/></svg><span data-t="navPhrases">Saved sentences</span></button>
       <button class="dr-item" type="button" data-go="people"><svg class="ico"><use href="#i-people"/></svg><span data-t="navPeople">People I talk to</span></button>
       <button class="dr-item" type="button" data-go="words"><svg class="ico"><use href="#i-grid"/></svg><span data-t="navWords">My quick words</span></button>
@@ -250,6 +254,40 @@
         <div class="head"><h1 class="t-display" data-t="wordsTitle">My quick words</h1><p class="t-sub" data-t="wordsSub">Your own picture buttons on the home screen.</p></div>
         <div class="list" id="word-list"></div>
         <button class="btn btn-go btn-wide" type="button" data-action="add-word" style="margin-top:16px"><svg class="ico"><use href="#i-plus"/></svg><span data-t="addWord">Add a quick word</span></button>
+      </section>
+
+      <!-- 10. DASHBOARD (D12): progress, personal dictionary, privacy controls -->
+      <section class="screen" data-screen="dashboard">
+        <div class="head"><h1 class="t-display" data-t="dashTitle">My MyWords</h1><p class="t-sub" data-t="dashSub">How MyWords is helping, and what it keeps.</p></div>
+        <div class="stat-grid" id="stat-grid"></div>
+        <div class="panel">
+          <h2 class="t-title" data-t="whyNotTitle">Why suggestions were not right</h2>
+          <div id="reason-bars" class="bars"></div>
+        </div>
+        <div class="panel">
+          <h2 class="t-title"><svg class="ico" style="vertical-align:-5px"><use href="#i-book"/></svg> <span data-t="dictTitle">My words</span></h2>
+          <p class="t-sub" data-t="dictSub">Words only you use and what they mean, like “Boboi = my youngest son”.</p>
+          <div class="list" id="dict-list"></div>
+          <form id="dict-form" class="dict-form">
+            <input class="input" name="term" maxlength="40" required data-ph="dictTerm" placeholder="Word" />
+            <input class="input" name="meaning" maxlength="120" required data-ph="dictMeaning" placeholder="What it means" />
+            <button class="btn btn-go" type="submit"><svg class="ico"><use href="#i-plus"/></svg><span data-t="add">Add</span></button>
+          </form>
+        </div>
+        <div class="panel">
+          <h2 class="t-title"><svg class="ico" style="vertical-align:-5px"><use href="#i-shield"/></svg> <span data-t="privacyTitle">Privacy and control</span></h2>
+          <button class="dr-item" type="button" id="dash-ai"><svg class="ico"><use href="#i-cloud"/></svg><span data-t="aiSharing">AI suggestions</span><span class="switch"></span></button>
+          <p class="t-sub" id="privacy-stored"></p>
+          <p class="t-sub" id="privacy-shared"></p>
+          <div class="dash-links">
+            <button class="btn btn-soft" type="button" data-go="phrases"><svg class="ico"><use href="#i-star"/></svg><span data-t="navPhrases">Saved sentences</span></button>
+            <button class="btn btn-soft" type="button" data-go="feedback"><svg class="ico"><use href="#i-learn"/></svg><span data-t="navFeedback">What MyWords learned</span></button>
+          </div>
+          <div class="dash-links">
+            <button class="btn btn-soft" type="button" id="reset-stats" data-t="resetStats">Reset the numbers</button>
+            <button class="btn btn-stop" type="button" id="forget-all" data-t="forgetAll">Delete everything MyWords learned</button>
+          </div>
+        </div>
       </section>
 
       <!-- 9. FEEDBACK -->

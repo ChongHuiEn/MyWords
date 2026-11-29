@@ -30,6 +30,7 @@ final class BrowserApp {
     private static final String DEMO_EMAIL = "demo@mywords.app";
     private static final String[] TOPICS = {"Toilet", "Eat or Drink", "Healthcare", "Comfort", "Others"};
     private static final String[] CATEGORIES = {"Family", "Friends", "Healthcare", "Others"};
+    private static final int MAX_WORDS = 50;
     private static final String[] REJECT_REASONS = {"WRONG_MEANING", "WRONG_TONE", "WRONG_PERSON_CONTEXT", "OTHER_UNSURE", "UNNATURAL"};
     private final AppController controller;
     private final FileManager files;
@@ -169,6 +170,10 @@ final class BrowserApp {
             case "password" -> password(profile, form);
             case "partner-add", "partner-edit", "partner-delete" -> partnerAction(action, profile, form);
             case "call-target" -> callTarget(profile, form);
+            case "word-add", "word-delete" -> wordAction(action, profile, form);
+            case "stats" -> stats(profile.getProfileId());
+            case "stats-reset" -> { resetStats(profile.getProfileId()); yield stats(profile.getProfileId()); }
+            case "forget-learning" -> forgetLearning(profile);
             case "need-add", "need-edit", "need-delete" -> needAction(action, profile, form);
             case "suggest" -> suggestions(profile, form, session);
             case "decision" -> decision(profile, form, session);
@@ -304,6 +309,124 @@ final class BrowserApp {
         return userReply(id);
     }
 
+    /* ---------------- D12: personal dictionary ---------------- */
+
+    private String wordAction(String action, CommunicationProfile profile, BrowserForm form)
+            throws IOException, InvalidInputException, StorageFullException {
+        String id = profile.getProfileId();
+        if ("word-delete".equals(action)) {
+            records.remove("WORD", id, form.text("word", 32, true));
+            return userReply(id);
+        }
+        if (records.list("WORD", id, MAX_WORDS).length >= MAX_WORDS) {
+            throw new StorageFullException("The personal dictionary can hold up to " + MAX_WORDS + " words.");
+        }
+        String term = form.text("term", 40, true);
+        String meaning = form.text("meaning", 120, true);
+        records.put("WORD", id, BrowserRecords.token(), term, meaning);
+        return userReply(id);
+    }
+
+    /** Dictionary entries whose word appears in the keywords, as "word = meaning". Others are never sent. */
+    private String[] personalWordsIn(String profileId, String keywords) {
+        String[][] words = records.list("WORD", profileId, MAX_WORDS);
+        String padded = " " + normalise(keywords) + " ";
+        String[] found = new String[words.length];
+        int count = 0;
+        for (String[] word : words) {
+            String term = normalise(word[3]);
+            if (term.isEmpty()) continue;
+            if (hasChinese(term) ? keywords.contains(word[3].trim()) : padded.contains(" " + term + " ")) {
+                found[count++] = word[3].trim() + " = " + word[4].trim();
+            }
+        }
+        return java.util.Arrays.copyOf(found, count);
+    }
+
+    private static boolean hasChinese(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            if (Character.UnicodeScript.of(text.charAt(i)) == Character.UnicodeScript.HAN) return true;
+        }
+        return false;
+    }
+
+    private static String normalise(String text) {
+        return text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+
+    /* ---------------- D12: usage numbers (counts only, never any words) ---------------- */
+
+    private static final int STAT_REQUESTS = 3, STAT_AI = 4, STAT_OFFLINE = 5, STAT_USED = 6,
+            STAT_FIRST = 7, STAT_EDITED = 8, STAT_REJECTED = 9;
+    private static final String[] STAT_NAMES = {"requests", "ai", "offline", "used", "firstChoice", "edited", "rejected"};
+
+    private void bump(String profileId, int... columns) throws IOException, StorageFullException {
+        String[] row = records.get("STATS", profileId, profileId);
+        if (row == null) row = new String[] {"STATS", profileId, profileId, "0", "0", "0", "0", "0", "0", "0"};
+        for (int column : columns) row[column] = String.valueOf(number(row[column]) + 1);
+        records.put(row);
+    }
+
+    private void bumpReason(String profileId, String reason) throws IOException, StorageFullException {
+        String[] row = records.get("STATR", profileId, profileId);
+        if (row == null) row = new String[] {"STATR", profileId, profileId, "0", "0", "0", "0", "0"};
+        for (int i = 0; i < REJECT_REASONS.length; i++) {
+            if (REJECT_REASONS[i].equals(reason)) row[3 + i] = String.valueOf(number(row[3 + i]) + 1);
+        }
+        records.put(row);
+    }
+
+    private static int number(String value) {
+        try { return value == null || value.isEmpty() ? 0 : Integer.parseInt(value); } catch (NumberFormatException e) { return 0; }
+    }
+
+    private String stats(String profileId) {
+        String[] row = records.get("STATS", profileId, profileId);
+        String[] reasons = records.get("STATR", profileId, profileId);
+        StringBuilder json = new StringBuilder("{\"stats\":{");
+        for (int i = 0; i < STAT_NAMES.length; i++) {
+            if (i > 0) json.append(',');
+            json.append(quote(STAT_NAMES[i])).append(':').append(row == null ? 0 : number(row[3 + i]));
+        }
+        json.append(",\"reasons\":{");
+        for (int i = 0; i < REJECT_REASONS.length; i++) {
+            if (i > 0) json.append(',');
+            json.append(quote(REJECT_REASONS[i])).append(':').append(reasons == null ? 0 : number(reasons[3 + i]));
+        }
+        json.append("},\"words\":").append(records.list("WORD", profileId, MAX_WORDS).length);
+        int phrases = 0, feedback = 0, shared = 0;
+        try {
+            for (ConversationPartner partner : files.getPartners(profileId)) {
+                for (Phrase phrase : files.getPhrases(profileId, partner.getPartnerId())) { phrases++; if (phrase.isAllowAIReuse()) shared++; }
+                for (Feedback item : files.getFeedback(profileId, partner.getPartnerId())) { feedback++; if (item.isAllowAIReuse()) shared++; }
+            }
+        } catch (InvalidInputException e) {
+            // counts stay at what was found
+        }
+        return json.append(",\"phrases\":").append(phrases).append(",\"feedback\":").append(feedback)
+                .append(",\"shared\":").append(shared).append("}}").toString();
+    }
+
+    private void resetStats(String profileId) throws IOException {
+        records.remove("STATS", profileId, profileId);
+        records.remove("STATR", profileId, profileId);
+    }
+
+    /** Deletes saved sentences, learned feedback, personal words and the numbers. People and settings stay. */
+    private String forgetLearning(CommunicationProfile profile) throws IOException, InvalidInputException, StorageFullException {
+        String id = profile.getProfileId();
+        for (ConversationPartner partner : files.getPartners(id)) {
+            for (Phrase phrase : files.getPhrases(id, partner.getPartnerId())) files.deletePhrase(id, phrase.getPhraseId());
+            for (Feedback item : files.getFeedback(id, partner.getPartnerId())) {
+                files.deleteFeedback(id, item.getFeedbackId());
+                records.remove("REASON", id, item.getFeedbackId());
+            }
+        }
+        for (String[] word : records.list("WORD", id, MAX_WORDS)) records.remove("WORD", id, word[2]);
+        resetStats(id);
+        return userReply(id);
+    }
+
     private User owner(CommunicationProfile profile) throws InvalidInputException {
         for (User user : files.getUsers()) {
             if (user.getUserId().equals(profile.getOwnerUserId()) && "COMMUNICATOR".equals(user.getTypeCode())) {
@@ -321,7 +444,10 @@ final class BrowserApp {
         String keywords = form.text("keywords", CommunicationRules.MAX_KEYWORDS_LENGTH, true);
         controller.selectSession(owner(profile), profile.getProfileId(), partner.getPartnerId());
         RequestSnapshot ticket = controller.captureRequest(keywords);
+        ticket.setPersonalWords(personalWordsIn(profile.getProfileId(), keywords)); // D12: only words the communicator just used
         Suggestion[] results = controller.requestSuggestions(ticket);
+        boolean usedAI = results.length > 0 && Codes.SOURCE_AI.equals(results[0].getSourceCode());
+        bump(profile.getProfileId(), STAT_REQUESTS, usedAI ? STAT_AI : STAT_OFFLINE);
         session.requestId = BrowserRecords.token();
         session.choices = results;
         session.rejected = new boolean[results.length];
@@ -364,6 +490,14 @@ final class BrowserApp {
             files.recordDecision(feedback, saved);
             if (!detail.isEmpty()) records.put("REASON", profile.getProfileId(), feedback.getFeedbackId(), detail);
         } else if (saved != null) files.savePhrase(saved);
+        if (reject) {
+            bump(profile.getProfileId(), STAT_REJECTED);
+            bumpReason(profile.getProfileId(), form.get("reason"));
+        } else if ("EDIT".equals(type)) {
+            bump(profile.getProfileId(), STAT_USED, STAT_EDITED);
+        } else {
+            bump(profile.getProfileId(), index == 0 ? new int[] {STAT_USED, STAT_FIRST} : new int[] {STAT_USED});
+        }
         if (reject) {
             session.rejected[index] = true; // keep the other suggestions so the communicator can still pick one
         } else {
@@ -505,6 +639,14 @@ final class BrowserApp {
         appendNeeds(user, profileId);
         String[] call = records.get("CALL", profileId, profileId);
         user.append(",\"callTarget\":").append(quote(call == null ? "" : call[3]));
+        user.append(",\"words\":[");
+        String[][] words = records.list("WORD", profileId, MAX_WORDS);
+        for (int i = 0; i < words.length; i++) {
+            if (i > 0) user.append(',');
+            user.append("{\"id\":").append(quote(words[i][2])).append(",\"term\":").append(quote(words[i][3]))
+                    .append(",\"meaning\":").append(quote(words[i][4])).append('}');
+        }
+        user.append(']');
         return user.append('}').append(extra).append('}').toString();
     }
 

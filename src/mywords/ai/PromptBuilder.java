@@ -50,10 +50,21 @@ public class PromptBuilder
         addData(prompt, "Language style", request.getLanguageStyle());
         addData(prompt, "Partner tone", request.getPreferredTone());
         appendStyleExamples(prompt, request);
+        appendPersonalWords(prompt, request);
         appendPhrases(prompt, request);
         appendFeedback(prompt, request);
         addData(prompt, "Current keywords", request.getKeywords());
         return prompt.toString();
+    }
+
+    /** D12: the communicator's own words and what they mean, only for words in the current keywords. */
+    private void appendPersonalWords(StringBuilder prompt, GenerationRequest request)
+    {
+        String[] words = request.getPersonalWords();
+        for (int i = 0; i < words.length; i++)
+        {
+            addData(prompt, "Personal word meaning (keep the communicator's word)", words[i]);
+        }
     }
 
     /** Two curated fictional examples of natural wording for the selected style (D11). */

@@ -63,6 +63,12 @@ public class OfflineSuggestions
     /** Saved phrases first, then built-in phrases, then the keywords themselves (always last). */
     public Suggestion[] offline(String requestId, String keywords, String languageStyle, Suggestion[] saved)
     {
+        return offline(requestId, keywords, keywords, languageStyle, saved);
+    }
+
+    /** D12: matchText may add personal-dictionary meanings so "teh O = tea" also finds the tea sentence. */
+    public Suggestion[] offline(String requestId, String keywords, String matchText, String languageStyle, Suggestion[] saved)
+    {
         if (!CommunicationRules.hasText(requestId) || !CommunicationRules.isValidKeywords(keywords))
         {
             return new Suggestion[0];
@@ -77,7 +83,7 @@ public class OfflineSuggestions
             }
         }
         int column = column(keywords, languageStyle);
-        int[] order = ranked(keywords);
+        int[] order = ranked(matchText == null ? keywords : matchText);
         for (int i = 0; i < order.length && count < MAX_CHOICES - 1; i++)
         {
             String text = PHRASEBOOK[order[i]][column];

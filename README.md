@@ -26,7 +26,7 @@ Voice input uses the browser's speech recognition (Chrome or Edge, microphone al
 
 For ILMU or another approved provider, copy `config.example.txt` to local `config.txt` and fill in the HTTPS Chat Completions endpoint, the model, and the key. Use fictional keywords. The browser sends its request to Java, and Java keeps the provider key and writes displayed replies to `data/ai_log.txt`.
 
-The AI returns one to three sentences that the keywords support. Without internet or AI, MyWords still offers saved sentences, ready-made everyday sentences and the user's own words (decision D11). The big **Call** button never needs AI or internet: add a phone number to a person under **People** and, on a phone, it opens the dialler directly.
+The AI returns one to three sentences that the keywords support. Without internet or AI, MyWords still offers saved sentences, ready-made everyday sentences and the user's own words (decision D11). The **My MyWords** page shows how MyWords is helping (counts only), keeps a personal dictionary such as "Boboi = my youngest son", and lets the user switch AI off or delete everything MyWords learned (decision D12). The big **Call** button never needs AI or internet: add a phone number to a person under **People** and, on a phone, it opens the dialler directly.
 
 `mywords.css` is plain hand-written CSS (no build step). Fonts load from Google Fonts when online and fall back to system fonts offline.
 
