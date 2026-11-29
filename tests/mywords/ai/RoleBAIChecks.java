@@ -162,20 +162,22 @@ public class RoleBAIChecks
         String checkPlan = option("CHECK_PLAN", "Are we having yumcha with Ah Ma tomorrow?");
         String wish = option("EXPRESS_WISH", "I feel like yumcha with Ah Ma tomorrow.");
         expectAI(() -> parser.parseCandidates("[\"Jom yumcha later?\"]"), "old short response is refused");
-        expectAI(() -> parser.parseCandidates("[" + invite + "]"), "one meaning is refused");
-        expectAI(() -> parser.parseCandidates("[" + invite + "," + checkPlan + "]"), "two meanings are refused");
+        // D11: one to three sentences are accepted, so the AI never has to invent extra meanings.
+        check(parser.parseCandidates("[" + invite + "]").length == 1, "one supported sentence is accepted");
+        check(parser.parseCandidates("[" + invite + "," + checkPlan + "]").length == 2, "two sentences are accepted");
         expectAI(() -> parser.parseCandidates("[]"), "model reports insufficient context");
         check(parser.parseCandidates("[" + invite + "," + checkPlan + "," + wish + "]").length == 3,
                 "three different labeled interpretations are accepted");
-        expectAI(() -> parser.parseCandidates("[" + invite + "," + wish + ","
-                + option("INVITE", "How about yumcha with Ah Ma tomorrow?") + "]"), "repeated intent is refused");
+        check(parser.parseCandidates("[" + invite + "," + wish + ","
+                + option("INVITE", "How about yumcha with Ah Ma tomorrow?") + "]").length == 3,
+                "a second wording with the same intent is accepted");
         expectAI(() -> parser.parseCandidates("[" + invite + "," + wish + ","
                 + option("MADE_UP", "Are we having yumcha with Ah Ma tomorrow?") + "]"), "unknown intent is refused");
         for (String repeat : new String[] {"jom yumcha with Ah Ma tomorrow!",
                 "Jom yumcha with Ah Ma tomorrow, okay?", "Jom yumcha with Ah Ma tomorrow lah?"})
         {
-            expectAI(() -> parser.parseCandidates("[" + invite + "," + wish + ","
-                    + option("CHECK_PLAN", repeat) + "]"), "cosmetic changes do not make a distinct option");
+            check(parser.parseCandidates("[" + invite + "," + wish + ","
+                    + option("CHECK_PLAN", repeat) + "]").length == 2, "a cosmetic copy is dropped, not shown twice");
         }
         String[] candidates = parser.parseCandidates(parser.extractContent(ENVELOPE));
         check(candidates.length == 3, "extracts three candidates");
@@ -290,21 +292,28 @@ public class RoleBAIChecks
             expectAI(() -> malformed.generateSuggestions(request(true, new Phrase[0], new Feedback[0])), "bad provider reply");
             check(Files.notExists(log), "malformed reply is never logged");
             Suggestion[] suggestions = ai.generateSuggestions(request(true, new Phrase[0], new Feedback[0]));
-            check(suggestions.length == 3 && Codes.SOURCE_AI.equals(suggestions[0].getSourceCode()), "three AI suggestions");
+            // D11: "Boleh tapau nasi lemak" shares no word with "tomorrow, Ah Ma, yum cha", so it is dropped as off-topic.
+            check(suggestions.length == 2 && Codes.SOURCE_AI.equals(suggestions[0].getSourceCode())
+                    && suggestions[0].getText().contains("yum cha"), "the off-topic AI sentence is dropped");
             String logText = Files.readString(log);
-            check(logText.split("\\R").length == 4 && logText.contains(suggestions[2].getText()), "all three logged before return");
+            check(logText.split("\\R").length == 3 && logText.contains(suggestions[1].getText())
+                    && !logText.contains("tapau"), "only the shown sentences are logged before return");
             check(!logText.contains("tomorrow, Ah Ma, yum cha"), "raw prompt stays out of log");
             StubAI repeated = new StubAI(new FileManager(folder.toString()), ENVELOPE.replace(quoteFixture(CONTENT),
                     quoteFixture("[" + option("INVITE", "Jom yumcha later, okay?") + ","
                             + option("CHECK_PLAN", "Jom yumcha later, alright?") + ","
                             + option("EXPRESS_WISH", "I feel like yumcha later.") + "]")));
-            AIServiceException repeatedError = expectAI(
-                    () -> repeated.generateSuggestions(request(true, new Phrase[0], new Feedback[0])), "repeat replies");
-            check(repeatedError.getMessage().contains("more keywords") && Files.readString(log).equals(logText),
-                    "repeated suggestions give retry guidance and write no log rows");
+            Suggestion[] withoutCopies = repeated.generateSuggestions(request(true, new Phrase[0], new Feedback[0]));
+            check(withoutCopies.length == 2, "cosmetic copies are removed instead of shown twice");
+            logText = Files.readString(log);
+            StubAI empty = new StubAI(new FileManager(folder.toString()), ENVELOPE.replace(quoteFixture(CONTENT), quoteFixture("[]")));
+            AIServiceException emptyError = expectAI(
+                    () -> empty.generateSuggestions(request(true, new Phrase[0], new Feedback[0])), "empty reply");
+            check(emptyError.getMessage().contains("more keywords") && Files.readString(log).equals(logText),
+                    "an empty reply gives retry guidance and writes no log rows");
             GenerationRequest defaultStyle = new GenerationRequest("REQ-test", "P-test", "CP-test",
                     "FAMILY", "kopi", "", "", true, new Phrase[0], new Feedback[0]);
-            check(ai.generateSuggestions(defaultStyle).length == 3, "blank optional preferences work");
+            check(ai.generateSuggestions(defaultStyle).length >= 1, "blank optional preferences work");
 
             // Leave room for one reply row but too little for all three.
             long nearCapacity = FileManager.MAX_LOG_BYTES - 120;
@@ -396,7 +405,7 @@ public class RoleBAIChecks
         }
 
         Suggestion[] current = app.requestSuggestions(app.captureRequest("speak now"));
-        check(current.length == 3 && Codes.SOURCE_AI.equals(current[0].getSourceCode()) && ai.calls == 1,
+        check(current.length >= 1 && Codes.SOURCE_AI.equals(current[0].getSourceCode()) && ai.calls == 1,
                 "a current consented click reaches the mock provider once");
     }
 

@@ -8,7 +8,7 @@ import mywords.model.Codes;
 
 public class AIResponseParser
 {
-    private static final int REQUIRED_CANDIDATES = 3;
+    private static final int MAX_CANDIDATES = 3;
     private static final String[] INTENTS = {"INVITE", "CHECK_PLAN", "EXPRESS_WISH", "REQUEST_ACTION",
             "ASK_DETAIL", "ASK_PERMISSION", "OFFER_HELP", "GIVE_INFORMATION", "EXPRESS_FEELING",
             "ACCEPT", "DECLINE"};
@@ -43,19 +43,24 @@ public class AIResponseParser
         return text;
     }
 
+    /**
+     * Accepts one to three sentences (decision D11). When the keywords only support one meaning,
+     * the AI may give one meaning in up to three wordings instead of inventing new meanings.
+     * Cosmetic copies (same words, different punctuation or a closing "lah") are dropped.
+     */
     public String[] parseCandidates(String content) throws AIServiceException
     {
         Cursor array = new Cursor(unwrapCodeFence(content));
         array.expect('[');
-        String[] candidates = new String[REQUIRED_CANDIDATES];
-        String[] intents = new String[REQUIRED_CANDIDATES];
-        for (int i = 0; i < candidates.length; i++)
+        String[] candidates = new String[MAX_CANDIDATES];
+        int count = 0;
+        if (array.take(']'))
         {
-            if (array.take(']'))
-            {
-                array.requireEnd();
-                throw notEnoughMeanings();
-            }
+            array.requireEnd();
+            throw notEnoughMeanings(); // [] means the model found no supported sentence
+        }
+        for (int i = 0; i < MAX_CANDIDATES; i++)
+        {
             String item = array.readValue();
             String intent = stringMember(item, "intent");
             String rawText = stringMember(item, "text");
@@ -65,25 +70,31 @@ public class AIResponseParser
                 throw badResponse();
             }
             String wording = comparableWording(text);
-            for (int j = 0; j < i; j++)
+            boolean copy = false;
+            for (int j = 0; j < count; j++)
             {
-                if (intent.equals(intents[j]) || wording.equals(comparableWording(candidates[j])))
+                if (wording.equals(comparableWording(candidates[j])))
                 {
-                    throw notEnoughMeanings();
+                    copy = true;
                 }
             }
-            intents[i] = intent;
-            candidates[i] = text;
-            if (i < candidates.length - 1 && !array.take(','))
+            if (!copy)
             {
-                array.expect(']');
-                array.requireEnd();
-                throw notEnoughMeanings();
+                candidates[count++] = text;
             }
+            if (array.take(']'))
+            {
+                array.requireEnd();
+                String[] result = new String[count];
+                for (int j = 0; j < count; j++)
+                {
+                    result[j] = candidates[j];
+                }
+                return result;
+            }
+            array.expect(',');
         }
-        array.expect(']');
-        array.requireEnd();
-        return candidates;
+        throw badResponse(); // more than three items
     }
 
     static String intentCodes()
@@ -191,7 +202,7 @@ public class AIResponseParser
 
     private static AIServiceException notEnoughMeanings()
     {
-        return new AIServiceException("Could not find three different meanings. Add more keywords or try again.");
+        return new AIServiceException("Could not make a sentence from these words. Add more keywords or try again.");
     }
 
     private static class Cursor

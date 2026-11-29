@@ -52,6 +52,19 @@ final class BrowserRecords {
         return java.util.Arrays.copyOf(matches, matchesCount);
     }
 
+    /** All records of one type for one profile (D12: personal words). */
+    String[][] list(String type, String profileId, int max) {
+        String[][] matches = new String[max][];
+        int matchesCount = 0;
+        for (int i = 0; i < count; i++) {
+            String[] record = records[i];
+            if (type.equals(record[0]) && record[1].equals(profileId) && matchesCount < max) {
+                matches[matchesCount++] = record.clone();
+            }
+        }
+        return java.util.Arrays.copyOf(matches, matchesCount);
+    }
+
     void put(String... values) throws IOException, StorageFullException {
         int index = index(values[0], values[1], values[2]);
         if (index < 0 && count == MAX_RECORDS) {

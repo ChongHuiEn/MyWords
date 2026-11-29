@@ -14,6 +14,7 @@ public class RequestSnapshot
     private final String keywords; //已经 trim 过
     private final boolean aiSharingAtClick; //按下时 profile 有没有同意 AI 分享
     private String resultMessage = ""; //结果说明 (例如为什么没用 AI),只有 controller 会写
+    private String[] personalWords = new String[0]; //D12: 个人词典里跟这次关键词有关的词,格式 "词 = 意思"
     public RequestSnapshot(String requestId, int sessionVersion, String profileId, String partnerId, String keywords, boolean aiSharingAtClick)
     {
         this.requestId = requestId;
@@ -50,6 +51,14 @@ public class RequestSnapshot
     public synchronized String getResultMessage()
     {
         return resultMessage;
+    }
+    public synchronized String[] getPersonalWords()
+    {
+        return personalWords.clone(); //给 copy,外面改不到里面的 array
+    }
+    public synchronized void setPersonalWords(String[] words) //D12: browser 在送出前放进去 (只放跟关键词有关的词)
+    {
+        personalWords = words == null ? new String[0] : words.clone();
     }
     synchronized void setResultMessage(String message) //没写 public = 只有同一个 package (mywords.app) 的 AppController 能改
     {
