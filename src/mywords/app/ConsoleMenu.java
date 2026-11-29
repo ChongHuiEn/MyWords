@@ -22,7 +22,7 @@ import mywords.ui.ReportGenerator;
 public class ConsoleMenu
 {
     // Owner: Role A. Scanner 文字菜单: 只负责"问问题 + 显示结果",所有规则都交给 AppController / FileManager / FeedbackManager
-    // 和 Swing 画面用同一套后端,所以两边存的资料完全一样
+    // The Scanner menu and HTML GUI use the same core Java backend.
     private final AppController controller;
     private final FileManager fileManager;
     private final Scanner input;
@@ -276,7 +276,10 @@ public class ConsoleMenu
         }
         for (int i = 0; i < suggestions.length; i++) //列出候选句,标明是 AI 还是 saved phrase,不预先选任何一个
         {
-            String label = Codes.SOURCE_AI.equals(suggestions[i].getSourceCode()) ? "[AI suggestion]" : "[Saved phrase]";
+            String source = suggestions[i].getSourceCode();
+            String label = Codes.SOURCE_AI.equals(source) ? "[AI suggestion]" //D11: 四种来源都要标清楚
+                    : Codes.SOURCE_BUILTIN.equals(source) ? "[Ready-made sentence]"
+                    : Codes.SOURCE_KEYWORDS.equals(source) ? "[Your own words]" : "[Saved phrase]";
             System.out.println((i + 1) + ". " + label + " " + suggestions[i].getText());
         }
         System.out.println("0. None of these");

@@ -20,7 +20,7 @@ Proposed screens: home/profile selection, profile/preferences, context and keywo
 2. Enter or choose keywords; allow a message to be composed manually without AI.
 3. Review what may be sent to the AI service. If AI sharing is off, use saved phrases or manual composition.
 4. Retrieve a bounded set of relevant, explicitly permitted memories for this profile and context.
-5. Request three distinct candidate sentences. A timeout, unavailable key, malformed response or other AI failure leads to saved-phrase/manual fallback.
+5. Request one to three candidate sentences that the keywords support (D11). A timeout, unavailable key, malformed response or other AI failure leads to the offline layers: saved phrases, built-in everyday sentences, then the user's own keywords.
 6. Present candidates as possibilities. The user may approve one, edit then confirm, reject with an optional reason, or choose “none of these.” Never auto-select the first candidate.
 7. Treat message confirmation separately from permission to save and reuse it. “Use once” must remain possible.
 8. If permitted, save the confirmed expression and/or explicit feedback; reload permitted records after restart. An edited sentence requires a fresh confirmation.
@@ -70,7 +70,7 @@ These fictional examples are shared build and acceptance scenarios for A, B, C a
 | `tomorrow, Ah Ma, yum cha` | Casual mixed language, Family | `Tomorrow I want to yum cha with Ah Ma.` Keep the familiar terms where they fit. |
 | `nurse, speak, now` | Formal English, Healthcare | `Could I speak with a nurse now?` Follow the chosen style and avoid inventing symptoms or adding advice. |
 
-A checks that saved wording survives restart unchanged and is available offline. B implements the matching prompt behavior (profile `languageStyle`, partner `preferredTone`, context, keywords) and keeps the three-suggestion response contract. C keeps retrieval and fallback free of normalization or translation. D passes the entered words unchanged, lets the user edit before approval, runs the same cases across the GUI, generation and save/reload flow, and records what happened.
+A checks that saved wording survives restart unchanged and is available offline. B implements the matching prompt behavior (profile `languageStyle`, partner `preferredTone`, context, keywords) and keeps the one-to-three-suggestion response contract (D11). C keeps retrieval and fallback free of normalization or translation. D passes the entered words unchanged, lets the user edit before approval, runs the same cases across the GUI, generation and save/reload flow, and records what happened.
 
 ## Innovation hypothesis and evidence limits
 

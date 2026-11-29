@@ -11,6 +11,7 @@ import mywords.exception.AIServiceException;
 import mywords.exception.InvalidInputException;
 import mywords.exception.StorageFullException;
 import mywords.logic.MemoryManager;
+import mywords.logic.OfflineSuggestions;
 import mywords.logic.SuggestionService;
 import mywords.model.CommunicationProfile;
 import mywords.model.Communicator;
@@ -28,6 +29,7 @@ public class AppController
     private final AIHelper aiHelper;
     private final MemoryManager memoryManager;
     private final SuggestionService suggestionService;
+    private final OfflineSuggestions offlineSuggestions = new OfflineSuggestions(); //D11: 离线第 3、4 层 (内建句子库 + 原本的关键词)
     private User activeUser; //现在是谁在用 (注意: 选 profile 不是安全登录)
     private String activeProfileId;
     private String activePartnerId;
@@ -216,12 +218,12 @@ public class AppController
     }
     public synchronized RequestSnapshot captureRequest(String keywords) throws InvalidInputException
     {
-        // 在按下按钮的那一刻 (Swing 的 thread) 调用: 把关键词、session、AI 同意 一起拍成快照
+        // Capture the keywords, conversation and AI consent together.
         if (activeUser == null || activeProfileId == null || activePartnerId == null) //没选 session
         {
             throw new InvalidInputException("Please choose a profile and conversation partner first.");
         }
-        if (keywords == null || keywords.trim().isEmpty()) //关键词不能空 (Role D 的 InputValidator 也会先检查)
+        if (keywords == null || keywords.trim().isEmpty())
         {
             throw new InvalidInputException("Please enter at least one keyword.");
         }
@@ -238,11 +240,18 @@ public class AppController
         // 送出前最后检查: session 没换 + 按下时有同意 + 现在还是有同意 (中途被关掉就不送)
         return isCurrentSession(snapshot) && snapshot.isAiSharingAtClick() && fileManager.getProfile(snapshot.getProfileId()).isAiSharingEnabled();
     }
-    private Suggestion[] fallback(RequestSnapshot snapshot, Phrase[] saved, String message)
+    private Suggestion[] fallback(RequestSnapshot snapshot, Phrase[] saved, String languageStyle, String message)
     {
         snapshot.setResultMessage(message); //结果说明放进这张快照,画面显示的一定是"这次请求"的说明
         setLastFallbackMessage(message);
-        return suggestionService.savedPhraseFallback(snapshot.getRequestId(), snapshot.getKeywords(), saved);
+        Suggestion[] savedMatches = suggestionService.savedPhraseFallback(snapshot.getRequestId(), snapshot.getKeywords(), saved); //第 2 层: 以前确认过的句子
+        String matchText = snapshot.getKeywords(); //D12: 个人词典的意思也拿来找内建句子,例如 "teh O = tea without milk" 会找到 tea
+        String[] words = snapshot.getPersonalWords();
+        for (int i = 0; i < words.length; i++)
+        {
+            matchText = matchText + " " + words[i];
+        }
+        return offlineSuggestions.offline(snapshot.getRequestId(), snapshot.getKeywords(), matchText, languageStyle, savedMatches); //再加第 3 层 (内建) 和第 4 层 (原本关键词),没网也一定有东西可以说
     }
     private synchronized void setLastFallbackMessage(String message)
     {
@@ -251,12 +260,12 @@ public class AppController
     public Suggestion[] requestSuggestions(String keywords) throws InvalidInputException, IOException, StorageFullException
     {
         // 便利版: 立刻拍快照再送出。只适合"同一个 thread 里马上做完"的情况 (文字菜单、测试)
-        // Swing 画面要在按下按钮时先 captureRequest(),再把快照交给 SwingWorker
+        // Call captureRequest first if processing will happen later.
         return requestSuggestions(captureRequest(keywords));
     }
     public Suggestion[] requestSuggestions(RequestSnapshot snapshot) throws InvalidInputException, IOException, StorageFullException
     {
-        // 可以在背景 thread (SwingWorker) 调用;只用快照里的资料,不读"现在"的 session
+        // Use the captured request and recheck the current session before sending.
         if (snapshot == null)
         {
             throw new InvalidInputException("Missing request.");
@@ -272,12 +281,12 @@ public class AppController
         Phrase[] saved = fileManager.getPhrases(profileId, partnerId); //这个 profile + partner 的已保存句子
         if (!snapshot.isAiSharingAtClick() || !profile.isAiSharingEnabled()) //按下时或现在没同意 -> 只用 saved phrase
         {
-            return fallback(snapshot, saved, "AI sharing is off. Showing saved phrases.");
+            return fallback(snapshot, saved, profile.getLanguageStyle(), "AI sharing is off. Showing saved and ready-made sentences.");
         }
         Feedback[] feedback = fileManager.getFeedback(profileId, partnerId);
         Phrase[] memPhrases = memoryManager.selectPhrases(snapshot.getKeywords(), partner.getContextCode(), saved, MemoryManager.MAX_PHRASES); //Role C 挑相关的
         Feedback[] memFeedback = memoryManager.selectFeedback(snapshot.getKeywords(), partner.getContextCode(), feedback, MemoryManager.MAX_FEEDBACK);
-        GenerationRequest request = new GenerationRequest(snapshot.getRequestId(), profileId, partnerId, partner.getContextCode(), snapshot.getKeywords(), profile.getLanguageStyle(), partner.getPreferredTone(), true, memPhrases, memFeedback);
+        GenerationRequest request = new GenerationRequest(snapshot.getRequestId(), profileId, partnerId, partner.getContextCode(), snapshot.getKeywords(), profile.getLanguageStyle(), partner.getPreferredTone(), true, memPhrases, memFeedback, snapshot.getPersonalWords()); //D12: 加上个人词典
         if (!maySendToAI(snapshot)) //送出前再检查一次 (准备资料的时候可能换了对话或关了同意)
         {
             throw new InvalidInputException("The conversation or AI permission changed before sending. Nothing was sent.");
@@ -291,7 +300,7 @@ public class AppController
         }
         catch (AIServiceException e) //没 key / 没网络 / 格式错 -> 不让 app 死,改用 saved phrase
         {
-            return fallback(snapshot, saved, "AI unavailable: " + e.getMessage() + " Showing saved phrases.");
+            return fallback(snapshot, saved, profile.getLanguageStyle(), "AI unavailable: " + e.getMessage() + " Showing saved and ready-made sentences.");
         }
     }
     public synchronized String getLastFallbackMessage()
