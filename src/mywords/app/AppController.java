@@ -245,7 +245,13 @@ public class AppController
         snapshot.setResultMessage(message); //结果说明放进这张快照,画面显示的一定是"这次请求"的说明
         setLastFallbackMessage(message);
         Suggestion[] savedMatches = suggestionService.savedPhraseFallback(snapshot.getRequestId(), snapshot.getKeywords(), saved); //第 2 层: 以前确认过的句子
-        return offlineSuggestions.offline(snapshot.getRequestId(), snapshot.getKeywords(), languageStyle, savedMatches); //再加第 3 层 (内建) 和第 4 层 (原本关键词),没网也一定有东西可以说
+        String matchText = snapshot.getKeywords(); //D12: 个人词典的意思也拿来找内建句子,例如 "teh O = tea without milk" 会找到 tea
+        String[] words = snapshot.getPersonalWords();
+        for (int i = 0; i < words.length; i++)
+        {
+            matchText = matchText + " " + words[i];
+        }
+        return offlineSuggestions.offline(snapshot.getRequestId(), snapshot.getKeywords(), matchText, languageStyle, savedMatches); //再加第 3 层 (内建) 和第 4 层 (原本关键词),没网也一定有东西可以说
     }
     private synchronized void setLastFallbackMessage(String message)
     {
@@ -280,7 +286,7 @@ public class AppController
         Feedback[] feedback = fileManager.getFeedback(profileId, partnerId);
         Phrase[] memPhrases = memoryManager.selectPhrases(snapshot.getKeywords(), partner.getContextCode(), saved, MemoryManager.MAX_PHRASES); //Role C 挑相关的
         Feedback[] memFeedback = memoryManager.selectFeedback(snapshot.getKeywords(), partner.getContextCode(), feedback, MemoryManager.MAX_FEEDBACK);
-        GenerationRequest request = new GenerationRequest(snapshot.getRequestId(), profileId, partnerId, partner.getContextCode(), snapshot.getKeywords(), profile.getLanguageStyle(), partner.getPreferredTone(), true, memPhrases, memFeedback);
+        GenerationRequest request = new GenerationRequest(snapshot.getRequestId(), profileId, partnerId, partner.getContextCode(), snapshot.getKeywords(), profile.getLanguageStyle(), partner.getPreferredTone(), true, memPhrases, memFeedback, snapshot.getPersonalWords()); //D12: 加上个人词典
         if (!maySendToAI(snapshot)) //送出前再检查一次 (准备资料的时候可能换了对话或关了同意)
         {
             throw new InvalidInputException("The conversation or AI permission changed before sending. Nothing was sent.");

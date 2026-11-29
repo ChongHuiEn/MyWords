@@ -365,3 +365,27 @@ dialog[open] { animation: rise .25s var(--ease); }
 /* fields and soft buttons inside a grey card need a white background to be visible */
 .card .input, .card .area, .card > .btn-soft { background: var(--bg); }
 html.dark .card .input, html.dark .card .area, html.dark .card > .btn-soft { background: var(--surface-2); }
+
+/* ---------- dashboard (D12) ---------- */
+.stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+@media (min-width: 700px) { .stat-grid { grid-template-columns: repeat(4, 1fr); } }
+.stat { padding: 16px; border-radius: var(--r-md); background: var(--surface); display: grid; gap: 4px; }
+.stat b { font-size: 2rem; line-height: 1; font-weight: 800; }
+.stat.good b { color: var(--go); }
+.stat span { font-size: .95rem; color: var(--ink-2); font-weight: 600; line-height: 1.25; }
+.panel { padding: 18px; border-radius: var(--r-lg); background: var(--surface); display: grid; gap: 12px; margin-bottom: 14px; }
+.panel .row, .panel .dr-item { background: var(--bg); }
+html.dark .panel .row, html.dark .panel .dr-item { background: var(--surface-2); }
+.panel .input { background: var(--bg); }
+html.dark .panel .input { background: var(--surface-2); }
+.bars { display: grid; gap: 8px; }
+.bar-row { display: grid; grid-template-columns: 9.5em 1fr 2.2em; align-items: center; gap: 10px; font-weight: 600; font-size: 1rem; }
+.bar-track { height: 14px; border-radius: 7px; background: var(--bg); overflow: hidden; }
+html.dark .bar-track { background: var(--surface-2); }
+.bar-fill { height: 100%; border-radius: 7px; background: var(--go); transition: width .5s var(--ease); }
+.bar-row b { text-align: right; }
+.dict-form { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 8px; }
+@media (max-width: 599px) { .dict-form { grid-template-columns: 1fr; } .bar-row { grid-template-columns: 7.5em 1fr 2em; } }
+.dash-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.panel .btn-soft { background: var(--bg); }
+html.dark .panel .btn-soft { background: var(--surface-2); }

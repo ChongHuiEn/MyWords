@@ -45,7 +45,7 @@ const T = {
     yes: "Yes", no: "No", callHelp: "Call someone", stop: "Stop",
     sayYes: "Yes.", sayNo: "No.", callPhrase: "Excuse me, can someone come here please?",
     to: (n) => "To " + n, youSaid: (w, n) => "You said “" + w + "” · to " + n,
-    titles: { home: "MyWords", listen: "Talk", choose: "Choose a sentence", say: "Speak", write: "Write", phrases: "Saved sentences", people: "People", words: "Quick words", feedback: "Learned" },
+    titles: { home: "MyWords", dashboard: "My MyWords", pictures: "Pictures", listen: "Talk", choose: "Choose a sentence", say: "Speak", write: "Write", phrases: "Saved sentences", people: "People", words: "Quick words", feedback: "Learned" },
     cats: { Family: "Family", Friends: "Friends", Healthcare: "Healthcare", Others: "Others" },
     name: "Name", group: "Group", tone: "How should I sound?", callLine: "What to say when calling them (optional)",
     save: "Save", word: "Word or short phrase", saveDone: "Saved.", deleted: "Deleted.",
@@ -98,7 +98,7 @@ const T = {
     yes: "Ya", no: "Tidak", callHelp: "Panggil orang", stop: "Berhenti",
     sayYes: "Ya.", sayNo: "Tidak.", callPhrase: "Maaf, boleh seseorang datang ke sini?",
     to: (n) => "Kepada " + n, youSaid: (w, n) => "Anda sebut “" + w + "” · kepada " + n,
-    titles: { home: "MyWords", listen: "Bercakap", choose: "Pilih ayat", say: "Sebut", write: "Tulis", phrases: "Ayat disimpan", people: "Orang", words: "Kata pantas", feedback: "Dipelajari" },
+    titles: { home: "MyWords", dashboard: "MyWords saya", pictures: "Gambar", listen: "Bercakap", choose: "Pilih ayat", say: "Sebut", write: "Tulis", phrases: "Ayat disimpan", people: "Orang", words: "Kata pantas", feedback: "Dipelajari" },
     cats: { Family: "Keluarga", Friends: "Kawan", Healthcare: "Kesihatan", Others: "Lain-lain" },
     name: "Nama", group: "Kumpulan", tone: "Bagaimana saya patut berbunyi?", callLine: "Apa nak sebut bila panggil mereka (pilihan)",
     save: "Simpan", word: "Perkataan atau frasa pendek", saveDone: "Disimpan.", deleted: "Dipadam.",
@@ -151,7 +151,7 @@ const T = {
     yes: "是", no: "不是", callHelp: "叫人来", stop: "停",
     sayYes: "是的。", sayNo: "不是。", callPhrase: "不好意思，可以请人过来一下吗？",
     to: (n) => "对 " + n + " 说", youSaid: (w, n) => "你说的：“" + w + "” · 对 " + n,
-    titles: { home: "MyWords", listen: "说话", choose: "选一句", say: "说出来", write: "自己写", phrases: "保存的句子", people: "联系人", words: "快捷词", feedback: "学到的" },
+    titles: { home: "MyWords", dashboard: "我的 MyWords", pictures: "图片", listen: "说话", choose: "选一句", say: "说出来", write: "自己写", phrases: "保存的句子", people: "联系人", words: "快捷词", feedback: "学到的" },
     cats: { Family: "家人", Friends: "朋友", Healthcare: "医护", Others: "其他" },
     name: "名字", group: "类别", tone: "要用什么语气？", callLine: "叫他们时要说的话（可不填）",
     save: "保存", word: "一个词或短句", saveDone: "已保存。", deleted: "已删除。",
@@ -205,6 +205,49 @@ Object.assign(T.zh, {
   offline: "离线模式：显示保存的句子和常用句子。", srcBuiltin: "常用句子", srcKeywords: "你自己的词",
   rUNNATURAL: "听起来不自然", voiceOffline: "语音需要网络，请改用打字或图片。",
   phoneHint: (n) => "在联系人里加上 " + n + " 的电话，就能直接打。"
+});
+/* D12 texts: dashboard, personal dictionary, privacy */
+Object.assign(T.en, {
+  navDashboard: "My MyWords", dashTitle: "My MyWords", dashSub: "How MyWords is helping, and what it keeps.",
+  sUsed: "Sentences said", sFirst: "First suggestion was right", sOffline: "Times it helped without AI", sRequests: "Times you asked",
+  whyNotTitle: "Why suggestions were not right", noReasons: "Nothing yet. When you tap Not right, the reason is counted here.",
+  dictTitle: "My words", dictSub: "Words only you use and what they mean, like “Boboi = my youngest son”. A word is sent to the AI only when you use it and AI suggestions are on.",
+  dictTerm: "Word", dictMeaning: "What it means", add: "Add", noDict: "No personal words yet.",
+  privacyTitle: "Privacy and control",
+  stored: (p, f, w) => `On this computer: ${p} saved sentences, ${f} learned records, ${w} personal words. Numbers above are counts only, never words.`,
+  shared: (n, on) => on ? `AI suggestions are on. ${n} saved items are allowed to be sent as examples.` : "AI suggestions are off. Nothing is sent to the AI.",
+  resetStats: "Reset the numbers", forgetAll: "Delete everything MyWords learned",
+  forgetTitle: "Delete everything MyWords learned?", forgetBody: "This deletes all saved sentences, learned feedback, personal words and the numbers. People and settings stay. This cannot be undone.",
+  forgetOk: "Delete everything", forgotten: "Everything MyWords learned was deleted.",
+  aiOnBody: "When you ask for sentences, MyWords sends your keywords, wording style, the person's tone and group, any of your personal words that you just used, and up to 3 saved sentences and 2 feedback records that you allowed, to the AI service set up by your team. AI replies that are shown are saved in data/ai_log.txt on this computer."
+});
+Object.assign(T.ms, {
+  navDashboard: "MyWords saya", dashTitle: "MyWords saya", dashSub: "Bagaimana MyWords membantu, dan apa yang disimpan.",
+  sUsed: "Ayat disebut", sFirst: "Cadangan pertama betul", sOffline: "Kali membantu tanpa AI", sRequests: "Kali anda minta",
+  whyNotTitle: "Kenapa cadangan tak betul", noReasons: "Belum ada. Bila anda tekan Tak betul, sebabnya dikira di sini.",
+  dictTitle: "Perkataan saya", dictSub: "Perkataan yang hanya anda guna dan maksudnya, contoh “Boboi = anak bongsu saya”. Dihantar ke AI hanya bila anda guna perkataan itu dan cadangan AI hidup.",
+  dictTerm: "Perkataan", dictMeaning: "Maksudnya", add: "Tambah", noDict: "Belum ada perkataan peribadi.",
+  privacyTitle: "Privasi dan kawalan",
+  stored: (p, f, w) => `Di komputer ini: ${p} ayat disimpan, ${f} rekod dipelajari, ${w} perkataan peribadi. Nombor di atas hanya kiraan, bukan perkataan.`,
+  shared: (n, on) => on ? `Cadangan AI hidup. ${n} item disimpan dibenarkan dihantar sebagai contoh.` : "Cadangan AI mati. Tiada apa dihantar ke AI.",
+  resetStats: "Set semula nombor", forgetAll: "Padam semua yang MyWords pelajari",
+  forgetTitle: "Padam semua yang MyWords pelajari?", forgetBody: "Ini memadam semua ayat disimpan, maklum balas, perkataan peribadi dan nombor. Orang dan tetapan kekal. Tidak boleh dibatalkan.",
+  forgetOk: "Padam semua", forgotten: "Semua yang MyWords pelajari telah dipadam.",
+  aiOnBody: "Apabila anda minta ayat, MyWords menghantar kata kunci, gaya ayat, nada dan kumpulan orang itu, perkataan peribadi yang baru anda guna, serta sehingga 3 ayat disimpan dan 2 rekod maklum balas yang anda benarkan, kepada perkhidmatan AI yang ditetapkan oleh pasukan anda. Jawapan AI yang dipaparkan disimpan dalam data/ai_log.txt di komputer ini."
+});
+Object.assign(T.zh, {
+  navDashboard: "我的 MyWords", dashTitle: "我的 MyWords", dashSub: "MyWords 帮了你多少，以及存了什么。",
+  sUsed: "说出的句子", sFirst: "第一句就对", sOffline: "没有 AI 也帮上忙", sRequests: "请求次数",
+  whyNotTitle: "建议哪里不对", noReasons: "还没有记录。按“不对”时，原因会在这里统计。",
+  dictTitle: "我的词典", dictSub: "只有你会用的词和它的意思，例如“Boboi = 我最小的儿子”。只有在你用到这个词、而且开启 AI 建议时，才会发给 AI。",
+  dictTerm: "词", dictMeaning: "意思", add: "添加", noDict: "还没有个人词。",
+  privacyTitle: "隐私与控制",
+  stored: (p, f, w) => `这台电脑上有：${p} 句保存的句子、${f} 条学到的记录、${w} 个个人词。上面的数字只是次数，不含任何文字。`,
+  shared: (n, on) => on ? `AI 建议已开启。有 ${n} 条保存的内容允许作为例子发送。` : "AI 建议已关闭，不会发送任何内容给 AI。",
+  resetStats: "把数字归零", forgetAll: "删除 MyWords 学到的一切",
+  forgetTitle: "删除 MyWords 学到的一切？", forgetBody: "会删除所有保存的句子、学到的反馈、个人词和统计数字。联系人和设置会保留。删除后不能恢复。",
+  forgetOk: "全部删除", forgotten: "MyWords 学到的内容已全部删除。",
+  aiOnBody: "你请求造句时，MyWords 会把关键词、说话风格、对方的语气和类别、你刚用到的个人词，以及你允许的最多 3 条保存句子和 2 条反馈，发送给你们团队设置的 AI 服务。显示出来的 AI 回复会保存在这台电脑的 data/ai_log.txt。"
 });
 const CATS = ["Family", "Friends", "Healthcare", "Others"];
 const CAT_STYLE = { Family: ["🏠", "#E07A3F"], Friends: ["😊", "#3A86D8"], Healthcare: ["🩺", "#7B6FD6"], Others: ["🙂", "#6F7682"] };
@@ -291,7 +334,7 @@ async function confirmBox(title, body, okLabel, okClass = "btn-go") {
 }
 
 /* ------------------------------ navigation (back / next) ------------------------------ */
-const ORDER = { home: 0, pictures: 1, listen: 1, choose: 2, say: 3, write: 2, phrases: 1, people: 1, words: 1, feedback: 1 };
+const ORDER = { home: 0, dashboard: 1, pictures: 1, listen: 1, choose: 2, say: 3, write: 2, phrases: 1, people: 1, words: 1, feedback: 1 };
 function show(screen, forward) {
   const was = state.screen;
   if (was === "listen" && screen !== "listen") stopListening();
@@ -347,6 +390,7 @@ function applyTexts() {
     const v = tr()[el.dataset.t];
     if (typeof v === "string") el.textContent = v;
   });
+  document.querySelectorAll("[data-ph]").forEach((el) => { const v = tr()[el.dataset.ph]; if (typeof v === "string") el.placeholder = v; });
   const signup = $("tab-signup").classList.contains("on");
   $("auth-submit").textContent = signup ? tr().signUp : tr().logIn;
 }
@@ -436,7 +480,8 @@ function wireAuth() {
   };
   $("auth-form").onsubmit = async (event) => {
     event.preventDefault();
-    const signup = $("tab-signup").classList.contains("on");
+    document.querySelectorAll("[data-ph]").forEach((el) => { const v = tr()[el.dataset.ph]; if (typeof v === "string") el.placeholder = v; });
+  const signup = $("tab-signup").classList.contains("on");
     try {
       const { user } = await api(signup ? "signup" : "login",
         { email: $("a-email").value, password: $("a-pass").value, name: $("a-name").value, gender });
@@ -450,7 +495,7 @@ function wireAuth() {
 /* ------------------------------ screens ------------------------------ */
 function renderScreen(screen) {
   if (!state.user) return;
-  const r = { home: renderHome, pictures: renderPictures, listen: renderListen, choose: renderChoose, say: renderSay, write: renderWrite,
+  const r = { home: renderHome, dashboard: renderDashboard, pictures: renderPictures, listen: renderListen, choose: renderChoose, say: renderSay, write: renderWrite,
     phrases: renderPhrases, people: renderPeople, words: renderWords, feedback: renderFeedback }[screen];
   r?.();
 }
@@ -793,6 +838,44 @@ async function exportPhrases() {
   } catch (e) { fail(e); }
 }
 
+/* DASHBOARD (D12): numbers are counts only; dictionary and privacy controls */
+async function renderDashboard() {
+  const x = tr();
+  // personal dictionary (comes with the user record)
+  const dict = $("dict-list");
+  dict.innerHTML = "";
+  const words = state.user.words || [];
+  if (!words.length) dict.innerHTML = `<p class="empty">${esc(x.noDict)}</p>`;
+  for (const w of words) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = `<div class="grow"><p><b>${esc(w.term)}</b> = ${esc(w.meaning)}</p></div><button class="icon-btn" type="button" aria-label="Delete">${icon("delete")}</button>`;
+    row.querySelector("button").onclick = async () => {
+      try { state.user = (await api("word-delete", { word: w.id })).user; renderDashboard(); toast(x.deleted); } catch (e) { fail(e); }
+    };
+    dict.append(row);
+  }
+  $("dash-ai").classList.toggle("on", !!state.user.aiSharing);
+  try {
+    const { stats } = await api("stats");
+    const pct = stats.used ? Math.round((stats.firstChoice / stats.used) * 100) + "%" : "–";
+    $("stat-grid").innerHTML = [[stats.used, x.sUsed, ""], [pct, x.sFirst, "good"], [stats.offline, x.sOffline, ""], [stats.requests, x.sRequests, ""]]
+      .map(([n, label, cls]) => `<div class="stat ${cls}"><b>${esc(n)}</b><span>${esc(label)}</span></div>`).join("");
+    const total = Object.values(stats.reasons).reduce((a, b) => a + b, 0);
+    $("reason-bars").innerHTML = total ? REASONS.map((r) => {
+      const n = stats.reasons[r] || 0;
+      return `<div class="bar-row"><span>${esc(x["r" + r])}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(n / total * 100)}%"></div></div><b>${n}</b></div>`;
+    }).join("") : `<p class="t-sub">${esc(x.noReasons)}</p>`;
+    $("privacy-stored").textContent = x.stored(stats.phrases, stats.feedback, stats.words);
+    $("privacy-shared").textContent = x.shared(stats.shared, !!state.user.aiSharing);
+  } catch (e) { fail(e); }
+}
+async function toggleAI() {
+  const on = !state.user.aiSharing;
+  if (!await confirmBox(on ? tr().aiOnTitle : tr().aiOffTitle, on ? tr().aiOnBody : tr().aiOffBody, on ? tr().turnOn : tr().turnOff)) return;
+  try { state.user = (await api("consent", { enabled: on })).user; applyPrefs(); renderScreen(state.screen); } catch (e) { fail(e); }
+}
+
 /* PEOPLE: phone numbers and who the Call button calls (D11) */
 function renderPeople() {
   const box = $("people-list");
@@ -1029,10 +1112,25 @@ function wire() {
   $("set-speed").querySelectorAll("button").forEach((b) => b.onclick = () => { state.rate = Number(b.dataset.v); localStorage.setItem("mw_rate", b.dataset.v); applyPrefs(); });
   $("set-style").onchange = (e) => savePrefs({ style: e.target.value });
   $("set-dark").onclick = () => savePrefs({ theme: state.user.theme === "dark" ? "light" : "dark" });
-  $("set-ai").onclick = async () => {
-    const on = !state.user.aiSharing;
-    if (!await confirmBox(on ? tr().aiOnTitle : tr().aiOffTitle, on ? tr().aiOnBody : tr().aiOffBody, on ? tr().turnOn : tr().turnOff)) return;
-    try { state.user = (await api("consent", { enabled: on })).user; applyPrefs(); } catch (e) { fail(e); }
+  $("set-ai").onclick = toggleAI;
+  $("dash-ai").onclick = toggleAI;
+  $("dict-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const f = event.target.elements;
+    try {
+      state.user = (await api("word-add", { term: f.namedItem("term").value, meaning: f.namedItem("meaning").value })).user;
+      event.target.reset();
+      toast(tr().saveDone);
+      renderDashboard();
+    } catch (e) { fail(e); }
+  };
+  $("reset-stats").onclick = async () => {
+    if (!await confirmBox(tr().resetStats + "?", "", tr().resetStats)) return;
+    try { await api("stats-reset"); renderDashboard(); } catch (e) { fail(e); }
+  };
+  $("forget-all").onclick = async () => {
+    if (!await confirmBox(tr().forgetTitle, tr().forgetBody, tr().forgetOk, "btn-stop")) return;
+    try { state.user = (await api("forget-learning")).user; toast(tr().forgotten); renderDashboard(); } catch (e) { fail(e); }
   };
   $("logout-btn").onclick = async () => {
     try {

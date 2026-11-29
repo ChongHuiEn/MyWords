@@ -18,8 +18,15 @@ public class GenerationRequest
     private final boolean aiSharingEnabled;
     private final Phrase[] allowedPhrases; //已经过滤好、允许送去 AI 的例子
     private final Feedback[] allowedFeedback;
+    private final String[] personalWords; // D12: "term = meaning" entries from the personal dictionary that appear in the keywords
     public GenerationRequest(String requestId, String profileId, String partnerId, String contextCode, String keywords, String languageStyle, String preferredTone, boolean aiSharingEnabled, Phrase[] allowedPhrases, Feedback[] allowedFeedback)
     {
+        this(requestId, profileId, partnerId, contextCode, keywords, languageStyle, preferredTone, aiSharingEnabled, allowedPhrases, allowedFeedback, new String[0]);
+    }
+    /** D12: same as above, plus personal dictionary entries. */
+    public GenerationRequest(String requestId, String profileId, String partnerId, String contextCode, String keywords, String languageStyle, String preferredTone, boolean aiSharingEnabled, Phrase[] allowedPhrases, Feedback[] allowedFeedback, String[] personalWords)
+    {
+        this.personalWords = personalWords == null ? new String[0] : personalWords.clone();
         this.requestId = requestId;
         this.profileId = profileId;
         this.partnerId = partnerId;
@@ -84,6 +91,10 @@ public class GenerationRequest
     public Phrase[] getAllowedPhrases()
     {
         return copyPhrases(allowedPhrases);
+    }
+    public String[] getPersonalWords()
+    {
+        return personalWords.clone();
     }
     public Feedback[] getAllowedFeedback()
     {

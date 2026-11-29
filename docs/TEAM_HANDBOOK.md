@@ -232,11 +232,14 @@ Files: `MyWords.html` (markup only), `mywords.css` (plain CSS), `browser.js` (al
 | Choose | Hear each suggestion, then **Use this**, **Edit** or **Not right** (4 reasons, optional correction, separate save and AI-reuse ticks) | `decision` (REJECT keeps the other suggestions available) |
 | Speak | Big text + read aloud; choose **Just this once / Save / Save and help AI learn** (default: nothing saved) | `decision` or `manual` |
 | People | Add / edit a person with an optional phone number; choose who the Call button calls | `partner-add`, `partner-edit`, `call-target` |
+| My MyWords (D12) | Numbers only (sentences said, first suggestion right, helped without AI, why suggestions were not right), personal dictionary, privacy: AI switch, reset numbers, delete everything learned | `stats`, `stats-reset`, `word-add`, `word-delete`, `forget-learning`, `consent` |
 | Sidebar | Saved sentences (reuse switch, delete, export), people, quick words, learned feedback, language, text size, voice, speed, wording style, dark screen, AI sharing (with the disclosure), switch account | `phrases`, `phrase-*`, `report`, `partner-*`, `need-*`, `feedback*`, `profile`, `consent`, `logout`, `login`, `signup` |
 
 Always visible: back / next (top left) and a small Call button (top right; hidden on Home, where the big one is). Fastest paths: Call (1 tap, no AI or internet needed); Pictures → picture → Use this (3 taps); Tap to speak → Done → Use this (3 taps).
 
 **Offline layers (D11).** `AppController` asks the AI only when sharing is on. On any failure, or when sharing is off, it returns, in order: matching saved phrases (`SuggestionService.savedPhraseFallback`), up to the remaining slots from the built-in phrasebook (`OfflineSuggestions`, English / Malay / Chinese chosen from the keywords' script or the profile's language style), and finally the communicator's own keywords as a sentence ("drink, water" → "Drink. Water."). Sources are labelled `SAVED`, `BUILTIN`, `KEYWORDS`. At most four choices.
+
+**Personal words and dashboard (D12).** `BrowserApp` keeps up to 50 `WORD` records per account. Before a request it passes only the words that appear in the keywords to `RequestSnapshot.setPersonalWords`; `AppController` puts them in the `GenerationRequest` (new 11-argument constructor, the old one still works) and `PromptBuilder` adds `Personal word meaning (keep the communicator's word)`. Offline matching uses keywords plus those meanings (`OfflineSuggestions.offline` 5-argument overload). Counts live in `STATS`/`STATR` records and never hold sentence text.
 
 **AI accuracy (D11).** The AI may return one to three sentences. `SuggestionService.keepOnTopic` drops a sentence that shares no word with the keywords when another sentence does (never empties the list; translations are kept). `StyleExamples` adds two curated fictional examples of natural wording for the selected style; teammates can add rows after a native-speaker check.
 

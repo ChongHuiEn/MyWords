@@ -75,15 +75,28 @@ public class BrowserChecks {
             String req = fresh.substring(fresh.indexOf("\"request\":\"") + 11);
             req = req.substring(0, req.indexOf('"'));
             call("decision", "request=" + req + "&index=0&decision=REJECT&reason=WRONG_TONE&saveFeedback=false");
+            call("decision", "request=" + req + "&index=2&decision=REJECT&reason=UNNATURAL&saveFeedback=true"); // D11 reason is accepted and saved
             expectFailure("decision", "request=" + req + "&index=0&decision=REJECT&reason=WRONG_TONE", 400);
             call("decision", "request=" + req + "&index=1&decision=APPROVE&savePhrase=false&saveFeedback=false");
-            expectFailure("decision", "request=" + req + "&index=2&decision=APPROVE", 400);
+            expectFailure("decision", "request=" + req + "&index=2&decision=APPROVE", 400); // already rejected / request finished
             require(Files.readAllLines(log).size() == 12, "the second request logged its three replies");
             require(BrowserMain.localHost("localhost:" + server.port(), server.port()) != null
                     && BrowserMain.localHost("127.0.0.1:" + server.port(), server.port()) != null
                     && BrowserMain.localHost("evil.example:" + server.port(), server.port()) == null,
                     "only this computer's own host names are accepted");
             require(call("phrases", "partner=CP001").contains("\"createdAt\":"), "phrases include their saved time");
+            // D12: personal dictionary, usage numbers and forgetting.
+            String withWord = call("word-add", "term=Boboi&meaning=my+youngest+son");
+            require(withWord.contains("\"term\":\"Boboi\"") && withWord.contains("my youngest son"), "a personal word is saved");
+            String stats = call("stats", "");
+            require(stats.contains("\"used\":") && stats.contains("\"WRONG_TONE\":1") && stats.contains("\"UNNATURAL\":1") && stats.contains("\"words\":1"),
+                    "usage numbers count decisions and reasons without storing any words");
+            require(!stats.toLowerCase().contains("yumcha") && !stats.contains("Boboi"), "the numbers contain no sentences or words");
+            String forgotten = call("forget-learning", "");
+            require(forgotten.contains("\"words\":[]") && call("phrases", "partner=CP001").contains("\"phrases\":[]")
+                    && call("stats", "").contains("\"requests\":0"), "forget-learning deletes saved sentences, words and numbers");
+            require(forgotten.contains("Ah Ma"), "people are kept when learning data is deleted");
+            expectFailure("word-add", "term=&meaning=x", 400);
             call("profile", "style=Formal+English&tone=Polite&gender=Female&language=en&theme=dark&font=large");
             call("need-add", "topic=Others&label=Pasar+malam");
             call("manual", "partner=CP001&keywords=pasar+malam&text=Can+we+go+to+pasar+malam%3F&reuse=false");
