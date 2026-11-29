@@ -4,9 +4,40 @@ Version: 0.2 | Prepared: 25 November 2026 | Timezone: Asia/Kuala_Lumpur (MYT, UT
 
 > **👉 Start here: [docs/TEAM_HANDBOOK.md](docs/TEAM_HANDBOOK.md)**: what is built now, the real Java API, rules, each role's next tasks and how to run the app and checks. AI assistants: read [AGENTS.md](AGENTS.md) first. Report, video and submission: [docs/REPORT_GUIDE.md](docs/REPORT_GUIDE.md).
 >
-> **Status (26 Nov 2026):** working Java code in `src/` (A storage/controller, C logic, D Swing GUI, plus a Scanner text menu). Role B's AI integration is in PR #4. Run the GUI with `mywords.app.Main` or the text menu with `mywords.app.ConsoleMain`. The rest of this README describes the original context pack.
+> **Submission GUI (27 Nov 2026):** MyWords uses Role D’s HTML interface with Java storage, communication logic and Role B’s AI integration. This change is tracked in [draft PR #4](https://github.com/ChongHuiEn/MyWords/pull/4).
 
 This pack describes **MyWords — Let Me Finish My Sentence**, a WIX1002 Fundamentals of Programming (FOP) Hackathon project at Universiti Malaya, Track 3: Healthcare. The app scope remains the same; the revised development roles in `ROLE_A.md`–`ROLE_D.md` redistribute its programming work. Role names are development assignments, distinct from the application's Communicator and Supporter users.
+
+## Run the HTML GUI
+
+From the repository root on macOS or Linux with JDK 17 or newer:
+
+```sh
+mkdir -p out
+find src -name '*.java' -print0 | xargs -0 javac --release 17 -encoding UTF-8 -d out
+java -cp out mywords.web.BrowserMain
+```
+
+The page opens in your default browser by itself (add `--no-open` to stop that). If it does not, open **http://127.0.0.1:8080/** or **http://localhost:8080/** in **Chrome or Edge**. The demo account (fictional Mei, Ah Ma, Dr Lim) starts straight away; there is no login wall. The terminal must stay open while you use the page. Pass a different port as an argument if 8080 is occupied.
+
+Try it: tap **Pictures → Drink** (or **Tap to speak** and say "kopi"), then tap **Use this** on a sentence. The phone or computer says it out loud. The demo starts with AI sharing off, so you see saved phrases; turn on **AI suggestions** in the menu (☰) after reading the notice.
+
+Voice input uses the browser's speech recognition (Chrome or Edge, microphone allowed). Chrome and Edge may send the audio to their own speech service; only the recognised text is sent to Java. Typing always works as well. See decision D10 in `docs/DECISIONS.md`.
+
+For ILMU or another approved provider, copy `config.example.txt` to local `config.txt` and fill in the HTTPS Chat Completions endpoint, the model, and the key. Use fictional keywords. The browser sends its request to Java, and Java keeps the provider key and writes displayed replies to `data/ai_log.txt`.
+
+The AI returns one to three sentences that the keywords support. Without internet or AI, MyWords still offers saved sentences, ready-made everyday sentences and the user's own words (decision D11). The **My MyWords** page shows how MyWords is helping (counts only), keeps a personal dictionary such as "Boboi = my youngest son", and lets the user switch AI off or delete everything MyWords learned (decision D12). The big **Call** button never needs AI or internet: add a phone number to a person under **People** and, on a phone, it opens the dialler directly.
+
+`mywords.css` is plain hand-written CSS (no build step). Fonts load from Google Fonts when online and fall back to system fonts offline.
+
+To run the browser backend checks, compile the tests into `out`. Run this command from the repository root:
+
+```sh
+find src tests -name '*.java' -print0 | xargs -0 javac --release 17 -encoding UTF-8 -d out
+java -cp out mywords.web.BrowserChecks
+```
+
+The sign-in screens use local Java accounts with hashed passwords. Create accounts again for this local build if you used the earlier standalone HTML. Existing browser storage may contain plaintext passwords, so the app does not import it. Speak uses an installed on-device voice if the browser has one. Run `java -cp out mywords.app.ConsoleMain` for the Scanner text menu while its submission requirement is open. It uses the same core Java classes and text data.
 
 ## Balanced programming ownership
 
@@ -15,7 +46,7 @@ This pack describes **MyWords — Let Me Finish My Sentence**, a WIX1002 Fundame
 | A | Startup/controller, user-role classes, core arrays and file persistence | Builds and integrates the app backbone and CRUD/storage logic |
 | B | AI configuration, prompt construction, HTTP gateway, response parser and AI exceptions | Implements and explains the external-service boundary and robust fallback errors |
 | C | Suggestion workflow, feedback decisions, scoped memory search and communication rules | Implements the app's core personalization and meaning-preservation logic |
-| D | Swing screens, input validation, confirmed-phrase report generation and text export | Implements the full user journey and user-controlled conversation export |
+| D | HTML screens, browser-to-Java integration and confirmed-phrase report export | Implements the full user journey and user-controlled conversation export |
 
 The work is balanced by implementation complexity and end-to-end ownership, not by counting Java files. Each member also contributes to integration, documentation and presenting their own code. Review this estimate together before coding and redistribute a module if the team's experience or time differs.
 
@@ -28,7 +59,7 @@ The work is balanced by implementation complexity and end-to-end ownership, not 
 5. Hold a short team review of [INTEGRATION.md](docs/INTEGRATION.md) and [OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) before separate implementation. These are proposed contracts, not previously agreed APIs. Confirm that programming effort feels comparable to each teammate.
 6. Record accepted changes in [DECISIONS.md](docs/DECISIONS.md), update the canonical files, and tell every teammate to refresh their AI context. Chat-only agreements cause drift.
 
-For a chat that accepts only one document, use the companion `MyWords_AI_Context_All_In_One.md`. It is a generated snapshot, not a second authority. Edit the individual files and regenerate it when the pack changes.
+Use the [team handbook](docs/TEAM_HANDBOOK.md) when sharing a single file with an AI assistant. The all-in-one context pack is a historical planning snapshot.
 
 ## Reading order and file map
 
@@ -56,7 +87,7 @@ For a chat that accepts only one document, use the companion `MyWords_AI_Context
 ## Start here today
 
 - [ ] Fill in member names, group number, OCC and lecturer.
-- [ ] Agree on minimum features, GUI tool, Java version and proposed contracts.
+- [ ] Review the HTML submission build and its Java integration.
 - [ ] Ask the lecturer about the fourth submission item and whether Scanner is separately required alongside the GUI.
 - [ ] Plan a working offline GUI milestone for 29 November; target development completion on 7 December.
 
