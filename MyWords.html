@@ -19,6 +19,8 @@
   <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/></symbol>
   <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></symbol>
@@ -39,6 +41,7 @@
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
   <symbol id="logo" viewBox="0 0 32 32"><path d="M6 4h20a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H14l-6 5v-5H6a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z" fill="currentColor"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M10 11v4M14 9v8M18 11.5v3M22 10v6"/></g></symbol>
 </svg>
@@ -83,6 +86,7 @@
     <div class="dr-group">
       <h3 data-t="grpTalk">Talk</h3>
       <button class="dr-item" type="button" data-go="home"><svg class="ico"><use href="#i-home"/></svg><span data-t="navHome">Home</span></button>
+      <button class="dr-item" type="button" data-go="pictures"><svg class="ico"><use href="#i-image"/></svg><span data-t="pictures">Pictures</span></button>
       <button class="dr-item" type="button" data-action="talk"><svg class="ico"><use href="#i-mic"/></svg><span data-t="navTalk">Talk</span></button>
       <button class="dr-item" type="button" data-action="type"><svg class="ico"><use href="#i-keyboard"/></svg><span data-t="navType">Type keywords</span></button>
       <button class="dr-item" type="button" data-go="write"><svg class="ico"><use href="#i-edit"/></svg><span data-t="navWrite">Write my own sentence</span></button>
@@ -131,7 +135,7 @@
           <button id="nav-next" class="icon-btn" type="button" aria-label="Next"><svg class="ico"><use href="#i-right"/></svg></button>
         </div>
         <p id="bar-title">MyWords</p>
-        <button id="who-pill" class="who-pill" type="button"><span class="av" id="who-av">👵</span><span id="who-name">Ah Ma</span></button>
+        <button id="call-mini" class="icon-btn call-mini" type="button" aria-label="Call"><svg class="ico"><use href="#i-phone"/></svg></button>
       </div>
     </header>
 
@@ -139,15 +143,31 @@
       <!-- 1. HOME: who + what -->
       <section class="screen" data-screen="home">
         <div class="head">
-          <h1 class="t-display" data-t="homeTitle">What do you want to say?</h1>
+          <h1 class="t-display" data-t="homeTitle">What do you need?</h1>
         </div>
-        <button id="talk-btn" class="btn btn-go" type="button"><svg class="ico"><use href="#i-mic"/></svg><span data-t="tapToSpeak">Tap to speak</span></button>
-        <div class="talk-row">
-          <button class="text-btn" type="button" data-action="type"><svg class="ico"><use href="#i-keyboard"/></svg><span data-t="orType">Or type a few words</span></button>
+        <!-- Two big actions only. They work separately: Call never needs AI or internet. -->
+        <button id="call-big" class="big-action call" type="button">
+          <span class="ba-ico"><svg class="ico"><use href="#i-phone"/></svg></span>
+          <span class="ba-text"><span class="ba-title" id="call-title">Call Ah Ma</span><span class="ba-sub" id="call-sub"></span></span>
+        </button>
+        <button id="talk-btn" class="big-action talk" type="button">
+          <span class="ba-ico"><svg class="ico"><use href="#i-mic"/></svg></span>
+          <span class="ba-text"><span class="ba-title" data-t="tapToSpeak">Tap to speak</span><span class="ba-sub" id="talk-sub"></span></span>
+        </button>
+        <button id="to-btn" class="to-chip" type="button"><span class="t-caption" data-t="talkingTo">Talking to</span><span class="to-av" id="to-av">🏠</span><b id="to-name">Ah Ma</b><svg class="ico"><use href="#i-down"/></svg></button>
+        <div class="more-row">
+          <button class="btn btn-soft" type="button" data-go="pictures"><svg class="ico"><use href="#i-image"/></svg><span data-t="pictures">Pictures</span></button>
+          <button class="btn btn-soft" type="button" data-action="type"><svg class="ico"><use href="#i-keyboard"/></svg><span data-t="typeShort">Type</span></button>
         </div>
-        <div class="section-label"><h2 data-t="talkingTo">Talking to</h2></div>
-        <div class="people" id="people-row"></div>
-        <div class="section-label"><h2 data-t="quickWords">Or tap a picture</h2></div>
+      </section>
+
+      <!-- 1b. PICTURES: works offline -->
+      <section class="screen" data-screen="pictures">
+        <div class="head"><h1 class="t-display" data-t="picturesTitle">Tap a picture</h1><p class="pill" id="pictures-to"></p></div>
+        <div class="yesno">
+          <button class="qb yes" id="yes-btn" type="button"><span class="e" aria-hidden="true">👍</span><span data-t="yes">Yes</span></button>
+          <button class="qb no" id="no-btn" type="button"><span class="e" aria-hidden="true">👎</span><span data-t="no">No</span></button>
+        </div>
         <div class="board" id="board"></div>
       </section>
 
@@ -239,14 +259,6 @@
       </section>
     </main>
 
-    <!-- Always one tap away -->
-    <nav class="quickbar" aria-label="Quick answers">
-      <div class="quickbar-in">
-        <button class="qb yes" id="yes-btn" type="button"><span class="e" aria-hidden="true">👍</span><span data-t="yes">Yes</span></button>
-        <button class="qb no" id="no-btn" type="button"><span class="e" aria-hidden="true">👎</span><span data-t="no">No</span></button>
-        <button class="btn btn-bell" id="call-btn" type="button"><svg class="ico"><use href="#i-bell"/></svg><span data-t="callHelp">Call someone</span></button>
-      </div>
-    </nav>
   </div>
 </div>
 

@@ -172,9 +172,43 @@ const T = {
             ["🥶", "冷", "冷，被子", "#2FB3C0"], ["😴", "休息", "累，休息", "#9A7BD4"], ["💊", "吃药", "药", "#D9578F"], ["🏠", "回家", "想回家", "#5E9E4F"]]
   }
 };
+/* D11 texts: two-button home, direct call, offline layers */
+Object.assign(T.en, {
+  homeTitle: "What do you need?", callPerson: (n) => "Call " + n, callForHelp: "Call for help",
+  callSubBell: "Rings and asks them to come", callSubNoPhone: "Add a phone number to call directly",
+  talkSub: "Say a few words, I will help", pictures: "Pictures", typeShort: "Type", picturesTitle: "Tap a picture",
+  phone: "Phone number (optional)", callButton: "Call button", isCallButton: "On the Call button",
+  editPerson: "Edit", choosePerson: "Who are you talking to?", callingTitle: (n) => "Calling " + n,
+  callingBody: "If the phone app did not open, dial this number:", ringHere: "Ring here instead",
+  offline: "Offline mode: showing saved and ready-made sentences.", srcBuiltin: "Ready-made sentence", srcKeywords: "Your own words",
+  rUNNATURAL: "Sounds unnatural", voiceOffline: "Voice needs the internet. Please type or use pictures.",
+  phoneHint: (n) => "Add " + n + "'s phone number in People to call directly."
+});
+Object.assign(T.ms, {
+  homeTitle: "Anda perlukan apa?", callPerson: (n) => "Telefon " + n, callForHelp: "Panggil bantuan",
+  callSubBell: "Berbunyi dan minta mereka datang", callSubNoPhone: "Tambah nombor telefon untuk terus telefon",
+  talkSub: "Sebut beberapa perkataan, saya bantu", pictures: "Gambar", typeShort: "Taip", picturesTitle: "Tekan gambar",
+  phone: "Nombor telefon (pilihan)", callButton: "Butang telefon", isCallButton: "Pada butang telefon",
+  editPerson: "Ubah", choosePerson: "Anda bercakap dengan siapa?", callingTitle: (n) => "Menelefon " + n,
+  callingBody: "Jika aplikasi telefon tidak terbuka, dail nombor ini:", ringHere: "Bunyikan di sini",
+  offline: "Mod luar talian: menunjukkan ayat disimpan dan ayat sedia ada.", srcBuiltin: "Ayat sedia ada", srcKeywords: "Perkataan anda sendiri",
+  rUNNATURAL: "Bunyi tak semula jadi", voiceOffline: "Suara perlukan internet. Sila taip atau guna gambar.",
+  phoneHint: (n) => "Tambah nombor telefon " + n + " di Orang untuk terus telefon."
+});
+Object.assign(T.zh, {
+  homeTitle: "你需要什么？", callPerson: (n) => "打给 " + n, callForHelp: "叫人帮忙",
+  callSubBell: "响铃并请他们过来", callSubNoPhone: "加上电话号码就能直接打",
+  talkSub: "说几个字，我帮你说完整", pictures: "图片", typeShort: "打字", picturesTitle: "按一张图片",
+  phone: "电话号码（可不填）", callButton: "设为呼叫按钮", isCallButton: "呼叫按钮会打给他",
+  editPerson: "修改", choosePerson: "你在跟谁说话？", callingTitle: (n) => "正在打给 " + n,
+  callingBody: "如果没有跳出拨号画面，请拨这个号码：", ringHere: "改成在这里响铃",
+  offline: "离线模式：显示保存的句子和常用句子。", srcBuiltin: "常用句子", srcKeywords: "你自己的词",
+  rUNNATURAL: "听起来不自然", voiceOffline: "语音需要网络，请改用打字或图片。",
+  phoneHint: (n) => "在联系人里加上 " + n + " 的电话，就能直接打。"
+});
 const CATS = ["Family", "Friends", "Healthcare", "Others"];
 const CAT_STYLE = { Family: ["🏠", "#E07A3F"], Friends: ["😊", "#3A86D8"], Healthcare: ["🩺", "#7B6FD6"], Others: ["🙂", "#6F7682"] };
-const REASONS = ["WRONG_MEANING", "WRONG_TONE", "WRONG_PERSON_CONTEXT", "OTHER_UNSURE"];
+const REASONS = ["WRONG_MEANING", "WRONG_TONE", "WRONG_PERSON_CONTEXT", "UNNATURAL", "OTHER_UNSURE"];
 const SPEECH_LANG = { en: "en-MY", ms: "ms-MY", zh: "cmn-Hans-CN" };
 
 /* ------------------------------ app state ------------------------------ */
@@ -257,7 +291,7 @@ async function confirmBox(title, body, okLabel, okClass = "btn-go") {
 }
 
 /* ------------------------------ navigation (back / next) ------------------------------ */
-const ORDER = { home: 0, listen: 1, choose: 2, say: 3, write: 2, phrases: 1, people: 1, words: 1, feedback: 1 };
+const ORDER = { home: 0, pictures: 1, listen: 1, choose: 2, say: 3, write: 2, phrases: 1, people: 1, words: 1, feedback: 1 };
 function show(screen, forward) {
   const was = state.screen;
   if (was === "listen" && screen !== "listen") stopListening();
@@ -301,9 +335,7 @@ function syncNav() {
   $("nav-next").disabled = !state.forward.length;
   $("bar-title").textContent = tr().titles[state.screen] || "MyWords";
   document.querySelectorAll("#drawer [data-go]").forEach((b) => b.classList.toggle("current", b.dataset.go === state.screen));
-  const p = partner();
-  $("who-pill").hidden = !p;
-  if (p) { $("who-av").textContent = CAT_STYLE[p.cat][0]; $("who-name").textContent = p.name; }
+  document.body.dataset.screen = state.screen;
 }
 function openDrawer() { document.body.classList.add("drawer-open"); }
 function closeDrawer() { document.body.classList.remove("drawer-open"); }
@@ -418,31 +450,45 @@ function wireAuth() {
 /* ------------------------------ screens ------------------------------ */
 function renderScreen(screen) {
   if (!state.user) return;
-  const r = { home: renderHome, listen: renderListen, choose: renderChoose, say: renderSay, write: renderWrite,
+  const r = { home: renderHome, pictures: renderPictures, listen: renderListen, choose: renderChoose, say: renderSay, write: renderWrite,
     phrases: renderPhrases, people: renderPeople, words: renderWords, feedback: renderFeedback }[screen];
   r?.();
 }
 
-/* HOME */
+/* HOME: Call + Speak only (D11) */
+function callTarget() {
+  const list = people();
+  return list.find((p) => p.id === state.user.callTarget)
+    || list.find((p) => p.cat === "Family" && p.phone) || list.find((p) => p.phone)
+    || list.find((p) => p.cat === "Family") || list[0] || null;
+}
 function renderHome() {
-  const row = $("people-row");
-  row.innerHTML = "";
-  for (const p of people()) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "person" + (p.id === state.partnerId ? " on" : "");
-    b.style.setProperty("--c", CAT_STYLE[p.cat][1]);
-    b.innerHTML = `<span class="av">${CAT_STYLE[p.cat][0]}</span><span>${esc(p.name)}<small>${esc(tr().cats[p.cat])}</small></span>`;
-    b.onclick = () => { state.partnerId = p.id; localStorage.setItem("mw_partner", p.id); clearSuggestions(); renderHome(); syncNav(); };
-    row.append(b);
-  }
-  const add = document.createElement("button");
-  add.type = "button"; add.className = "person add";
-  add.innerHTML = `<span class="av">${icon("plus")}</span><span>${esc(tr().addPersonShort)}</span>`;
-  add.onclick = addPersonDialog;
-  row.append(add);
-  row.querySelector(".on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const target = callTarget();
+  $("call-title").textContent = target ? tr().callPerson(target.name) : tr().callForHelp;
+  $("call-sub").textContent = target?.phone ? target.phone : (target ? tr().callSubBell : tr().callSubNoPhone);
+  $("talk-sub").textContent = tr().talkSub;
+  const p = partner();
+  $("to-btn").hidden = !p;
+  if (p) { $("to-av").textContent = CAT_STYLE[p.cat][0]; $("to-name").textContent = p.name; }
+}
+async function pickPersonDialog() {
+  const list = people();
+  const r = await dialog(`<h2>${esc(tr().choosePerson)}</h2><div class="pick-list">${list.map((p) =>
+    `<button class="pick-item${p.id === state.partnerId ? " on" : ""}" value="${esc(p.id)}"><span class="to-av">${CAT_STYLE[p.cat][0]}</span><span>${esc(p.name)}<br><small class="t-caption">${esc(tr().cats[p.cat])}</small></span></button>`).join("")}
+    <button class="pick-item" value="__add">${icon("plus")}<span>${esc(tr().addPerson)}</span></button></div>
+    <div class="actions"><button class="btn btn-soft" value="">${esc(tr().cancel)}</button></div>`);
+  if (r === "__add") return personDialog(null);
+  if (!r) return;
+  state.partnerId = r;
+  localStorage.setItem("mw_partner", r);
+  clearSuggestions();
+  renderScreen(state.screen);
+}
 
+/* PICTURES: works without AI; tiles still go through suggest (AI or offline layers) */
+function renderPictures() {
+  const p = partner();
+  $("pictures-to").textContent = p ? tr().to(p.name) : "";
   const board = $("board");
   board.innerHTML = "";
   const tiles = tr().tiles.map(([e, label, words, c]) => ({ e, label, words, c }));
@@ -458,6 +504,11 @@ function renderHome() {
     b.onclick = () => { b.classList.add("picked"); setTimeout(() => b.classList.remove("picked"), 300); suggest(tile.words); };
     board.append(b);
   }
+  const add = document.createElement("button");
+  add.type = "button"; add.className = "tile add";
+  add.innerHTML = `<span class="e" aria-hidden="true">${icon("plus")}</span><span>${esc(tr().addWord)}</span>`;
+  add.onclick = addWordDialog;
+  board.append(add);
 }
 
 /* LISTEN / TYPE */
@@ -476,6 +527,7 @@ async function startTalk() {
   go("listen");
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Rec) { toast(tr().voiceUnsupported, "error"); return startType(true); }
+  if (!navigator.onLine) { toast(tr().voiceOffline, "error"); return startType(true); }
   if (!localStorage.getItem("mw_voice_ok")) {
     if (!await confirmBox(tr().voiceTitle, tr().voiceBody, tr().ok)) return startType(true);
     localStorage.setItem("mw_voice_ok", "1");
@@ -572,7 +624,8 @@ function renderChoose() {
   $("choose-context").textContent = p ? tr().youSaid(state.keywords, p.name) : "";
   $("choose-loading").hidden = !state.loading;
   $("choose-message").hidden = !state.message || state.loading;
-  $("choose-message").textContent = state.message || "";
+  const reason = /^AI unavailable: (.*?) Showing/.exec(state.message || ""); // only show the technical reason when the AI failed
+  $("choose-message").innerHTML = state.message ? `<b>${esc(tr().offline)}</b>${reason ? `<br><small>${esc(reason[1])}</small>` : ""}` : "";
   const cards = $("cards");
   cards.innerHTML = "";
   if (state.loading) return;
@@ -587,7 +640,8 @@ function card(s, index) {
     el.innerHTML = `<p class="src">${esc(tr().rejected)} · ${esc(tr()["r" + rejected])}</p><p class="say-text">${esc(s.text)}</p>`;
     return el;
   }
-  const source = s.source === "AI" ? `<span class="src ai">${esc(tr().ai)}</span>` : `<span class="src saved">${esc(tr().saved)}</span>`;
+  const label = { AI: ["ai", tr().ai], SAVED: ["saved", tr().saved], BUILTIN: ["builtin", tr().srcBuiltin], KEYWORDS: ["own", tr().srcKeywords] }[s.source] || ["saved", tr().saved];
+  const source = `<span class="src ${label[0]}">${esc(label[1])}</span>`;
   el.innerHTML = `<div class="card-top">${source}<button class="icon-btn listen-btn" type="button" aria-label="${esc(tr().listen)}">${icon("volume")}</button></div>
     <p class="say-text">${boldKeywords(s.text)}</p>
     <div class="card-actions">
@@ -739,10 +793,11 @@ async function exportPhrases() {
   } catch (e) { fail(e); }
 }
 
-/* PEOPLE */
+/* PEOPLE: phone numbers and who the Call button calls (D11) */
 function renderPeople() {
   const box = $("people-list");
   box.innerHTML = "";
+  const target = callTarget();
   for (const cat of CATS) {
     const members = state.user.members[cat] || [];
     if (!members.length) continue;
@@ -750,13 +805,18 @@ function renderPeople() {
     const list = document.createElement("div");
     list.className = "list";
     for (const m of members) {
+      const isTarget = target && target.id === m.id;
       const row = document.createElement("div");
-      row.className = "row";
-      row.innerHTML = `<div class="grow"><p>${esc(m.name)}</p><p class="row-sub">${esc(m.tone)}${m.customPhrase ? " · “" + esc(m.customPhrase) + "”" : ""}</p></div>
-        <button class="btn btn-sm btn-go" type="button">${esc(tr().talkingTo)}</button>
-        <button class="icon-btn" type="button" aria-label="Delete">${icon("delete")}</button>`;
-      const [pick, del] = row.querySelectorAll("button");
-      pick.onclick = () => { state.partnerId = m.id; localStorage.setItem("mw_partner", m.id); clearSuggestions(); goHomeFresh(); };
+      row.className = "row wrap";
+      row.innerHTML = `<div class="grow"><p>${esc(m.name)}</p><p class="row-sub">${m.phone ? "📞 " + esc(m.phone) + " · " : ""}${esc(m.tone)}${m.customPhrase ? " · “" + esc(m.customPhrase) + "”" : ""}</p></div>
+        <div class="row-tools">
+          <button class="chip-toggle${isTarget ? " on" : ""}" type="button">${esc(isTarget ? tr().isCallButton : tr().callButton)}</button>
+          <button class="btn btn-sm btn-soft" type="button">${icon("edit")}<span>${esc(tr().editPerson)}</span></button>
+          <button class="icon-btn" type="button" aria-label="Delete">${icon("delete")}</button>
+        </div>`;
+      const [call, edit, del] = row.querySelectorAll("button");
+      call.onclick = async () => { try { state.user = (await api("call-target", { partner: m.id })).user; renderPeople(); } catch (e) { fail(e); } };
+      edit.onclick = () => personDialog({ ...m, cat });
       del.onclick = async () => {
         if (!await confirmBox(tr().confirmDeletePerson, m.name, tr().confirmDelete.replace("?", ""), "btn-stop")) return;
         try { state.user = (await api("partner-delete", { partner: m.id })).user; ensurePartner(); renderPeople(); syncNav(); toast(tr().deleted); } catch (e) { fail(e); }
@@ -766,13 +826,16 @@ function renderPeople() {
     box.append(list);
   }
 }
-async function addPersonDialog() {
-  let cat = "Family";
-  const r = await dialog(`<h2>${esc(tr().addPerson)}</h2>
-    <label class="field"><span>${esc(tr().name)}</span><input class="input" name="name" maxlength="60" required /></label>
-    <div class="field"><span>${esc(tr().group)}</span><div class="seg" id="cat-seg">${CATS.map((c) => `<button type="button" data-c="${c}" class="${c === cat ? "on" : ""}">${CAT_STYLE[c][0]} ${esc(tr().cats[c])}</button>`).join("")}</div></div>
-    <label class="field"><span>${esc(tr().tone)}</span><input class="input" name="tone" maxlength="120" placeholder="Warm, polite, casual…" /></label>
-    <label class="field"><span>${esc(tr().callLine)}</span><input class="input" name="call" maxlength="300" /></label>
+/** Add a person (existing = null) or edit one. The group cannot change after adding. */
+async function personDialog(existing) {
+  let cat = existing ? existing.cat : "Family";
+  const v = (x) => esc(x || "");
+  const r = await dialog(`<h2>${esc(existing ? tr().editPerson + " · " + existing.name : tr().addPerson)}</h2>
+    <label class="field"><span>${esc(tr().name)}</span><input class="input" name="name" maxlength="60" required value="${v(existing?.name)}" /></label>
+    ${existing ? "" : `<div class="field"><span>${esc(tr().group)}</span><div class="seg" id="cat-seg">${CATS.map((c) => `<button type="button" data-c="${c}" class="${c === cat ? "on" : ""}">${CAT_STYLE[c][0]} ${esc(tr().cats[c])}</button>`).join("")}</div></div>`}
+    <label class="field"><span>${esc(tr().phone)}</span><input class="input" name="phone" type="tel" inputmode="tel" maxlength="24" placeholder="012-345 6789" value="${v(existing?.phone)}" /></label>
+    <label class="field"><span>${esc(tr().tone)}</span><input class="input" name="tone" maxlength="120" placeholder="Warm, polite, casual…" value="${v(existing?.tone)}" /></label>
+    <label class="field"><span>${esc(tr().callLine)}</span><input class="input" name="call" maxlength="300" value="${v(existing?.customPhrase)}" /></label>
     <div class="actions"><button class="btn btn-go" value="ok">${esc(tr().save)}</button><button class="btn btn-soft" value="no" formnovalidate>${esc(tr().cancel)}</button></div>`,
   (d) => d.querySelectorAll("#cat-seg button").forEach((b) => b.onclick = () => {
     cat = b.dataset.c;
@@ -781,11 +844,11 @@ async function addPersonDialog() {
   if (r !== "ok") return;
   const f = $("dialog").querySelector("form").elements;
   try {
-    const result = await api("partner-add", { category: cat, name: f.namedItem("name").value, role: tr().cats[cat],
-      tone: f.namedItem("tone").value, callPhrase: f.namedItem("call").value });
+    const fields = { category: cat, name: f.namedItem("name").value, role: existing?.role || tr().cats[cat],
+      tone: f.namedItem("tone").value, callPhrase: f.namedItem("call").value, phone: f.namedItem("phone").value.trim() };
+    const result = existing ? await api("partner-edit", { ...fields, partner: existing.id }) : await api("partner-add", fields);
     state.user = result.user;
-    state.partnerId = result.partnerId;
-    localStorage.setItem("mw_partner", state.partnerId);
+    if (!existing) { state.partnerId = result.partnerId; localStorage.setItem("mw_partner", state.partnerId); }
     toast(tr().saveDone);
     renderScreen(state.screen); syncNav();
   } catch (e) { fail(e); }
@@ -903,13 +966,31 @@ function chime() {
     setTimeout(() => ctx.close(), 1600);
   } catch (e) { /* sound is optional */ }
 }
-function callSomeone() {
-  const btn = $("call-btn");
-  btn.classList.add("ringing");
-  setTimeout(() => btn.classList.remove("ringing"), 2600);
+/** The Call button works without AI or internet. On a phone it opens the dialler; on a computer it rings here. */
+async function callSomeone() {
+  const target = callTarget();
+  const phone = (target?.phone || "").replace(/[^0-9+]/g, "");
+  const onPhone = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  if (phone && onPhone) {
+    location.href = "tel:" + phone;
+    return;
+  }
+  ringHere(target);
+  if (phone) {
+    const r = await dialog(`<h2>${esc(tr().callingTitle(target.name))}</h2><p class="t-sub">${esc(tr().callingBody)}</p>
+      <p class="big-number">${esc(target.phone)}</p>
+      <div class="actions"><a class="btn btn-go" href="tel:${esc(phone)}">${icon("phone")}<span>${esc(tr().callPerson(target.name))}</span></a>
+      <button class="btn btn-soft" value="no">${esc(tr().ok)}</button></div>`);
+    return r;
+  }
+  if (target) toast(tr().phoneHint(target.name));
+}
+function ringHere(target) {
+  const buttons = [$("call-big"), $("call-mini")];
+  buttons.forEach((b) => b.classList.add("ringing"));
+  setTimeout(() => buttons.forEach((b) => b.classList.remove("ringing")), 2600);
   chime();
-  const p = partner();
-  setTimeout(() => speak(p?.customPhrase || tr().callPhrase, btn), 700);
+  setTimeout(() => speak(target?.customPhrase || tr().callPhrase, $("call-big")), 700);
 }
 
 /* ------------------------------ wiring ------------------------------ */
@@ -920,11 +1001,13 @@ function wire() {
   $("scrim").onclick = closeDrawer;
   $("nav-back").onclick = navBack;
   $("nav-next").onclick = navNext;
-  $("who-pill").onclick = () => go("people");
+  $("to-btn").onclick = pickPersonDialog;
+  $("call-big").onclick = callSomeone;
+  $("call-mini").onclick = callSomeone;
   document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => (b.dataset.go === "home" ? goHomeFresh() : go(b.dataset.go)));
   document.querySelectorAll("[data-action]").forEach((b) => b.onclick = () => {
     closeDrawer();
-    ({ talk: startTalk, type: () => startType(false), "add-person": addPersonDialog, "add-word": addWordDialog })[b.dataset.action]();
+    ({ talk: startTalk, type: () => startType(false), "add-person": () => personDialog(null), "add-word": addWordDialog })[b.dataset.action]();
   });
   $("talk-btn").onclick = startTalk;
   $("listen-ring").onclick = () => (state.recognition ? stopListening() : startTalk());
@@ -938,7 +1021,6 @@ function wire() {
   $("export-btn").onclick = exportPhrases;
   $("yes-btn").onclick = (e) => speak(tr().sayYes, e.currentTarget);
   $("no-btn").onclick = (e) => speak(tr().sayNo, e.currentTarget);
-  $("call-btn").onclick = callSomeone;
   $("stop-voice").onclick = stopSpeaking;
 
   $("set-lang").querySelectorAll("button").forEach((b) => b.onclick = () => setLanguage(b.dataset.v));

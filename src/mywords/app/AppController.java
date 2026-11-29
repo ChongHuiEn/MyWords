@@ -11,6 +11,7 @@ import mywords.exception.AIServiceException;
 import mywords.exception.InvalidInputException;
 import mywords.exception.StorageFullException;
 import mywords.logic.MemoryManager;
+import mywords.logic.OfflineSuggestions;
 import mywords.logic.SuggestionService;
 import mywords.model.CommunicationProfile;
 import mywords.model.Communicator;
@@ -28,6 +29,7 @@ public class AppController
     private final AIHelper aiHelper;
     private final MemoryManager memoryManager;
     private final SuggestionService suggestionService;
+    private final OfflineSuggestions offlineSuggestions = new OfflineSuggestions(); //D11: 离线第 3、4 层 (内建句子库 + 原本的关键词)
     private User activeUser; //现在是谁在用 (注意: 选 profile 不是安全登录)
     private String activeProfileId;
     private String activePartnerId;
@@ -238,11 +240,12 @@ public class AppController
         // 送出前最后检查: session 没换 + 按下时有同意 + 现在还是有同意 (中途被关掉就不送)
         return isCurrentSession(snapshot) && snapshot.isAiSharingAtClick() && fileManager.getProfile(snapshot.getProfileId()).isAiSharingEnabled();
     }
-    private Suggestion[] fallback(RequestSnapshot snapshot, Phrase[] saved, String message)
+    private Suggestion[] fallback(RequestSnapshot snapshot, Phrase[] saved, String languageStyle, String message)
     {
         snapshot.setResultMessage(message); //结果说明放进这张快照,画面显示的一定是"这次请求"的说明
         setLastFallbackMessage(message);
-        return suggestionService.savedPhraseFallback(snapshot.getRequestId(), snapshot.getKeywords(), saved);
+        Suggestion[] savedMatches = suggestionService.savedPhraseFallback(snapshot.getRequestId(), snapshot.getKeywords(), saved); //第 2 层: 以前确认过的句子
+        return offlineSuggestions.offline(snapshot.getRequestId(), snapshot.getKeywords(), languageStyle, savedMatches); //再加第 3 层 (内建) 和第 4 层 (原本关键词),没网也一定有东西可以说
     }
     private synchronized void setLastFallbackMessage(String message)
     {
@@ -272,7 +275,7 @@ public class AppController
         Phrase[] saved = fileManager.getPhrases(profileId, partnerId); //这个 profile + partner 的已保存句子
         if (!snapshot.isAiSharingAtClick() || !profile.isAiSharingEnabled()) //按下时或现在没同意 -> 只用 saved phrase
         {
-            return fallback(snapshot, saved, "AI sharing is off. Showing saved phrases.");
+            return fallback(snapshot, saved, profile.getLanguageStyle(), "AI sharing is off. Showing saved and ready-made sentences.");
         }
         Feedback[] feedback = fileManager.getFeedback(profileId, partnerId);
         Phrase[] memPhrases = memoryManager.selectPhrases(snapshot.getKeywords(), partner.getContextCode(), saved, MemoryManager.MAX_PHRASES); //Role C 挑相关的
@@ -291,7 +294,7 @@ public class AppController
         }
         catch (AIServiceException e) //没 key / 没网络 / 格式错 -> 不让 app 死,改用 saved phrase
         {
-            return fallback(snapshot, saved, "AI unavailable: " + e.getMessage() + " Showing saved phrases.");
+            return fallback(snapshot, saved, profile.getLanguageStyle(), "AI unavailable: " + e.getMessage() + " Showing saved and ready-made sentences.");
         }
     }
     public synchronized String getLastFallbackMessage()

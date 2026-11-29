@@ -36,6 +36,9 @@ public class BrowserChecks {
                 if (prompt.contains("duplicate check")) {
                     return reply(INVITE, DUPLICATE, WISH);
                 }
+                if (prompt.contains("empty check")) {
+                    return reply();
+                }
                 return reply(INVITE, CHECK_PLAN, WISH);
             }
         };
@@ -53,13 +56,20 @@ public class BrowserChecks {
                     "the browser receives three distinct labeled meanings");
             Path log = directory.resolve("ai_log.txt");
             require(Files.readAllLines(log).size() == 4, "three AI results were written to the log");
-            for (String bad : new String[] {"short", "duplicate"}) {
-                String fallback = call("suggest", "partner=CP001&keywords=kopi+" + bad + "+check");
-                require(fallback.contains("Add more keywords or try again.")
-                        && fallback.contains("\"source\":\"SAVED\"") && !fallback.contains("\"source\":\"AI\""),
-                        bad + " reply offers guidance and saved phrases without partial AI output");
-                require(Files.readAllLines(log).size() == 4, bad + " reply does not write AI log rows");
-            }
+            // D11: one to three AI sentences are accepted; the same intent may repeat with new wording.
+            String shortReply = call("suggest", "partner=CP001&keywords=kopi+short+check");
+            require(shortReply.split("\"source\":\"AI\"", -1).length - 1 == 2, "a two-sentence AI reply is shown as two choices");
+            require(Files.readAllLines(log).size() == 6, "both shown AI sentences were logged");
+            String sameIntent = call("suggest", "partner=CP001&keywords=kopi+duplicate+check");
+            require(sameIntent.contains("How about yumcha with Ah Ma tomorrow?"), "a second wording of the same intent is allowed");
+            require(Files.readAllLines(log).size() == 9, "three more AI rows were logged");
+            // D11 offline layers: an empty AI reply falls back to saved, built-in and the keywords themselves.
+            String empty = call("suggest", "partner=CP001&keywords=kopi+empty+check");
+            require(empty.contains("Add more keywords or try again.") && empty.contains("\"source\":\"SAVED\"")
+                    && empty.contains("\"source\":\"BUILTIN\"") && empty.contains("\"source\":\"KEYWORDS\"")
+                    && empty.contains("Kopi empty check.") && !empty.contains("\"source\":\"AI\""),
+                    "an empty AI reply offers saved, ready-made and own-words sentences");
+            require(Files.readAllLines(log).size() == 9, "an empty reply writes no AI log rows");
             // Redesign (28 Nov): a rejected suggestion stays rejected, the other two can still be chosen once.
             String fresh = call("suggest", "partner=CP001&keywords=Ah+Ma+yumcha+tomorrow");
             String req = fresh.substring(fresh.indexOf("\"request\":\"") + 11);
@@ -68,7 +78,7 @@ public class BrowserChecks {
             expectFailure("decision", "request=" + req + "&index=0&decision=REJECT&reason=WRONG_TONE", 400);
             call("decision", "request=" + req + "&index=1&decision=APPROVE&savePhrase=false&saveFeedback=false");
             expectFailure("decision", "request=" + req + "&index=2&decision=APPROVE", 400);
-            require(Files.readAllLines(log).size() == 7, "the second request logged its three replies");
+            require(Files.readAllLines(log).size() == 12, "the second request logged its three replies");
             require(BrowserMain.localHost("localhost:" + server.port(), server.port()) != null
                     && BrowserMain.localHost("127.0.0.1:" + server.port(), server.port()) != null
                     && BrowserMain.localHost("evil.example:" + server.port(), server.port()) == null,

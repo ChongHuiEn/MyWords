@@ -20,13 +20,13 @@ java -cp out mywords.web.BrowserMain
 
 The page opens in your default browser by itself (add `--no-open` to stop that). If it does not, open **http://127.0.0.1:8080/** or **http://localhost:8080/** in **Chrome or Edge**. The demo account (fictional Mei, Ah Ma, Dr Lim) starts straight away; there is no login wall. The terminal must stay open while you use the page. Pass a different port as an argument if 8080 is occupied.
 
-Try it: tap **Drink** (or tap **Tap to speak** and say "kopi"), then tap **Use this** on a sentence. The phone or computer says it out loud. The demo starts with AI sharing off, so you see saved phrases; turn on **AI suggestions** in the menu (☰) after reading the notice.
+Try it: tap **Pictures → Drink** (or **Tap to speak** and say "kopi"), then tap **Use this** on a sentence. The phone or computer says it out loud. The demo starts with AI sharing off, so you see saved phrases; turn on **AI suggestions** in the menu (☰) after reading the notice.
 
 Voice input uses the browser's speech recognition (Chrome or Edge, microphone allowed). Chrome and Edge may send the audio to their own speech service; only the recognised text is sent to Java. Typing always works as well. See decision D10 in `docs/DECISIONS.md`.
 
 For ILMU or another approved provider, copy `config.example.txt` to local `config.txt` and fill in the HTTPS Chat Completions endpoint, the model, and the key. Use fictional keywords. The browser sends its request to Java, and Java keeps the provider key and writes displayed replies to `data/ai_log.txt`.
 
-The AI requests three plausible interpretations. If the reply is incomplete or repetitive, Java offers a retry and any matching saved phrases.
+The AI returns one to three sentences that the keywords support. Without internet or AI, MyWords still offers saved sentences, ready-made everyday sentences and the user's own words (decision D11). The big **Call** button never needs AI or internet: add a phone number to a person under **People** and, on a phone, it opens the dialler directly.
 
 `mywords.css` is plain hand-written CSS (no build step). Fonts load from Google Fonts when online and fall back to system fonts offline.
 
