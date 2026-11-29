@@ -30,7 +30,7 @@ final class BrowserApp {
     private static final String DEMO_EMAIL = "demo@mywords.app";
     private static final String[] TOPICS = {"Toilet", "Eat or Drink", "Healthcare", "Comfort", "Others"};
     private static final String[] CATEGORIES = {"Family", "Friends", "Healthcare", "Others"};
-    private static final String[] REJECT_REASONS = {"WRONG_MEANING", "WRONG_TONE", "WRONG_PERSON_CONTEXT", "OTHER_UNSURE"};
+    private static final String[] REJECT_REASONS = {"WRONG_MEANING", "WRONG_TONE", "WRONG_PERSON_CONTEXT", "OTHER_UNSURE", "UNNATURAL"};
     private final AppController controller;
     private final FileManager files;
     private final BrowserRecords records;
@@ -168,6 +168,7 @@ final class BrowserApp {
             case "name" -> rename(profile, form);
             case "password" -> password(profile, form);
             case "partner-add", "partner-edit", "partner-delete" -> partnerAction(action, profile, form);
+            case "call-target" -> callTarget(profile, form);
             case "need-add", "need-edit", "need-delete" -> needAction(action, profile, form);
             case "suggest" -> suggestions(profile, form, session);
             case "decision" -> decision(profile, form, session);
@@ -236,11 +237,14 @@ final class BrowserApp {
         if ("partner-delete".equals(action)) {
             files.deletePartner(id, partnerId);
             records.remove("PARTNER", id, partnerId);
+            String[] call = records.get("CALL", id, id);
+            if (call != null && partnerId.equals(call[3])) records.remove("CALL", id, id);
             return userReply(id);
         }
         String name = form.text("name", 60, true);
         String role = form.text("role", 60, true);
         String phrase = form.text("callPhrase", 300, false);
+        String phone = phone(form.text("phone", 24, false));
         String category = option(form.get("category"), "conversation category", CATEGORIES);
         String context = category.toUpperCase(Locale.ROOT);
         String tone = form.text("tone", 120, false);
@@ -254,8 +258,29 @@ final class BrowserApp {
             partner = new ConversationPartner(partnerId, id, context, name, tone);
             files.savePartner(partner);
         }
-        records.put("PARTNER", id, partner.getPartnerId(), role, phrase);
+        records.put("PARTNER", id, partner.getPartnerId(), role, phrase, phone);
+        if (records.get("CALL", id, id) == null && !phone.isEmpty()) {
+            records.put("CALL", id, id, partner.getPartnerId()); // the first person with a phone becomes the Call button's person
+        }
         return userReply(id, ",\"partnerId\":" + quote(partner.getPartnerId()));
+    }
+
+    /** Chooses who the big Call button calls (D11). */
+    private String callTarget(CommunicationProfile profile, BrowserForm form)
+            throws IOException, InvalidInputException, StorageFullException {
+        String id = profile.getProfileId();
+        ConversationPartner partner = files.getPartner(id, form.text("partner", 32, true));
+        records.put("CALL", id, id, partner.getPartnerId());
+        return userReply(id);
+    }
+
+    /** Keeps digits, spaces, dashes and one leading +, so the browser can make a tel: link. */
+    static String phone(String value) throws InvalidInputException {
+        if (value.isEmpty()) return value;
+        if (!value.matches("\\+?[0-9][0-9 \\-]{5,20}")) {
+            throw new InvalidInputException("Enter the phone number with digits only, for example 012-345 6789.");
+        }
+        return value;
     }
 
     private String needAction(String action, CommunicationProfile profile, BrowserForm form)
@@ -478,6 +503,8 @@ final class BrowserApp {
         appendMembers(user, profileId);
         user.append(",\"customNeeds\":");
         appendNeeds(user, profileId);
+        String[] call = records.get("CALL", profileId, profileId);
+        user.append(",\"callTarget\":").append(quote(call == null ? "" : call[3]));
         return user.append('}').append(extra).append('}').toString();
     }
 
@@ -497,7 +524,8 @@ final class BrowserApp {
                         .append(",\"name\":").append(quote(partner.getLabel()))
                         .append(",\"tone\":").append(quote(partner.getPreferredTone()))
                         .append(",\"role\":").append(quote(record == null ? CATEGORIES[i] : record[3]))
-                        .append(",\"customPhrase\":").append(quote(record == null ? "" : record[4])).append('}');
+                        .append(",\"customPhrase\":").append(quote(record == null ? "" : record[4]))
+                        .append(",\"phone\":").append(quote(record == null ? "" : record[5])).append('}');
             }
             json.append(']');
         }

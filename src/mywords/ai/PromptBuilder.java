@@ -10,14 +10,16 @@ public class PromptBuilder
     public String build(GenerationRequest request)
     {
         StringBuilder prompt = new StringBuilder("""
-                Return a raw JSON array of exactly three objects with fields "intent" and "text".
-                Each text is one short sentence the communicator could say. Each intent must be
-                a different purpose that the Current keywords reasonably support. For example,
-                consider inviting someone, checking if a plan is happening, or expressing a wish.
-                Only use a purpose if it fits the words. The label must accurately describe the
-                actual sentence. Relabeling a paraphrase does not produce a different meaning.
-                Changes in tone, punctuation, sentence order or filler words do not count.
-                If you cannot produce three supported meanings, return an empty JSON array [].
+                Return a raw JSON array of one to three objects with fields "intent" and "text".
+                Each text is one short sentence the communicator could say about the Current keywords.
+                Give a second or third sentence only when the keywords really support another
+                reasonable meaning, such as inviting someone, checking a plan or expressing a wish.
+                If the keywords support only one meaning, give that meaning in up to three natural
+                wordings (the same intent code may repeat). Never invent a meaning, person, place,
+                time or need that the keywords do not suggest. Each sentence must use the
+                communicator's own key words (or their direct translation in a formal style).
+                The label must accurately describe the actual sentence.
+                If you cannot write even one supported sentence, return an empty JSON array [].
                 Keep explicit people, items, actions and times. Respect any clear request,
                 invitation, question or statement the communicator actually gave.
                 Speak from the communicator's point of view: "I" and "me" refer to the communicator.
@@ -30,7 +32,9 @@ public class PromptBuilder
                 In casual, Manglish or rojak style, keep the communicator's local words and
                 spellings. Write how someone could say it aloud in everyday Malaysian conversation.
                 Let the entered words guide language mixing. Avoid adding stock slang, extra
-                particles or new nicknames to make it sound local.
+                particles or new nicknames to make it sound local. Use at most one particle such as
+                "lah" in a sentence, and only when it sounds natural. Follow the Style examples for
+                how natural Malaysian speech sounds, but never copy their content.
                 In formal English, express colloquial phrases in standard English while preserving
                 names, family forms of address, and local food and drink names.
                 For other styles, follow the selected language style and partner tone. If no style
@@ -45,10 +49,22 @@ public class PromptBuilder
         addData(prompt, "Context", request.getContextCode());
         addData(prompt, "Language style", request.getLanguageStyle());
         addData(prompt, "Partner tone", request.getPreferredTone());
+        appendStyleExamples(prompt, request);
         appendPhrases(prompt, request);
         appendFeedback(prompt, request);
         addData(prompt, "Current keywords", request.getKeywords());
         return prompt.toString();
+    }
+
+    /** Two curated fictional examples of natural wording for the selected style (D11). */
+    private void appendStyleExamples(StringBuilder prompt, GenerationRequest request)
+    {
+        String[][] examples = StyleExamples.pick(request.getLanguageStyle(), request.getKeywords());
+        for (int i = 0; i < examples.length; i++)
+        {
+            addData(prompt, "Style example keywords", examples[i][0]);
+            addData(prompt, "Style example sentence", examples[i][1]);
+        }
     }
 
     private void appendPhrases(StringBuilder prompt, GenerationRequest request)
