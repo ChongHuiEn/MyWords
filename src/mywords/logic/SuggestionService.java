@@ -54,10 +54,10 @@ public class SuggestionService
         return result;
     }
 
-    /** Requires exactly three distinct, nonempty candidate sentences. */
+    /** Requires one to three distinct, nonempty candidate sentences (D11; was exactly three). */
     public boolean isValidCandidateSet(Suggestion[] candidates)
     {
-        if (candidates == null || candidates.length != 3)
+        if (candidates == null || candidates.length < 1 || candidates.length > 3)
         {
             return false;
         }
@@ -80,6 +80,111 @@ public class SuggestionService
             }
         }
         return true;
+    }
+
+    /**
+     * Drops an AI sentence that shares no word with the keywords, but only when another
+     * sentence does share words (decision D11). This removes the "random" odd one out
+     * without ever emptying the list. Translations (for example Malay keywords and an
+     * English sentence) cannot be checked by word overlap, so they are kept.
+     */
+    public String[] keepOnTopic(String[] texts, String keywords)
+    {
+        if (texts == null || !CommunicationRules.isValidKeywords(keywords))
+        {
+            return texts;
+        }
+        boolean[] onTopic = new boolean[texts.length];
+        int kept = 0;
+        for (int i = 0; i < texts.length; i++)
+        {
+            onTopic[i] = sharesWords(keywords, texts[i]);
+            if (onTopic[i])
+            {
+                kept++;
+            }
+        }
+        if (kept == 0 || kept == texts.length)
+        {
+            return texts;
+        }
+        String[] result = new String[kept];
+        int next = 0;
+        for (int i = 0; i < texts.length; i++)
+        {
+            if (onTopic[i])
+            {
+                result[next] = texts[i];
+                next++;
+            }
+        }
+        return result;
+    }
+
+    private boolean sharesWords(String keywords, String sentence)
+    {
+        if (sentence == null)
+        {
+            return false;
+        }
+        boolean chineseKeywords = hasChinese(keywords);
+        if (chineseKeywords != hasChinese(sentence))
+        {
+            return true; // different writing systems: a translation, so overlap cannot be judged
+        }
+        String[] keyWords = words(keywords);
+        String[] sentenceWords = words(sentence);
+        for (int i = 0; i < keyWords.length; i++)
+        {
+            String key = keyWords[i];
+            if (hasChinese(key))
+            {
+                if (sentence.contains(key) || (key.length() > 1 && sentence.contains(key.substring(0, 2))))
+                {
+                    return true;
+                }
+                continue;
+            }
+            if (key.length() < 3 || isStopWord(key))
+            {
+                continue;
+            }
+            for (int j = 0; j < sentenceWords.length; j++)
+            {
+                String word = sentenceWords[j];
+                if (word.equals(key) || (key.length() >= 4 && word.length() >= 4
+                        && word.substring(0, 4).equals(key.substring(0, 4))))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean isStopWord(String word)
+    {
+        String[] stop = {"the", "and", "for", "you", "can", "want", "nak", "mau", "mahu", "saya", "please", "lah", "with", "dengan"};
+        for (int i = 0; i < stop.length; i++)
+        {
+            if (stop[i].equals(word))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasChinese(String text)
+    {
+        for (int i = 0; i < text.length(); i++)
+        {
+            if (Character.UnicodeScript.of(text.charAt(i)) == Character.UnicodeScript.HAN)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean hasKeywordMatch(String request, String saved)

@@ -30,7 +30,7 @@ Last updated: **27 November 2026 (MYT)** for draft PR #4.
 | `SuggestionService.savedPhraseFallback`, `MemoryManager`, `CommunicationRules`, `FeedbackManager` | C | Done (v1) |
 | HTML screens, `BrowserApp` and `ReportGenerator` | D / integration | HTML is the selected GUI in draft PR #4. Redesigned 28 Nov for aphasia/stroke users with voice input (D10, section 6c) |
 | `AIConfig`, `AIHelper.ask`, `PromptBuilder`, `AIResponseParser` | B (xxianen) | **In draft PR #4**: prompts for three plausible interpretations, validates and logs the batch, and falls back to saved phrases. Live wording review of this response format is pending |
-| Automated checks (`tests/`) | B, C (+ A's checks kept by A) | `mywords.ai.RoleBAIChecks`, `mywords.logic.RoleCLogicChecks` and `mywords.web.BrowserChecks`. How to run: section 9b |
+| Automated checks (`tests/`) | B, C (+ A's checks kept by A) | `mywords.ai.RoleBAIChecks`, `mywords.logic.RoleCLogicChecks`, `mywords.logic.OfflineChecks` (D11) and `mywords.web.BrowserChecks`. How to run: section 9b |
 | Request snapshot (consent race fix, 26 Nov) | A + D | Done: keywords, profile, partner and consent are captured at the click and re-checked before sending (section 6) |
 
 For a fictional offline demo, run `mywords.web.BrowserMain` (the demo opens by itself), keep **Ah Ma** selected, tap **Or type a few words**, enter `kopi`, tap **Done** and look for a **Saved sentence** suggestion.
@@ -226,13 +226,24 @@ Files: `MyWords.html` (markup only), `mywords.css` (plain CSS), `browser.js` (al
 
 | Screen | What the communicator does | Java action(s) |
 | --- | --- | --- |
-| Home | Tap to speak, or type; choose who they are talking to; or tap a picture | `session`, `demo`, `suggest` |
+| Home (D11) | Two big buttons: **Call** (person chosen in People) and **Tap to speak**; small "Talking to", **Pictures** and **Type** | `session`, `demo`, `suggest` |
+| Pictures | Yes / No (spoken at once), 8 picture needs, the user's own quick words | `suggest` |
 | Listen | Speak (browser speech recognition) or type keywords, then **Done** | `suggest` |
 | Choose | Hear each suggestion, then **Use this**, **Edit** or **Not right** (4 reasons, optional correction, separate save and AI-reuse ticks) | `decision` (REJECT keeps the other suggestions available) |
 | Speak | Big text + read aloud; choose **Just this once / Save / Save and help AI learn** (default: nothing saved) | `decision` or `manual` |
+| People | Add / edit a person with an optional phone number; choose who the Call button calls | `partner-add`, `partner-edit`, `call-target` |
+| My MyWords (D12) | Numbers only (sentences said, first suggestion right, helped without AI, why suggestions were not right), personal dictionary, privacy: AI switch, reset numbers, delete everything learned | `stats`, `stats-reset`, `word-add`, `word-delete`, `forget-learning`, `consent` |
 | Sidebar | Saved sentences (reuse switch, delete, export), people, quick words, learned feedback, language, text size, voice, speed, wording style, dark screen, AI sharing (with the disclosure), switch account | `phrases`, `phrase-*`, `report`, `partner-*`, `need-*`, `feedback*`, `profile`, `consent`, `logout`, `login`, `signup` |
 
-Always visible: back / next (top left), **Yes**, **No** and **Call someone** (bottom). Fastest paths: picture → Use this (2 taps); Tap to speak → Done → Use this (3 taps).
+Always visible: back / next (top left) and a small Call button (top right; hidden on Home, where the big one is). Fastest paths: Call (1 tap, no AI or internet needed); Pictures → picture → Use this (3 taps); Tap to speak → Done → Use this (3 taps).
+
+**Offline layers (D11).** `AppController` asks the AI only when sharing is on. On any failure, or when sharing is off, it returns, in order: matching saved phrases (`SuggestionService.savedPhraseFallback`), up to the remaining slots from the built-in phrasebook (`OfflineSuggestions`, English / Malay / Chinese chosen from the keywords' script or the profile's language style), and finally the communicator's own keywords as a sentence ("drink, water" → "Drink. Water."). Sources are labelled `SAVED`, `BUILTIN`, `KEYWORDS`. At most four choices.
+
+**Personal words and dashboard (D12).** `BrowserApp` keeps up to 50 `WORD` records per account. Before a request it passes only the words that appear in the keywords to `RequestSnapshot.setPersonalWords`; `AppController` puts them in the `GenerationRequest` (new 11-argument constructor, the old one still works) and `PromptBuilder` adds `Personal word meaning (keep the communicator's word)`. Offline matching uses keywords plus those meanings (`OfflineSuggestions.offline` 5-argument overload). Counts live in `STATS`/`STATR` records and never hold sentence text.
+
+**AI accuracy (D11).** The AI may return one to three sentences. `SuggestionService.keepOnTopic` drops a sentence that shares no word with the keywords when another sentence does (never empties the list; translations are kept). `StyleExamples` adds two curated fictional examples of natural wording for the selected style; teammates can add rows after a native-speaker check.
+
+New public methods (no existing signature changed): `OfflineSuggestions.offline(...)`, `OfflineSuggestions.keywordSentence(...)`, `SuggestionService.keepOnTopic(...)`, `StyleExamples.pick(...)`. New codes: `Codes.SOURCE_BUILTIN`, `Codes.SOURCE_KEYWORDS`, reason `UNNATURAL` (added last, so the console's 1–4 numbering is unchanged). `AIResponseParser.parseCandidates` keeps its signature but now accepts 1–3 items.
 
 ---
 
@@ -240,7 +251,7 @@ Always visible: back / next (top left), **Yes**, **No** and **Call someone** (bo
 
 MyWords is for everyday Malaysian speech. Accept local terms, informal spelling and mixed-language keywords. When the communicator's style is casual or rojak, keep the local expressions that fit the meaning. When the style is formal, change the register but keep the same intent. Always combine the **profile's `languageStyle`** with the **partner's `preferredTone` and context**. The communicator can review, edit or reject every suggestion.
 
-Role B preview correction requested 27 November. Each successful AI batch offers exactly three different plausible interpretations and preserves explicit details. If the AI cannot provide all three, the app asks for more keywords or a retry. The communicator chooses which meaning fits.
+Role B preview correction requested 27 November, changed by D11 on 30 November: each successful AI batch offers **one to three** sentences that the keywords really support, preserving explicit details. If the keywords support only one meaning, the AI rewords that meaning instead of inventing others. If it cannot write any, the app falls back to the offline layers. The communicator chooses which sentence fits.
 
 Shared fictional test cases. Every role tests these:
 
@@ -324,6 +335,7 @@ From the repo root in **Git Bash / MSYS2** (not PowerShell):
 ```
 javac --release 17 -encoding UTF-8 -d out $(find src tests -name "*.java")
 java -cp out mywords.logic.RoleCLogicChecks
+java -cp out mywords.logic.OfflineChecks
 java -cp out mywords.ai.RoleBAIChecks
 java -cp out mywords.web.BrowserChecks
 ```
