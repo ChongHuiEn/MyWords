@@ -82,7 +82,9 @@ public class BrowserChecks {
             require(Files.readAllLines(log).size() == 12, "the second request logged its three replies");
             require(BrowserMain.localHost("localhost:" + server.port(), server.port()) != null
                     && BrowserMain.localHost("127.0.0.1:" + server.port(), server.port()) != null
-                    && BrowserMain.localHost("evil.example:" + server.port(), server.port()) == null,
+                    && BrowserMain.localHost("evil.example:" + server.port(), server.port()) == null
+                    && "mywords.up.railway.app".equals(BrowserMain.publicHost("MyWords.up.railway.app"))
+                    && BrowserMain.publicHost("evil.example/x") == null && BrowserMain.publicHost("") == null,
                     "only this computer's own host names are accepted");
             require(call("phrases", "partner=CP001").contains("\"createdAt\":"), "phrases include their saved time");
             // D12: personal dictionary, usage numbers and forgetting.
