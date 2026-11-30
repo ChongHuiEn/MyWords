@@ -105,7 +105,8 @@ public class BrowserChecks {
             require(call("phrases", "partner=CP001").contains("Can we go to pasar malam?"), "shows Java saved phrases");
             call("logout", "");
             require(call("session", "").contains("\"user\":null"), "logout removes the active session");
-            String signup = call("signup", "email=fictional%40example.test&password=fictional-test-password&name=Fictional+Speaker&gender=Female");
+            expectFailure("signup", "email=fictional%40example.test&password=fictional-test-password&name=Fictional+Speaker&gender=Female", 400); // no privacy agreement
+            String signup = call("signup", "email=fictional%40example.test&password=fictional-test-password&name=Fictional+Speaker&gender=Female&agree=yes");
             require(signup.contains("Fictional Speaker") && !signup.contains("fictional-test-password"),
                     "signup returns a Java profile without exposing passwords");
             require(!Files.readString(directory.resolve("browser.txt")).contains("fictional-test-password"),
