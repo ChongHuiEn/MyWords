@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import mywords.ai.AIHelper;
 import mywords.app.DemoData;
 import mywords.exception.InvalidInputException;
@@ -19,8 +21,11 @@ import mywords.storage.FileManager;
 public final class BrowserMain implements AutoCloseable {
     private final HttpServer server;
 
-    private BrowserMain(HttpServer server) {
+    private final ExecutorService executor;
+
+    private BrowserMain(HttpServer server, ExecutorService executor) {
         this.server = server;
+        this.executor = executor;
     }
 
     public static void main(String[] args) throws IOException, InvalidInputException, StorageFullException {
@@ -33,7 +38,11 @@ public final class BrowserMain implements AutoCloseable {
         FileManager files = new FileManager("data");
         files.loadAll();
         DemoData.createIfEmpty(files);
-        BrowserMain browser = start(Path.of("MyWords.html"), files, new AIHelper(files), port);
+        BrowserApp.HybridProvider hybrid = Boolean.getBoolean("mywords.hybrid")
+                ? (Boolean.getBoolean("mywords.hybrid.online")
+                        ? AIHelper.forHybrid(files)::generateHybridContent : (input, language) -> null)
+                : null;
+        BrowserMain browser = start(Path.of("MyWords.html"), files, new AIHelper(files), port, hybrid);
         Runtime.getRuntime().addShutdownHook(new Thread(browser::close));
         String address = "http://127.0.0.1:" + browser.port() + "/";
         System.out.println("MyWords is ready at " + address);
@@ -55,13 +64,20 @@ public final class BrowserMain implements AutoCloseable {
 
     static BrowserMain start(Path html, FileManager files, AIHelper ai, int port)
             throws IOException, InvalidInputException, StorageFullException {
+        return start(html, files, ai, port, null);
+    }
+
+    static BrowserMain start(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
+            throws IOException, InvalidInputException, StorageFullException {
         byte[] page = Files.readAllBytes(html);
-        BrowserApp app = new BrowserApp(files, ai);
+        BrowserApp app = new BrowserApp(files, ai, hybrid);
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 16);
+        ExecutorService executor = hybrid == null ? null : Executors.newFixedThreadPool(4);
+        if (executor != null) server.setExecutor(executor);
         int boundPort = server.getAddress().getPort();
         server.createContext("/", exchange -> serve(exchange, boundPort, page, html, app));
         server.start();
-        return new BrowserMain(server);
+        return new BrowserMain(server, executor);
     }
 
     int port() {
@@ -70,6 +86,7 @@ public final class BrowserMain implements AutoCloseable {
 
     @Override public void close() {
         server.stop(0);
+        if (executor != null) executor.shutdownNow();
     }
 
     private static void serve(HttpExchange exchange, int port, byte[] page, Path html, BrowserApp app)
@@ -138,7 +155,7 @@ public final class BrowserMain implements AutoCloseable {
                 exchange.getResponseHeaders().set("Set-Cookie", "mywords=" + result.cookie()
                         + "; Path=/; HttpOnly; SameSite=Strict" + (result.cookie().isEmpty() ? "; Max-Age=0" : ""));
             }
-            send(exchange, 200, "application/json; charset=UTF-8", result.json().getBytes(StandardCharsets.UTF_8));
+            send(exchange, result.status(), "application/json; charset=UTF-8", result.json().getBytes(StandardCharsets.UTF_8));
         } catch (InvalidInputException | StorageFullException e) {
             error(exchange, 400, e.getMessage());
         } catch (IllegalArgumentException e) {

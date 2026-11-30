@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MyWords model response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "action", "candidates", "prompt"],
+  "properties": {
+    "version": {"const": 1},
+    "action": {"enum": ["suggest", "clarify", "fallback"]},
+    "candidates": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["intent", "text"],
+        "properties": {
+          "intent": {"enum": ["INVITE", "CHECK_PLAN", "EXPRESS_WISH", "REQUEST_ACTION", "ASK_DETAIL", "ASK_PERMISSION", "OFFER_HELP", "GIVE_INFORMATION", "EXPRESS_FEELING", "ACCEPT", "DECLINE"]},
+          "text": {"$ref": "#/$defs/line"}
+        }
+      }
+    },
+    "prompt": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/line"}]}
+  },
+  "$defs": {
+    "line": {"type": "string", "minLength": 1, "maxLength": 180, "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]+$"}
+  },
+  "oneOf": [
+    {"properties": {"action": {"const": "suggest"}, "prompt": {"type": "null"}, "candidates": {"minItems": 1}}},
+    {"properties": {"action": {"const": "clarify"}, "prompt": {"type": "string"}, "candidates": {"maxItems": 0}}},
+    {"properties": {"action": {"const": "fallback"}, "candidates": {"maxItems": 0}}}
+  ]
+}

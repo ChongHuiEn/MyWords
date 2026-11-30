@@ -17,6 +17,11 @@ public class AIResponseParser
 
     public String extractContent(String providerJson) throws AIServiceException
     {
+        return extractContent(providerJson, false);
+    }
+
+    String extractContent(String providerJson, boolean requireStop) throws AIServiceException
+    {
         // Follow the documented path: choices[0].message.content.
         Cursor choices = new Cursor(new Cursor(providerJson).member("choices"));
         choices.expect('[');
@@ -25,7 +30,7 @@ public class AIResponseParser
         choices.requireEnd();
 
         String finishReason = new Cursor(firstChoice).member("finish_reason");
-        if (finishReason != null && !"\"stop\"".equals(finishReason))
+        if ((requireStop || finishReason != null) && !"\"stop\"".equals(finishReason))
         {
             throw badResponse();
         }
