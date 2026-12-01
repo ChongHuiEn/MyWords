@@ -72,6 +72,12 @@ public final class V1BrowserChecks {
                     ],"prompt":null}
                     """;
             }
+            if ("Wah lau, too hot, nak makan cendol.".equals(words)
+                    || "Walao, too hot, nak makan cendol.".equals(words)) return """
+                {"version":1,"action":"suggest","candidates":[
+                  {"intent":"EXPRESS_WISH","text":"Wah lau, too hot, nak makan cendol."}
+                ],"prompt":null}
+                """;
             if ("I need a planter for my garden".equals(words)) return """
                 {"version":1,"action":"suggest","candidates":[
                   {"intent":"EXPRESS_WISH","text":"I need a planter for my garden."}
@@ -184,6 +190,10 @@ public final class V1BrowserChecks {
                 throw new AssertionError("A translated, invented, or mismatched personalized phrase reached the cards");
             }
             post("v1-profile", "clear=true");
+            for (String expression : new String[]{"Wah lau", "Walao"}) {
+                check(suggest(expression + ", too hot, nak makan cendol.", "my-mix", true),
+                        "Walao, too hot, nak makan cendol.");
+            }
             check(suggest("I need a planter for my garden", "en-MY", true), "I need a planter for my garden.");
             String decline = suggest("I don't want roti planta", "en-MY", true);
             check(decline, "I don't want roti planta.");
