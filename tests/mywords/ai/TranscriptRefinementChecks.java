@@ -45,6 +45,16 @@ public final class TranscriptRefinementChecks {
         TranscriptRefinement unavailable = new TranscriptRefinement(BANK,
                 (system, input) -> { throw new AIServiceException("fictional failure"); });
         unchanged(unavailable, "Nak makan roti planter");
+        corrected(unavailable, "Nak makan roti plantar.", "Nak makan roti planta.");
+        corrected(unavailable, "roti plantar", "roti planta");
+        corrected(unavailable, "ROTI PLANTAR!", "ROTI PLANTA!");
+        unchanged(unavailable, "Tak nak makan roti plantar");
+        unchanged(unavailable, "Saya mahu roti plantar untuk YouTube");
+        unchanged(unavailable, "plantar");
+        var verified = unavailable.refine("Nak makan roti plantar");
+        if (verified.attempted() || verified.requiresReview()) {
+            throw new AssertionError("Known ASR spelling should not depend on the model");
+        }
         TranscriptRefinement unsure = new TranscriptRefinement(BANK,
                 (system, input) -> "{\"decision\":\"review\"}");
         var review = unsure.refine("Nak makan roti planter");

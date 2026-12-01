@@ -14,8 +14,8 @@ final class MalaysianVocabulary {
     private static final Pattern HAN = Pattern.compile("\\p{IsHan}");
     private static final Pattern NUMBER = Pattern.compile("\\p{N}");
 
-    private record Entry(String canonical, String category, Pattern protectedTerms, Pattern aliases, Pattern context) {}
-    record Match(int start, int end, String original, String replacement, String category) {}
+    private record Entry(String canonical, String category, Pattern protectedTerms, Pattern aliases, Pattern context, Pattern verifiedAlias) {}
+    record Match(int start, int end, String original, String replacement, String category, boolean verified) {}
 
     private final Entry[] entries = new Entry[MAX_ENTRIES];
     private int count;
@@ -25,14 +25,21 @@ final class MalaysianVocabulary {
             for (String line; (line = reader.readLine()) != null;) {
                 if (line.isBlank() || line.startsWith("#")) continue;
                 String[] fields = line.split("\\|", -1);
-                if (fields.length != 7 || count == entries.length || fields[0].isBlank()
+                if ((fields.length != 7 && fields.length != 8) || count == entries.length || fields[0].isBlank()
                         || (!fields[6].equals("yes") && !fields[6].equals("no"))
                         || (fields[6].equals("yes") && !fields[4].isEmpty())
                         || (!fields[4].isEmpty() && fields[5].isEmpty())) {
                     throw new IOException("Invalid Malaysian vocabulary entry.");
                 }
+                Pattern aliases = terms(fields[4]);
+                String verified = fields.length == 8 ? fields[7].strip() : "";
+                if (!verified.isEmpty() && (!"food".equals(fields[1]) || aliases == null
+                        || !aliases.matcher(verified).matches() || verified.indexOf(' ') < 0)) {
+                    throw new IOException("A verified food alias must also be an exact ASR alias.");
+                }
                 String protectedWords = fields[6].equals("yes") ? fields[0] + "," + fields[3] : "";
-                entries[count++] = new Entry(fields[0], fields[1], terms(protectedWords), terms(fields[4]), terms(fields[5]));
+                entries[count++] = new Entry(fields[0], fields[1], terms(protectedWords), aliases, terms(fields[5]),
+                        terms(verified));
             }
         }
     }
@@ -54,15 +61,19 @@ final class MalaysianVocabulary {
             if (entry.aliases() == null) continue;
             var matches = entry.aliases().matcher(text);
             while (matches.find()) {
-                // Outside words supply the food/drink context. The matched words alone are insufficient.
+                String original = matches.group();
+                boolean verified = entry.verifiedAlias() != null && entry.verifiedAlias().matcher(original).matches();
+                boolean standalone = verified && text.substring(0, matches.start()).isBlank()
+                        && text.substring(matches.end()).matches("[\\s.!?。！？]*");
+                // Unverified spellings still need nearby food or drink context.
                 String near = text.substring(Math.max(0, matches.start() - 60), matches.start())
                         + " " + text.substring(matches.end(), Math.min(text.length(), matches.end() + 60));
-                if (!entry.context().matcher(near).find()) continue;
-                String original = matches.group();
+                if (!standalone && !entry.context().matcher(near).find()) continue;
                 if (HAN.matcher(original).find() || HAN.matcher(entry.canonical()).find()) continue;
                 if (looksLikeName(original)) continue;
                 if (result != null) return null;
-                result = new Match(matches.start(), matches.end(), original, preserveCase(original, entry.canonical()), entry.category());
+                result = new Match(matches.start(), matches.end(), original, preserveCase(original, entry.canonical()),
+                        entry.category(), verified);
             }
         }
         return result;
