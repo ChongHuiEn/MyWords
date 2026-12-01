@@ -53,6 +53,10 @@ final class BrowserV1 {
         return vocabulary == null ? keywords : vocabulary.correctFoodInput(keywords);
     }
 
+    String foodSuggestion(String keywords, String sentence) {
+        return vocabulary == null ? sentence : vocabulary.correctFoodSuggestion(keywords, sentence);
+    }
+
     static boolean accepts(String action) {
         return switch (action) {
             case "session", "demo", "consent", "v1-suggest", "v1-profile",
@@ -121,25 +125,20 @@ final class BrowserV1 {
         Suggestion[] result = new Suggestion[3];
         int count = 0;
         String[] personal = records.get(PROFILE, profile, profile);
-        if (personal != null && keywords.equalsIgnoreCase(personal[8]) && !personal[6].isEmpty()) {
+        if (personal != null && keywords.equalsIgnoreCase(personal[8]) && !personal[6].isEmpty()
+                && Language.preservesPersonalizedLanguage(keywords, personal[6])) {
             count = add(result, count, saved(requestId, "profile", personal[6]), feedback, keywords);
         }
         for (int i = feedback.length - 1; i >= 0 && count < result.length; i--) {
             Feedback decision = feedback[i];
             if (localFeedback(decision) && keywords.equalsIgnoreCase(decision.getKeywords())
-                    && !decision.getConfirmedText().isEmpty()) {
+                    && !decision.getConfirmedText().isEmpty()
+                    && Language.preservesPersonalizedLanguage(keywords, decision.getConfirmedText())) {
                 count = add(result, count, saved(requestId, decision.getFeedbackId(), decision.getConfirmedText()),
                         feedback, keywords);
             }
         }
         for (Suggestion suggestion : BrowserHybridResponse.suggestions(turn, requestId, turn.generated())) {
-            if (turn.generated() && vocabulary != null) {
-                String original = suggestion.getText();
-                String corrected = vocabulary.correctFoodSuggestion(keywords, original);
-                if (!corrected.equals(original)) {
-                    suggestion = new Suggestion(suggestion.getSuggestionId(), requestId, corrected, suggestion.getSourceCode());
-                }
-            }
             if (!turn.generated() || preservesMalayRequestActor(keywords, suggestion.getText())) {
                 count = add(result, count, suggestion, feedback, keywords);
             }

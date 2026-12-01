@@ -212,16 +212,22 @@ public class AIHelper
                     with English or Malay. If a fragment has just one Chinese word, express that part in Chinese
                     in every suggestion and keep the English or Malay part in its original language. Before
                     returning each suggestion, check that it still contains both scripts when the input does.
-                    Finish the thought as spoken wording. If a speaker states a need and names a relevant item,
-                    you can express a simple wish for that item. Keep the need and item together in every candidate.
-                    If the source already works in the requested mix, keep its original full wording.
+                    For my-mix, preserve the supplied words in order, including short descriptive spans such as
+                    "too hot" or "just tired". Keep each span in its own language. Keep Malay particles such as
+                    "jap" literally. For an understandable mixed message, copy the input words and only adjust
+                    capitalization or punctuation if necessary. If needed, add a small grammatical helper,
+                    such as "It's" before "too hot" or "you" after "Can" in "Can help me".
+                    Use one suggestion for an already stated wish, request, feeling, or refusal. Do not append a
+                    cause, symptom, request, or follow-up question. If a useful completion needs a new detail,
+                    use a clarification code instead of making up the detail.
 
                     Example utterances from separate fictional requests:
                     zh-MY «楼下等，我不搭车» → «我在楼下等，不搭车。»
                     en-MY «ring Daniel after lunch, not before» → «Please ring Daniel after lunch, not before.»
                     ms-MY «beg tu atas bangku, jangan zip dulu» → «Beg tu atas bangku. Jangan zip dulu.»
-                    my-mix «can pass my buku, yang atas stool» → «Can pass me my buku yang atas stool?»
-                    my-mix «冷, close window please» → «我觉得冷，please close the window.»
+                    my-mix «can pass my buku, yang atas stool» → «Can you pass my buku, yang atas stool?»
+                    my-mix «冷, close window please» → «冷。Close window please.»
+                    my-mix «Wait jap, I nak makan» → «Wait jap, I nak makan.»
                     zh-MY «下周一，啊讲错，下周二才到» → «我下周二才到。»
                     ms-MY «Pukul lima, silap, pukul enam saya balik» → «Pukul enam saya balik.»
 
@@ -229,10 +235,8 @@ public class AIHelper
                     suggest has one to three candidates with distinct intent codes and text, and a null prompt.
                     For «spare key, front door», one valid reply is:
                     {"version":1,"action":"suggest","candidates":[{"intent":"REQUEST_ACTION","text":"Can you bring the spare key for the front door?"},{"intent":"ASK_DETAIL","text":"Where is the spare key for the front door?"},{"intent":"EXPRESS_WISH","text":"I'd like a spare key for the front door."}],"prompt":null}
-                    For my-mix «cold, 外套», one valid reply is:
-                    {"version":1,"action":"suggest","candidates":[{"intent":"EXPRESS_WISH","text":"I'm cold. I want a 外套."}],"prompt":null}
-                    For my-mix «累, need a pillow», one valid reply is:
-                    {"version":1,"action":"suggest","candidates":[{"intent":"EXPRESS_WISH","text":"我累了。I need a pillow."}],"prompt":null}
+                    For my-mix «too hot, nak makan cendol», one valid reply is:
+                    {"version":1,"action":"suggest","candidates":[{"intent":"EXPRESS_WISH","text":"It's too hot, nak makan cendol."}],"prompt":null}
                     Use just one candidate when the goal is already stated, even in a fragment. «Close the door»
                     stays a request. «nak check jadual kelas» stays the speaker's wish to check the jadual kelas.
                     Before returning a candidate, check that it uses the original words for every meaningful

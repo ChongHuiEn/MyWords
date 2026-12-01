@@ -62,6 +62,16 @@ public final class V1BrowserChecks {
                   {"intent":"EXPRESS_FEELING","text":"Saya nak makan chendol sebab terlalu panas."}
                 ],"prompt":null}
                 """;
+            if ("Too hot, nak makan chendol.".equals(words)) {
+                if (!"my-mix".equals(language.code)) throw new AssertionError("V1 changed the current speech language");
+                return """
+                    {"version":1,"action":"suggest","candidates":[
+                      {"intent":"EXPRESS_FEELING","text":"Cuaca terlalu panas. Saya ingin makan cendol."},
+                      {"intent":"REQUEST_ACTION","text":"Too hot, nak makan chendol because the fan is broken."},
+                      {"intent":"EXPRESS_WISH","text":"It's too hot, nak makan chendol."}
+                    ],"prompt":null}
+                    """;
+            }
             if ("I need a planter for my garden".equals(words)) return """
                 {"version":1,"action":"suggest","candidates":[
                   {"intent":"EXPRESS_WISH","text":"I need a planter for my garden."}
@@ -164,6 +174,16 @@ public final class V1BrowserChecks {
             }
             check(Files.readString(log), "I want to eat cendol.");
             if (Files.readString(log).contains("chendol")) throw new AssertionError("Logged uncorrected cendol");
+            post("v1-profile", "save=true&phrase=Saya+nak+makan+cendol.&trigger=Too+hot%2C+nak+makan+chendol.");
+            String rojak = post("v1-suggest", "partner=" + partner + "&keywords=Too+hot%2C+nak+makan+chendol."
+                    + "&interfaceLanguage=ms&online=true&turn=" + UUID.randomUUID());
+            check(rojak, "\"language\":\"my-mix\"");
+            check(rojak, "It's too hot, nak makan cendol.");
+            if (rojak.contains("Cuaca terlalu panas") || rojak.contains("fan is broken")
+                    || rojak.contains("Saya nak makan cendol.")) {
+                throw new AssertionError("A translated, invented, or mismatched personalized phrase reached the cards");
+            }
+            post("v1-profile", "clear=true");
             check(suggest("I need a planter for my garden", "en-MY", true), "I need a planter for my garden.");
             String decline = suggest("I don't want roti planta", "en-MY", true);
             check(decline, "I don't want roti planta.");

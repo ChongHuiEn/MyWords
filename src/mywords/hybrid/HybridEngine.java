@@ -1,6 +1,7 @@
 package mywords.hybrid;
 
 import java.util.Arrays;
+import java.util.function.UnaryOperator;
 
 public final class HybridEngine {
     public enum Routing { LOCAL_FIRST, MODEL_FIRST }
@@ -165,6 +166,12 @@ public final class HybridEngine {
 
     /** Display a provider reply only for the current, still-consented request. */
     public Turn complete(Turn pending, long currentRevision, boolean consentNow, String candidateJson) {
+        return complete(pending, currentRevision, consentNow, candidateJson, UnaryOperator.identity());
+    }
+
+    /** Apply verified spelling repairs to both sides of the wording comparison. */
+    public Turn complete(Turn pending, long currentRevision, boolean consentNow, String candidateJson,
+                         UnaryOperator<String> verifiedSpelling) {
         if (!pending.modelNeeded()) return pending;
         if (pending.revision() != currentRevision || !consentNow) {
             return new Turn(pending.revision(), pending.language(), pending.screen(), "discard", false,
@@ -183,27 +190,33 @@ public final class HybridEngine {
             var candidates = output.candidates();
             var approved = new OutputParser.Candidate[candidates.length];
             int count = 0;
-            String source = Text.normalize(pending.source());
+            String sourceText = verifiedSpelling.apply(pending.source());
+            String source = Text.normalize(sourceText);
             String active = Text.activeWording(pending.source());
             boolean sourceMedication = mentionsMedication(source);
+            boolean grounded = pending.language() == Language.MIX
+                    || (pending.language() == Language.infer(source, "") && Text.statesOwnMessage(source));
             candidateLoop:
             for (OutputParser.Candidate candidate : candidates) {
-                String wording = Text.normalize(candidate.text());
+                String candidateText = verifiedSpelling.apply(candidate.text());
+                String wording = Text.normalize(candidateText);
                 boolean medication = sourceMedication || mentionsMedication(wording);
-                if (screen.evaluate(candidate.text()).level() != EmergencyScreen.Level.NONE
-                        || (medication && !candidate.text().equals(pending.source().strip()))
+                if (screen.evaluate(candidateText).level() != EmergencyScreen.Level.NONE
+                        || (medication && !candidateText.equals(pending.source().strip()))
                         || Text.hasNegation(wording) != Text.hasNegation(source)
                         || !Text.preservesAnchors(source, active, wording)
-                        || !Text.preservesTimingClause(pending.source(), candidate.text())
+                        || !Text.preservesTimingClause(pending.source(), candidateText)
                         || !Text.preservesExplicitActor(source, wording)
-                        || !pending.language().preservesScriptAndMix(source, wording)) {
+                        || !pending.language().preservesScriptAndMix(source, wording)
+                        || (grounded && !Text.preservesWording(sourceText, candidateText, source, wording))) {
                     continue;
                 }
                 for (int i = 0; i < count; i++) {
                     if (candidate.intent().equals(approved[i].intent())
                             || wording.equals(Text.normalize(approved[i].text()))) continue candidateLoop;
                 }
-                approved[count++] = candidate;
+                approved[count++] = new OutputParser.Candidate(candidate.intent(), candidateText);
+                if (grounded) break;
             }
             if (count == 0) return offlineAlternative(pending);
             var validated = new OutputParser.Output("suggest", Arrays.copyOf(approved, count), null);
