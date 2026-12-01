@@ -30,6 +30,61 @@ final class Text {
     private static final Pattern SPEAKER_OFFER = Pattern.compile(
             "^(?:i (?:can|could|will|would|am going to)|i'll|(?:saya|aku) (?:boleh|akan))\\b");
 
+    private static final Pattern STATED_MESSAGE = Pattern.compile(
+            "^(?:i (?:want|need|would like|feel|am)|i'm|no|(?:too|very) hot|(?:just )?tired|(?:tak|tidak) sakit|"
+            + "(?:can|could|would) (?:you )?help me|(?:saya|aku) (?:nak|mahu|ingin|perlu|rasa|tak|tidak))\\b"
+            + "|^我(?:要|想|不|很|今天|觉得|覺得)");
+    private static final Pattern NEGATION_BREAK = Pattern.compile(
+            "(?iu)(?:\\b(?:no|not|never|without|cannot|[a-z]+n['’]t|tak|tidak|bukan|jangan|belum|tiada|tanpa)\\b"
+            + "|[不没沒别別勿])\\s*[,.;:!?…，。；：！？]");
+
+    static boolean statesOwnMessage(String normalized) {
+        return STATED_MESSAGE.matcher(normalized).find();
+    }
+
+    static boolean preservesWording(String source, String candidate, String normalizedSource, String normalizedCandidate) {
+        if (!NEGATION_BREAK.matcher(source).find() && NEGATION_BREAK.matcher(candidate).find()) return false;
+        if (hasQuestion(source) != hasQuestion(candidate)
+                && !normalizedSource.matches("^(?:can|could|would|boleh)\\b.*|.*[吗嗎]$")) return false;
+
+        String[] original = wordingTokens(normalizedSource);
+        String[] proposed = wordingTokens(normalizedCandidate);
+        int matched = 0;
+        int additions = 0;
+        for (int i = 0; i < proposed.length; i++) {
+            String word = proposed[i];
+            String next = matched < original.length ? original[matched] : "";
+            if (word.equals(next)) {
+                matched++;
+                continue;
+            }
+            if (++additions > 3) return false;
+            boolean hot = (next.equals("too") || next.equals("very")) && matched + 1 < original.length
+                    && original[matched + 1].equals("hot");
+            if (hot && (word.equals("it's") || word.equals("it") && i + 1 < proposed.length
+                    && proposed[i + 1].equals("is"))) {
+                if (word.equals("it")) i++;
+                continue;
+            }
+            boolean polite = word.equals("please") && (matched == 0 || matched == original.length);
+            boolean speaker = (word.equals("i") || word.equals("saya")) && (next.equals("nak") || next.equals("mahu"))
+                    && (matched == 0 || original[matched - 1].equals("hot"));
+            boolean addressee = word.equals("you") && matched == 1 && original[0].matches("can|could|would");
+            if (!(polite || speaker || addressee)) {
+                return false;
+            }
+        }
+        return matched == original.length;
+    }
+
+    private static boolean hasQuestion(String wording) {
+        return wording.indexOf('?') >= 0 || wording.indexOf('？') >= 0;
+    }
+
+    private static String[] wordingTokens(String normalized) {
+        return normalized.replaceAll("(?<=\\p{IsHan})|(?=\\p{IsHan})", " ").strip().split("\\s+");
+    }
+
     static boolean preservesExplicitActor(String input, String output) {
         boolean sourceFirst = FIRST_PERSON.matcher(input).find();
         boolean sourceThird = THIRD_PERSON.matcher(input).find();

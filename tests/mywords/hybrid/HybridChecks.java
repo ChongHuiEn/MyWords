@@ -80,6 +80,38 @@ public class HybridChecks {
         check(Language.infer("Could you pass that book?", "ms") == EN, "English input with Malay UI");
         check(Language.infer("帮我拿这个", "en") == ZH, "Mandarin input with English UI");
         check(Language.infer("帮我 close 这个", "en") == MIX, "Han and Latin mixed speech");
+        for (String ui : new String[]{"en", "ms", "zh"}) {
+            check(Language.infer("Too hot, nak makan cendol.", ui) == MIX, "food does not change the surrounding English and Malay");
+            check(Language.infer("Tak sakit, just tired.", ui) == MIX, "English feeling words count in a Malay negation");
+            check(Language.infer("Too hot.", ui) == EN, "the interface does not replace short English input");
+            check(Language.infer("No chest pain.", ui) == EN, "English negation does not inherit the interface language");
+            check(Language.infer("I want to tapau nasi lemak.", ui) == EN, "borrowed food and takeaway words are not Malay routing cues");
+        }
+        var hot = engine.begin(40, "Too hot, nak makan cendol.", MIX, true);
+        check(engine.complete(hot, 40, true, reply("Cuaca terlalu panas. Saya ingin makan cendol.")).candidate() == null,
+                "reject a fully translated sentence");
+        check(engine.complete(hot, 40, true, reply("It's too hot, saya nak makan cendol.")).generated(),
+                "allow light grammatical completion without changing the mix");
+        check(engine.complete(hot, 40, true, reply("I rasa panas, nak makan cendol.")).candidate() == null,
+                "a stray English pronoun does not replace the original English phrase");
+        check(engine.complete(hot, 40, true, reply("Too hot, nak makan cendol, because the fan is broken.")).candidate() == null,
+                "reject a made-up cause even if all languages remain");
+        var tired = engine.begin(41, "Tak sakit, just tired.", MIX, true);
+        check(engine.complete(tired, 41, true, reply("Tak sakit, just tired.")).generated(), "keep the original denial");
+        check(engine.complete(tired, 41, true, reply("Tak, sakit, just tired.")).candidate() == null,
+                "do not turn a denial into two separate statements");
+        var water = engine.begin(42, "I need some water.", EN, true);
+        check(engine.complete(water, 42, true, reply("I need some water, please.")).generated(), "allow politeness in a clear request");
+        check(engine.complete(water, 42, true, reply("I need some water. I'm thirsty.")).candidate() == null,
+                "a stated request does not support an invented reason");
+        var mandarin = engine.begin(43, "我今天很累。", ZH, true);
+        check(engine.complete(mandarin, 43, true, reply("我今天很累，想休息一下。")).candidate() == null,
+                "do not invent a request for rest");
+        var threeLanguages = engine.begin(44, "我觉得 very hot, nak minum air.", MIX, true);
+        check(engine.complete(threeLanguages, 44, true, reply("我觉得 very hot, nak minum air.")).generated(),
+                "allow a faithful three-language reply");
+        check(engine.complete(threeLanguages, 44, true, reply("我觉得很热, nak minum air.")).candidate() == null,
+                "do not replace the English part of a three-language reply");
         var english = engine.begin(5, "Please bring the cup.", EN, true);
         check(engine.complete(english, 5, true, reply("Tolong ambil cawan.")).candidate() == null,
                 "do not silently translate English to Malay");

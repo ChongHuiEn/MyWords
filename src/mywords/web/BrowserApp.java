@@ -557,7 +557,10 @@ final class BrowserApp {
 
         synchronized (this) {
             if (!current(request)) return staleSuggestion();
-            var turn = hybrid.complete(request.turn(), request.session().revision, true, response);
+            var turn = request.v1()
+                    ? hybrid.complete(request.turn(), request.session().revision, true, response,
+                            sentence -> v1.foodSuggestion(request.keywords(), sentence))
+                    : hybrid.complete(request.turn(), request.session().revision, true, response);
             if (request.v1()) return publishV1(request, turn, false);
             boolean online = turn.generated();
             if (online) {
