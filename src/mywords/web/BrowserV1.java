@@ -28,6 +28,8 @@ final class BrowserV1 {
     private static final Pattern MALAY_REQUEST = Pattern.compile("(?iu)^tolong(?:\\s|\\p{P})+");
     private static final Pattern MALAY_SPEAKER_ACTION = Pattern.compile(
             "(?iu)^(?:saya|aku)\\s+(?:nak|mahu|ingin|akan|boleh)\\s+(?!(?:awak|kamu|anda|you)\\b)");
+    private static final Pattern WAH_LAU = Pattern.compile(
+            "(?iu)(^|[,.!?;，。！？；]\\h*)(wah\\h+lau)(?![\\p{L}\\p{M}\\p{N}])");
     private final FileManager files;
     private final BrowserRecords records;
     private final OfflineSuggestions offline = new OfflineSuggestions();
@@ -53,8 +55,14 @@ final class BrowserV1 {
         return vocabulary == null ? keywords : vocabulary.correctFoodInput(keywords);
     }
 
-    String foodSuggestion(String keywords, String sentence) {
-        return vocabulary == null ? sentence : vocabulary.correctFoodSuggestion(keywords, sentence);
+    String suggestionSpelling(String keywords, String sentence) {
+        String corrected = vocabulary == null ? sentence : vocabulary.correctFoodSuggestion(keywords, sentence);
+        return WAH_LAU.matcher(corrected).replaceAll(match -> {
+            String original = match.group(2);
+            String spelling = original.equals(original.toUpperCase(Locale.ROOT)) ? "WALAO"
+                    : Character.isUpperCase(original.charAt(0)) ? "Walao" : "walao";
+            return match.group(1) + spelling;
+        });
     }
 
     static boolean accepts(String action) {
