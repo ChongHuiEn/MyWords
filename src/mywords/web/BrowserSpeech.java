@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
 import java.util.concurrent.Semaphore;
+import mywords.ai.TranscriptRefinement;
 import mywords.exception.AIServiceException;
 
 /** Validates a V1 recording before handing it to the server-side speech provider. */
@@ -11,6 +12,7 @@ final class BrowserSpeech {
     private static final int MAX_AUDIO_BYTES = 3 * 1024 * 1024;
     private static final int MAX_TRANSCRIPT_LENGTH = 2000;
     private final Transcriber provider;
+    private final TranscriptRefinement refinement;
     private final Semaphore slot = new Semaphore(1);
 
     @FunctionalInterface
@@ -18,8 +20,9 @@ final class BrowserSpeech {
         String transcribe(byte[] audio, String mediaType) throws AIServiceException;
     }
 
-    BrowserSpeech(Transcriber provider) {
+    BrowserSpeech(Transcriber provider, TranscriptRefinement refinement) {
         this.provider = provider;
+        this.refinement = refinement;
     }
 
     String capability() {
@@ -49,12 +52,29 @@ final class BrowserSpeech {
                     return error(502, "Voice service returned an invalid transcript.");
                 }
             }
-            return new BrowserApp.Reply("{\"text\":" + BrowserForm.quote(text) + "}");
+            var result = refinement == null ? TranscriptRefinement.Result.raw(text) : refinement.refine(text);
+            return new BrowserApp.Reply(encode(result));
         } catch (AIServiceException ex) {
             return error(503, "Voice service is unavailable. Type your words or try again.");
         } finally {
             slot.release();
         }
+    }
+
+    private static String encode(TranscriptRefinement.Result result) {
+        StringBuilder json = new StringBuilder("{\"text\":").append(BrowserForm.quote(result.raw()))
+                .append(",\"refinement\":{\"text\":").append(BrowserForm.quote(result.text()))
+                .append(",\"changed\":").append(result.changed()).append(",\"requiresReview\":")
+                .append(result.requiresReview()).append(",\"attempted\":").append(result.attempted())
+                .append(",\"elapsedMs\":").append(result.elapsedMs()).append(",\"corrections\":[");
+        for (int i = 0; i < result.corrections().length; i++) {
+            if (i > 0) json.append(',');
+            var edit = result.corrections()[i];
+            json.append("{\"start\":").append(edit.start()).append(",\"end\":").append(edit.end())
+                    .append(",\"original\":").append(BrowserForm.quote(edit.original()))
+                    .append(",\"replacement\":").append(BrowserForm.quote(edit.replacement())).append('}');
+        }
+        return json.append("]}}").toString();
     }
 
     private static boolean matchesFormat(byte[] bytes, String type) {

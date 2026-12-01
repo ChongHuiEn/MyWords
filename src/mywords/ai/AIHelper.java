@@ -60,6 +60,22 @@ public class AIHelper
                 hybrid ? Math.min(32_768, config.getMaxResponseBytes()) : config.getMaxResponseBytes(), payload);
     }
 
+    /** Ask the existing ILMU text model for one refinement decision, separately from generation. */
+    public String askRefinement(String systemPrompt, String input) throws AIServiceException
+    {
+        AIConfig config = AIConfig.load("config.txt");
+        if (!"https://api.ilmu.ai/v1/chat/completions".equals(config.getEndpoint())) {
+            throw new AIServiceException("The local configuration does not use the ILMU endpoint.");
+        }
+        String request = "{\"model\":" + AIResponseParser.quote(config.getModel())
+                + ",\"temperature\":0,\"max_tokens\":40,\"response_format\":{\"type\":\"json_object\"}"
+                + ",\"messages\":[{\"role\":\"system\",\"content\":" + AIResponseParser.quote(systemPrompt)
+                + "},{\"role\":\"user\",\"content\":" + AIResponseParser.quote(input) + "}]}";
+        String reply = send(config, config.getEndpoint(), "application/json; charset=UTF-8", "application/json",
+                Math.min(2200, config.getReadTimeoutMs()), 8192, request.getBytes(StandardCharsets.UTF_8));
+        return parser.extractContent(reply, true);
+    }
+
     /** Transcribe audio using the same local ILMU credential, without retaining the recording or text. */
     public String ask(byte[] audio, String mediaType) throws AIServiceException
     {

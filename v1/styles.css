@@ -213,6 +213,8 @@ textarea::placeholder, input::placeholder { color: var(--muted); }
   position: relative; display: flex; align-items: center; min-width: 0; gap: .44rem;
   padding: .38rem .52rem; border-radius: .8rem 0 0 .8rem; font-size: 1.12rem; font-weight: 600; cursor: pointer;
 }
+button.candidate-option { border: 0; text-align: start; background: transparent; color: inherit; }
+button.candidate-option:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
 .candidate-option:hover { background: color-mix(in srgb, var(--paper), var(--sage) 68%); }
 .candidate-option:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: -2px; }
 .candidate-check {
@@ -220,8 +222,8 @@ textarea::placeholder, input::placeholder { color: var(--muted); }
   border: 1px solid var(--edge); border-radius: 50%; color: var(--pandan-ink);
 }
 .candidate-check .icon { width: .9rem; height: .9rem; visibility: hidden; }
-.candidate-option input:checked + .candidate-check { border-color: var(--focus); background: var(--sage); }
-.candidate-option input:checked + .candidate-check .icon { visibility: visible; animation: confirm 160ms ease-out; }
+.candidate-option input:checked + .candidate-check, .candidate-option[aria-pressed="true"] .candidate-check { border-color: var(--focus); background: var(--sage); }
+.candidate-option input:checked + .candidate-check .icon, .candidate-option[aria-pressed="true"] .candidate-check .icon { visibility: visible; animation: confirm 160ms ease-out; }
 .candidate-option span[lang] { min-width: 0; overflow-wrap: anywhere; }
 .reject-button, .dismissed-card .quiet {
   align-self: center; font-size: .93rem; min-block-size: max(44px, 2.75rem); min-inline-size: 44px;

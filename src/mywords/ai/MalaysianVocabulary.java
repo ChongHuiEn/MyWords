@@ -1,0 +1,104 @@
+package mywords.ai;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/** Reads editorial vocabulary separately from the offline safe-phrase library. */
+final class MalaysianVocabulary {
+    private static final int MAX_ENTRIES = 160;
+    private static final String LETTER_OR_NUMBER = "[\\p{L}\\p{M}\\p{N}]";
+    private static final Pattern HAN = Pattern.compile("\\p{IsHan}");
+    private static final Pattern NUMBER = Pattern.compile("\\p{N}");
+
+    private record Entry(String canonical, String category, Pattern protectedTerms, Pattern aliases, Pattern context) {}
+    record Match(int start, int end, String original, String replacement, String category) {}
+
+    private final Entry[] entries = new Entry[MAX_ENTRIES];
+    private int count;
+
+    MalaysianVocabulary(Path path) throws IOException {
+        try (BufferedReader reader = Files.newBufferedReader(path)) {
+            for (String line; (line = reader.readLine()) != null;) {
+                if (line.isBlank() || line.startsWith("#")) continue;
+                String[] fields = line.split("\\|", -1);
+                if (fields.length != 7 || count == entries.length || fields[0].isBlank()
+                        || (!fields[6].equals("yes") && !fields[6].equals("no"))
+                        || (fields[6].equals("yes") && !fields[4].isEmpty())
+                        || (!fields[4].isEmpty() && fields[5].isEmpty())) {
+                    throw new IOException("Invalid Malaysian vocabulary entry.");
+                }
+                String protectedWords = fields[6].equals("yes") ? fields[0] + "," + fields[3] : "";
+                entries[count++] = new Entry(fields[0], fields[1], terms(protectedWords), terms(fields[4]), terms(fields[5]));
+            }
+        }
+    }
+
+    boolean isProtected(String text) {
+        if (NUMBER.matcher(text).find()) return true;
+        String normalizedPunctuation = text.replace("’", "'");
+        for (int i = 0; i < count; i++) {
+            var pattern = entries[i].protectedTerms();
+            if (pattern != null && pattern.matcher(normalizedPunctuation).find()) return true;
+        }
+        return false;
+    }
+
+    Match findOne(String text) {
+        Match result = null;
+        for (int i = 0; i < count; i++) {
+            Entry entry = entries[i];
+            if (entry.aliases() == null) continue;
+            var matches = entry.aliases().matcher(text);
+            while (matches.find()) {
+                // Outside words supply the food/drink context. The matched words alone are insufficient.
+                String near = text.substring(Math.max(0, matches.start() - 60), matches.start())
+                        + " " + text.substring(matches.end(), Math.min(text.length(), matches.end() + 60));
+                if (!entry.context().matcher(near).find()) continue;
+                String original = matches.group();
+                if (HAN.matcher(original).find() || HAN.matcher(entry.canonical()).find()) continue;
+                if (looksLikeName(original)) continue;
+                if (result != null) return null;
+                result = new Match(matches.start(), matches.end(), original, preserveCase(original, entry.canonical()), entry.category());
+            }
+        }
+        return result;
+    }
+
+    private static Pattern terms(String values) {
+        if (values.isBlank()) return null;
+        StringBuilder pattern = new StringBuilder();
+        for (String term : values.split(",")) {
+            if (term.isBlank()) continue;
+            if (pattern.length() > 0) pattern.append('|');
+            boolean han = HAN.matcher(term).find();
+            if (!han) pattern.append("(?<!").append(LETTER_OR_NUMBER).append(')');
+            String[] words = term.strip().split("\\s+");
+            for (int i = 0; i < words.length; i++) {
+                if (i > 0) pattern.append("[ \\t]+");
+                pattern.append(Pattern.quote(words[i]));
+            }
+            if (!han) pattern.append("(?!").append(LETTER_OR_NUMBER).append(')');
+        }
+        return Pattern.compile(pattern.toString(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    }
+
+    private static boolean looksLikeName(String text) {
+        if (text.equals(text.toUpperCase(Locale.ROOT))) return false;
+        for (int i = 1; i < text.length(); i++) {
+            if (Character.isWhitespace(text.charAt(i - 1)) && Character.isUpperCase(text.charAt(i))) return true;
+        }
+        return false;
+    }
+
+    private static String preserveCase(String original, String canonical) {
+        if (original.equals(original.toUpperCase(Locale.ROOT))) return canonical.toUpperCase(Locale.ROOT);
+        if (Character.isUpperCase(original.charAt(0))) {
+            return Character.toUpperCase(canonical.charAt(0)) + canonical.substring(1);
+        }
+        return canonical;
+    }
+}

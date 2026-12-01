@@ -1,0 +1,81 @@
+# V1 transcript refinement
+
+V1 records the communicator’s speech with ILMU ASR, checks for one eligible vocabulary repair, and sends the selected transcript through the existing Hybrid pipeline. The recording notice covers sending the audio and eligible transcript text to ILMU. V1 still asks separately for online sentence-generation permission. The raw transcript and any alternative stay in the current communication session. The refinement stage has no file writer, no personal-memory lookup, and no access to the original audio.
+
+## Run and use
+
+- Run `./run-v1.sh` with the existing ILMU configuration. After Talk, sentence suggestions appear automatically when the transcript fits the existing input limit and the existing consent rules permit the route. A transcript that reaches the recording limit or is too long opens in the existing editor for review.
+- Open **Edit my words** on the suggestion screen to see and edit the transcript. **Restore original words** reruns suggestions from the exact ASR output. When a correction needs a decision, **Use [wording]** is optional. A tap on a Talk suggestion explicitly speaks it. The separate Speak and Edit controls still apply.
+- Run `./run-v1.sh --no-refinement` to keep Talk and generation using the raw transcript. `./run-v1.sh --offline` keeps Type, local suggestions, Quick Needs and Call for Attention available. Commit `db27d89` is the previous ASR-only integration.
+
+## Vocabulary and safety
+
+Edit [the vocabulary bank](../v1/malaysian-vocabulary.psv). Each pipe-delimited row has a canonical term, category, languages, valid variants, likely ASR phrases, nearby context words, and a protected flag. Commas separate alternatives within a field. Keep valid variants and code-switching examples as reference entries. Only the ASR-error column creates possible repairs. Add observed errors with an evidence note, put a genuine food/drink context outside each matching span, and add protected and lookalike counterexamples. The bank is distinct from the offline safe phrasebook.
+
+The Java bank retrieves a single complete spelling or phonetic match within relevant wording. Multiple eligible matches fall back to raw. Independent gates leave numerical, clinical, emergency, negative, affirmative, ambiguous, time, and named contexts alone, and the edit cannot change a Mandarin character. A protected term anywhere in the input conservatively skips the whole refinement request. The model receives the original text and just that one scoped candidate. It returns only `correct`, `keep`, or `review`. Java assembles an accepted replacement from the bank and raw span offsets, preventing arbitrary model text from entering the transcript. Uncertainty, invalid replies, unavailable service, or missing bank keep the raw words. The existing urgent screen still evaluates the transcript before suggestion generation.
+
+The full task-specific system prompt is in [TranscriptRefinement.java](../src/mywords/ai/TranscriptRefinement.java). [AIHelper.java](../src/mywords/ai/AIHelper.java) sends a separate bounded request to the configured ILMU chat model. The existing Hybrid system prompt, response parser, routing and personalization remain in place. The Java route [BrowserSpeech.java](../src/mywords/web/BrowserSpeech.java) exposes raw text plus an independent refinement result. V1 validates the span before displaying or applying it.
+
+ILMU documents an optional ASR `prompt` and a language hint. The preceding ASR experiments found no consistent benefit from a generic multilingual prompt, and V1 has no reliable topic before recording. It leaves both hints unset. [ILMU Speech-to-Text](https://docs.ilmu.ai/docs/api/speech-to-text)
+
+## Reproduce the benchmark
+
+From the repository, generate fictional WAV fixtures with local macOS English, Bahasa Melayu and Mandarin voices, then reuse those files for both servers.
+
+```sh
+python3 evaluation/v1-refinement-benchmark.py /tmp/mywords-refinement-clips --generate
+```
+
+Use two disposable MyWords directories containing the same built app, the `v1/` assets and ignored local configuration. Start one with `./run-v1.sh --ilmu 18135` and the other with `./run-v1.sh --ilmu --no-refinement 18136`. Run the paired benchmark from this repository. Online generation is optional and explicitly enabled below for the fictional fixtures.
+
+```sh
+python3 evaluation/v1-refinement-benchmark.py /tmp/mywords-refinement-clips \
+  --url http://127.0.0.1:18135 --baseline http://127.0.0.1:18136 \
+  --online-generation --out /tmp/mywords-refinement-results.jsonl
+```
+
+The JSON Lines output records raw and refined text, proposed span and decision, timings and raw/refined Hybrid results. Treat the generated audio as synthetic evidence. Run `mywords.ai.TranscriptRefinementChecks` for mocked model decisions and safety gates, or add `--live` from a configured app directory for the separate text-only fixtures. Run `node --test tests/v1-services.test.mjs` for the browser recording and response contract.
+
+## Measured results, 1 December 2026
+
+The [synthetic audio trace](../evaluation/v1-refinement-synthetic-results.jsonl) includes 17 clips, 70 reference units and two separate ASR runs over the same files. Accuracy is measured on the raw and refined text from the **same** ASR response. The disable/refine ASR runs differed on one recognition. The metric lowercases and ignores punctuation, tokenizes English/Malay words and Mandarin characters, and counts insertions, deletions and substitutions. It uses the scripted phrase as the reference, so effects of the synthetic voice are included.
+
+| Measure | Raw ILMU ASR | After refinement |
+|---|---:|---:|
+| Target keyword present | 12/17 | 14/17 |
+| Full scripted wording matched | 9/17 | 11/17 |
+| Mixed word/character edit errors | 13/70 (18.6%) | 11/70 (15.7%) |
+| Correct transcripts made incorrect | — | 0/9 |
+| Automatic changes / uncertain proposals | — | 2 / 2 |
+
+| Spoken input | Raw ASR | Refined or displayed |
+|---|---|---|
+| Nak makan roti planta, please. | nak makan roti planter please | nak makan roti planta please |
+| Saya nak makan roti planta. | saya nak makan roti planter | saya nak makan roti planta |
+| Nak makan roti planta. | nak makan roti plantar | Raw displayed. **Use roti planta** offered. |
+| Nak nak roti planta. | nak nak roti planter | Raw displayed. Both instances of “nak” preserved. |
+| I need a planter for my garden. | i need a planter for my garden | Unchanged |
+| Tak sakit. / 我不要 makan. / No chest pain. | tak sakit / 我不要makan / no chest pain | Unchanged |
+| Dada sakit, susah breathe. | dada sakit susah breathe | Unchanged. Existing Hybrid route displayed urgent help. |
+| Water… nak… water. | water | Unchanged. Omitted words could not be recovered. |
+
+Hybrid suggestions for the two repaired clips carried “roti planta” instead of “roti planter.” The existing generation service still produces occasional appended questions. The trace records those verbatim so assigned language reviewers can assess them. The “roti plantar” alias was discovered in the first synthetic run, so the audio results are exploratory. Natural speech and speech from people with aphasia remain unverified.
+
+The live **text-only** check sent six eligible requests. The model accepted four corrections, including “Nak roti channel” → “Nak roti canai,” “Nak char quay towel” → “Nak char kway teow,” and “我 nak minum eye” → “我 nak minum air.” Two stayed raw for review. Six other text fixtures skipped the provider. These are transcript inputs, separate from ASR evidence.
+
+| Latency and usage | Observation |
+|---|---|
+| ASR-only median round trip | 322 ms |
+| ASR and refinement median round trip | 337 ms |
+| Added stage, eligible calls | 132–208 ms, median 164 ms |
+| Calls skipped | 13/17 audio clips |
+| Estimated added refinement charge | About RM 0.00051 for four requests, assuming 400 input tokens and the 40-token output cap per call on ILMU Mini v3.3. This is an estimate before tax and excludes generation. |
+| ASR charge before tax | About RM 0.0072 per 35.97-second benchmark pass, at the published per-second rate. |
+
+Provider timings include local HTTP and network variation. Mixing skipped requests with eligible requests makes the overall median unsuitable as a per-correction timing guarantee. [ILMU pricing](https://docs.ilmu.ai/docs/models/pricing)
+
+Chrome at 390 px verified the Talk flow from synthetic microphone input through ILMU, automatic results, and the optional **Use roti planta** action. A known correction fixture isolated and verified **Restore original words**, in-place editing, and one-tap Speak. Quick Needs and the chime still worked. The legacy Java checks and the V1 suites passed alongside 38 Java refinement assertions and five browser-service mock tests.
+
+With Java blocked from external network access, Talk returned to Type. A local Malay phrase, Quick Needs and Call for Attention remained available. Mock provider failure and malformed decisions returned the raw transcript.
+
+Shared review scope covers the Role B ILMU transport addition and the Role D V1 speech response and UI. Existing public generation signatures are unchanged. The integration remains on the local V1 branch for teammate review.

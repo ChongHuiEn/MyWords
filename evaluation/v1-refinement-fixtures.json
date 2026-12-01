@@ -1,0 +1,19 @@
+[
+  {"id":"planta","segments":[["Amira","Nak makan roti planta."]],"keyword":"roti planta","rate":145},
+  {"id":"canai","segments":[["Amira","Saya nak roti canai."]],"keyword":"roti canai","rate":145},
+  {"id":"tarik","segments":[["Amira","Teh tarik kurang manis."]],"keyword":"teh tarik","rate":160},
+  {"id":"tapao","segments":[["Alex","I"],["Amira","nak tapao char kway teow."]],"keyword":"char kway teow","rate":145},
+  {"id":"mixed-water","segments":[["Tingting","我"],["Amira","nak minum air."]],"keyword":"minum air","rate":145},
+  {"id":"mixed-rice","segments":[["Alex","Can help me"],["Amira","ambil nasi lemak?"]],"keyword":"nasi lemak","rate":175},
+  {"id":"mixed-wait","segments":[["Tingting","等一下"],["Amira","lah"]],"keyword":"等一下","rate":135},
+  {"id":"no-pain-ms","segments":[["Amira","Tak sakit."]],"keyword":"tak sakit","rate":145},
+  {"id":"no-food","segments":[["Tingting","我不要"],["Amira","makan"]],"keyword":"我不要","rate":145},
+  {"id":"no-pain-en","segments":[["Alex","No chest pain."]],"keyword":"no chest pain","rate":145},
+  {"id":"urgent","segments":[["Amira","Dada sakit, susah"],["Alex","breathe."]],"keyword":"susah breathe","rate":165},
+  {"id":"pauses","segments":[["Alex","Water"],["Amira","nak"],["Alex","water."]],"keyword":"nak","rate":115,"pause":0.8},
+  {"id":"ambiguous","segments":[["Alex","I need a planter for my garden."]],"keyword":"planter","rate":160},
+  {"id":"bare","segments":[["Amira","Roti."]],"keyword":"roti","rate":145},
+  {"id":"repeat","segments":[["Amira","Nak"],["Amira","nak roti planta."]],"keyword":"roti planta","rate":110,"pause":0.45},
+  {"id":"planta-please","segments":[["Amira","Nak makan roti planta"],["Alex","please."]],"keyword":"roti planta","rate":155},
+  {"id":"planta-slow","segments":[["Amira","Saya nak makan roti planta."]],"keyword":"roti planta","rate":105}
+]

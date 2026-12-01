@@ -1,0 +1,85 @@
+package mywords.ai;
+
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
+import mywords.exception.AIServiceException;
+
+public final class TranscriptRefinementChecks {
+    private static final Path BANK = Path.of("v1/malaysian-vocabulary.psv");
+    private static int checks;
+
+    public static void main(String[] args) throws Exception {
+        if (args.length == 1 && "--live".equals(args[0])) {
+            live();
+            return;
+        }
+        AtomicInteger calls = new AtomicInteger();
+        TranscriptRefinement engine = new TranscriptRefinement(BANK, (system, input) -> {
+            calls.incrementAndGet();
+            if (!input.contains("possibleCorrection")) throw new AssertionError("Missing scoped retrieval");
+            return "{\"decision\":\"correct\"}";
+        });
+        corrected(engine, "Nak makan roti planter", "Nak makan roti planta");
+        corrected(engine, "nak makan roti plantar", "nak makan roti planta");
+        corrected(engine, "Nak roti channel", "Nak roti canai");
+        corrected(engine, "Nak char quay towel", "Nak char kway teow");
+        corrected(engine, "我 nak minum eye", "我 nak minum air");
+        corrected(engine, "nak... nak... makan roti planter", "nak... nak... makan roti planta");
+        for (String protectedText : new String[]{
+                "I need a planter for my garden", "roti", "makan", "nak air", "nak makan roti planta",
+                "Saya nak roti canai", "Teh tarik kurang manis", "I nak tapao char kway teow",
+                "我 nak minum air", "等一下 lah", "Water... nak... water.", "我不要吃饭",
+                "No chest pain", "Tak sakit", "Dada sakit, susah breathe", "我不要 makan",
+                "Tak sakit, nak makan roti planter", "Not now, I want roti planter", "Yes I want roti planter",
+                "Nak dua biji roti planter", "Nak 2 roti planter", "medicine then nak roti planter",
+                "Maybe nak roti planter", "Nak roti planter atau bukan", "Nak makan roti planter but I meant toast",
+                "Can we order from the Roti Planter cafe?", "Nak roti planter for the garden", "Nak subscribe roti channel",
+                "Nak makan roti planter and roti channel", "Nak makan roti planter roti planter"}) {
+            int before = calls.get();
+            unchanged(engine, protectedText);
+            if (calls.get() != before) throw new AssertionError("Should not call the model for: " + protectedText);
+        }
+        TranscriptRefinement rejected = new TranscriptRefinement(BANK,
+                (system, input) -> "{\"decision\":\"correct\",\"text\":\"chest pain\"}");
+        unchanged(rejected, "Nak makan roti planter");
+        TranscriptRefinement unavailable = new TranscriptRefinement(BANK,
+                (system, input) -> { throw new AIServiceException("fictional failure"); });
+        unchanged(unavailable, "Nak makan roti planter");
+        TranscriptRefinement unsure = new TranscriptRefinement(BANK,
+                (system, input) -> "{\"decision\":\"review\"}");
+        var review = unsure.refine("Nak makan roti planter");
+        if (review.changed() || !review.requiresReview() || review.corrections().length != 1
+                || !review.raw().equals(review.text())) throw new AssertionError("Review must preserve raw text");
+        System.out.println(checks + " transcript refinement checks passed");
+    }
+
+    private static void live() throws Exception {
+        TranscriptRefinement engine = new TranscriptRefinement(BANK, AIHelper.forHybrid(null)::askRefinement);
+        String[] fixtures = {"Nak makan roti planter", "nak makan roti plantar", "Nak roti channel",
+                "Nak char quay towel", "我 nak minum eye", "nak nak roti planter",
+                "I need a planter for my garden", "Tak sakit, nak makan roti planter",
+                "Nak makan roti planta", "Makan", "Nak air", "No chest pain"};
+        for (String raw : fixtures) {
+            var result = engine.refine(raw);
+            System.out.printf("%s  →  %s | attempted=%s review=%s stage=%d ms%n",
+                    raw, result.text(), result.attempted(), result.requiresReview(), result.elapsedMs());
+        }
+    }
+
+    private static void corrected(TranscriptRefinement engine, String raw, String expected) {
+        var result = engine.refine(raw);
+        if (!result.changed() || result.requiresReview() || !result.raw().equals(raw)
+                || !result.text().equals(expected) || result.corrections().length != 1) {
+            throw new AssertionError("Expected a single span correction for " + raw + ", got " + result.text());
+        }
+        checks++;
+    }
+
+    private static void unchanged(TranscriptRefinement engine, String raw) {
+        var result = engine.refine(raw);
+        if (result.changed() || !result.raw().equals(raw) || !result.text().equals(raw)) {
+            throw new AssertionError("Expected unchanged: " + raw);
+        }
+        checks++;
+    }
+}
