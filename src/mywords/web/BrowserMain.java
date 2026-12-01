@@ -43,7 +43,7 @@ public final class BrowserMain implements AutoCloseable {
         DemoData.createIfEmpty(files);
         BrowserApp.HybridProvider hybrid = !online && (v1 || Boolean.getBoolean("mywords.hybrid"))
                 ? (Boolean.getBoolean("mywords.hybrid.online")
-                        ? AIHelper.forHybrid(files)::generateHybridContent : (input, language) -> null)
+                        ? AIHelper.forHybrid(files)::generateHybridContent : BrowserApp.LOCAL_ONLY)
                 : null;
         BrowserMain browser = start(Path.of(v1 ? "v1/index.html" : "MyWords.html"),
                 files, new AIHelper(files), port, online, hybrid, v1);

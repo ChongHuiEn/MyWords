@@ -2,7 +2,7 @@
 
 The V1 integration starts from GitHub `main` at `793ebdf`, which includes the team's browser speech, offline phrasebook, personalization and Hybrid + ILMU work. The V1 screens come from the original local prototype. The integrated copy retains its styling, pictograms, layout and motion. Changes to the interaction panels reflect microphone state, online permission, clarification, and saved feedback.
 
-The requester approved these additive changes for the isolated `feature/v1-full-stack-integration` branch on 1 December 2026. Approval from the affected teammates is pending.
+The requester approved these additive changes for the isolated `feature/v1-full-stack-integration` branch on 1 December 2026. Approval from the affected teammates is pending. The follow-up removes the V1 Settings switch and moves the communicator’s decision into the first request that needs online help.
 
 ## Run locally
 
@@ -10,12 +10,12 @@ Use JDK 17 or newer on macOS or Linux. From the integration repository root, run
 
 ```sh
 ./run-v1.sh
-./run-v1.sh --ilmu
+./run-v1.sh --offline
 ```
 
 Open [MyWords V1](http://127.0.0.1:18120/). The optional last argument overrides the port. Keep the Java process running while using the page. Browser appearance and language settings belong to the browser origin. Keep the same address and port when testing whether they persist.
 
-The first command uses reviewed local phrases and the offline phrasebook. The second also enables ILMU as an option. In V1, open **Settings → AI suggestions**, read the disclosure and enable it for the current visit. Try a fictional input such as `printer, paper`. A locally resolved input can produce a sentence without an ILMU call.
+V1 uses reviewed local phrases first. With a local ILMU configuration, it offers online assistance the first time the submitted words need it. Choose **Allow AI suggestions for this visit** to let later requests use ILMU automatically when needed, or **Use offline** to stay with local assistance. Reloading starts a fresh visit. Try a fictional input such as `printer, paper`. If the computer is offline, ILMU fails, or there is no configuration, the app keeps local phrases and the communicator’s own words available. The `--offline` option disables provider calls for the whole server. The existing `--ilmu` option explicitly requires a readable configuration file.
 
 For Talk, use a browser with Web Speech recognition, such as the Chrome build used in the checks. Allow the microphone and wait for the transcript. Edit it before pressing **Find sentences**. Text-to-speech uses matching local browser voices. Install a matching system voice if your browser supports it. The **Use my words**, Quick Needs and on-screen sentence controls remain available when speech services fail.
 
@@ -74,7 +74,7 @@ New V1 endpoints use URL-encoded POSTs, the existing origin check and same-origi
 
 | Action | Contract |
 |---|---|
-| `v1-suggest` | Pass `partner`, `keywords`, a UUID `turn`, optional `language` and `interfaceLanguage`, and `online`. The original hybrid result fields are supplemented by `assistance` and at most two `answers`. The caller may use its own wording if there are no candidates. |
+| `v1-suggest` | Pass `partner`, `keywords`, a UUID `turn`, optional `language` and `interfaceLanguage`, and `online`. An optional `offerOnline=true` asks Java whether an online result may help if local suggestions are unavailable. That check makes no provider request. The original hybrid result fields are supplemented by `assistance`, `offerOnline`, and at most two `answers`. The caller may use its own wording if there are no candidates. |
 | `v1-cancel` | Pass the UUID `turn`. Prevents a canceled turn from publishing when Java sees the cancellation before publication. A response that Java already published can already be in its display log. |
 | `v1-profile` | Read with an empty body. Use `save=true` with optional `name`, `people`, `routines`, `phrase`, `trigger`, `preferences`, or use `clear=true`. Phrase and trigger are confirmed together. |
 | `v1-reject` | Pass `partner`, the current `request` token, original candidate `index`, a client-generated UUID `receipt`, explicit `remember=true`, and optional `reason` or `correction`. Retrying the same saved receipt is idempotent. |

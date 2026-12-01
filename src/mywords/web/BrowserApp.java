@@ -56,6 +56,8 @@ final class BrowserApp {
         String ask(String keywords, Language language) throws AIServiceException;
     }
 
+    static final HybridProvider LOCAL_ONLY = (keywords, language) -> null;
+
     private record HybridRequest(Session session, ConversationPartner partner, String keywords,
                                  String id, HybridEngine.Turn turn, boolean v1) {}
 
@@ -519,11 +521,17 @@ final class BrowserApp {
             String keywords = form.text("keywords", HybridEngine.MAX_INPUT, true);
             String interfaceLanguage = useV1 ? form.get("interfaceLanguage") : account(session.profile)[6];
             Language language = BrowserHybridResponse.language(form.get("language"), interfaceLanguage, keywords);
-            boolean share = profile.isAiSharingEnabled() && (!useV1 || form.checked("online"));
+            boolean share = profile.isAiSharingEnabled()
+                    && (!useV1 || (provider != LOCAL_ONLY && form.checked("online")));
+            boolean checkOffer = useV1 && !share && provider != LOCAL_ONLY && form.checked("offerOnline");
             var turn = hybrid.begin(revision, keywords, language, share);
             if (useV1) turn = BrowserV1.prioritizeHelp(turn, keywords);
+            boolean offerOnline = checkOffer && "fallback".equals(turn.action())
+                    && hybrid.begin(revision, keywords, language, true).modelNeeded();
             request = new HybridRequest(session, partner, keywords, BrowserRecords.token(), turn, useV1);
-            if (!turn.modelNeeded()) return useV1 ? publishV1(request, turn) : publishHybrid(request, turn, false);
+            if (!turn.modelNeeded()) {
+                return useV1 ? publishV1(request, turn, offerOnline) : publishHybrid(request, turn, false);
+            }
         }
 
         // Leave the session lock available for help, manual entry, and consent changes during provider I/O.
@@ -544,7 +552,7 @@ final class BrowserApp {
         synchronized (this) {
             if (!current(request)) return staleSuggestion();
             var turn = hybrid.complete(request.turn(), request.session().revision, true, response);
-            if (request.v1()) return publishV1(request, turn);
+            if (request.v1()) return publishV1(request, turn, false);
             boolean online = turn.generated();
             if (online) {
                 var candidates = turn.output().candidates();
@@ -598,7 +606,8 @@ final class BrowserApp {
                 BrowserHybridResponse.message(turn), BrowserHybridResponse.fields(hybrid, turn)));
     }
 
-    private Reply publishV1(HybridRequest request, HybridEngine.Turn turn) throws InvalidInputException {
+    private Reply publishV1(HybridRequest request, HybridEngine.Turn turn, boolean offerOnline)
+            throws InvalidInputException {
         Suggestion[] results = v1.suggestions(request.id(), request.partner(), request.keywords(), turn);
         String[] aiText = new String[results.length];
         int count = 0;
@@ -618,7 +627,8 @@ final class BrowserApp {
         return new Reply(publishSuggestions(request.session(), request.partner(), request.keywords(), request.id(),
                 results, BrowserHybridResponse.message(turn), BrowserHybridResponse.fields(hybrid, turn)
                         + ",\"assistance\":" + quote(count > 0 ? "online" : "offline")
-                        + ",\"answers\":" + BrowserHybridResponse.strings(hybrid.answerChoices(turn))));
+                        + ",\"answers\":" + BrowserHybridResponse.strings(hybrid.answerChoices(turn))
+                        + ",\"offerOnline\":" + (offerOnline && results.length == 0)));
     }
 
     private String cancelV1(BrowserForm form, Session session) throws InvalidInputException {

@@ -78,16 +78,17 @@
     return sessionJob;
   }
 
-  async function consent(enabled) {
+  async function consent(enabled, signal) {
     await session();
-    await post('consent', { enabled });
+    await post('consent', { enabled }, signal);
   }
 
-  async function suggest(keywords, settings, allowOnline, turn, signal) {
+  async function suggest(keywords, settings, sharing, turn, signal) {
     const { partner } = await session();
     if (signal.aborted) throw new DOMException('Suggestion canceled', 'AbortError');
     const fields = { partner, keywords, turn, interfaceLanguage: settings.language,
-      language: apiLanguages[settings.suggestionLanguage] || '', online: allowOnline && navigator.onLine };
+      language: apiLanguages[settings.suggestionLanguage] || '', online: sharing === 'allowed' && navigator.onLine,
+      offerOnline: sharing === 'ask' && navigator.onLine };
     let result;
     try {
       result = await post('v1-suggest', fields, signal);
@@ -112,6 +113,7 @@
         ? result.emergencyPhrases.filter(value => typeof value === 'string' && value.length <= 500).slice(0, 3) : [],
       answers: Array.isArray(result.answers)
         ? result.answers.filter(value => typeof value === 'string' && value.length <= 300).slice(0, 2) : [],
+      offerOnline: result.offerOnline === true,
       assistance: result.assistance === 'online' ? 'online' : 'offline',
       language
     };
