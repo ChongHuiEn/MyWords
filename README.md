@@ -1,5 +1,7 @@
 # MyWords AI Context Pack
 
+> **V1 integration branch.** See [V1 setup, architecture and team review](docs/V1_INTEGRATION.md) and the [V1 test report](docs/V1_TEST_REPORT.md).
+
 Version: 0.2 | Prepared: 25 November 2026 | Timezone: Asia/Kuala_Lumpur (MYT, UTC+8)
 
 > **👉 Start here: [docs/TEAM_HANDBOOK.md](docs/TEAM_HANDBOOK.md)**: what is built now, the real Java API, rules, each role's next tasks and how to run the app and checks. AI assistants: read [AGENTS.md](AGENTS.md) first. Report, video and submission: [docs/REPORT_GUIDE.md](docs/REPORT_GUIDE.md).

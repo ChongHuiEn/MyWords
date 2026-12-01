@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en-MY" data-theme="light" data-size="regular">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="MyWords, a student communication aid demo.">
+  <title>MyWords</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="copy.js"></script>
+  <script defer src="services.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-copy="skip">Skip to main content</a>
+  <header class="site-header">
+    <nav class="frame header-inner" aria-label="Main navigation" data-aria="navigation">
+      <a class="brand" href="#home" aria-label="MyWords home" data-aria="brandHome">
+        <span class="brand-mark" data-icon="brand"></span><span>MyWords</span>
+      </a>
+      <a class="nav-action" id="nav-action" href="#settings"></a>
+    </nav>
+  </header>
+  <main class="frame" id="main" tabindex="-1">
+    <div id="home">
+      <div class="intro">
+        <h1 id="home-title" tabindex="-1" data-copy="title">Let me finish my sentence.</h1>
+        <div class="call-area">
+          <button class="call-button" type="button" id="call" aria-describedby="call-note"></button>
+          <span class="sr-only" id="call-note" data-copy="callNote"></span>
+        </div>
+      </div>
+      <section id="communication" class="communication" aria-label="Communication" data-aria="communication"></section>
+      <section class="quick-section" aria-labelledby="quick-title">
+        <h2 id="quick-title" data-copy="quick">Quick needs</h2>
+        <div id="quick-grid" class="quick-grid">
+          <div id="quick-output" class="quick-output" hidden>
+            <strong id="quick-phrase"></strong>
+            <div class="quick-playback">
+              <span id="quick-status"></span>
+              <button type="button" class="quiet stop-audio" id="quick-stop" hidden></button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="settings" hidden></div>
+    <footer class="site-footer">
+      <span data-icon="lock"></span><span data-copy="prototype">MyWords communication aid · Student demo</span>
+    </footer>
+  </main>
+  <div class="sr-only" id="notice" role="status" aria-atomic="true"></div>
+</body>
+</html>

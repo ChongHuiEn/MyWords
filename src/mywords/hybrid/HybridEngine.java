@@ -231,6 +231,21 @@ public final class HybridEngine {
                 ? "You nak cakap apa?" : GENERIC_CLARIFICATION[mode];
     }
 
+    /** Direct replies to a reviewed either-or question. Navigation labels stay out of this list. */
+    public String[] answerChoices(Turn turn) {
+        if ("clarify".equals(turn.action())) {
+            int mode = turn.language().ordinal();
+            for (Clarification question : QUESTIONS) {
+                if (question.question()[mode].equals(turn.output().prompt())
+                        && question.first()[mode].equals(turn.choices().first())
+                        && question.second()[mode].equals(turn.choices().second())) {
+                    return new String[]{turn.choices().first(), turn.choices().second()};
+                }
+            }
+        }
+        return new String[0];
+    }
+
     public String[] manualBoard(Language language) {
         return library.board(language);
     }

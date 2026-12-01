@@ -32,19 +32,21 @@ public final class BrowserMain implements AutoCloseable {
         String envPort = System.getenv("PORT"); // set by hosting services such as Railway; unset on a laptop
         boolean online = envPort != null && !envPort.isBlank();
         int port = online ? Integer.parseInt(envPort.trim()) : 8080;
+        boolean v1 = !online && Boolean.getBoolean("mywords.v1");
         boolean openBrowser = !online;
         for (String arg : args) {
             if ("--no-open".equals(arg)) openBrowser = false; // useful for tests and servers without a screen
             else port = Integer.parseInt(arg);
         }
-        FileManager files = new FileManager("data");
+        FileManager files = new FileManager(v1 ? "data/v1" : "data");
         files.loadAll();
         DemoData.createIfEmpty(files);
-        BrowserApp.HybridProvider hybrid = !online && Boolean.getBoolean("mywords.hybrid")
+        BrowserApp.HybridProvider hybrid = !online && (v1 || Boolean.getBoolean("mywords.hybrid"))
                 ? (Boolean.getBoolean("mywords.hybrid.online")
                         ? AIHelper.forHybrid(files)::generateHybridContent : (input, language) -> null)
                 : null;
-        BrowserMain browser = start(Path.of("MyWords.html"), files, new AIHelper(files), port, online, hybrid);
+        BrowserMain browser = start(Path.of(v1 ? "v1/index.html" : "MyWords.html"),
+                files, new AIHelper(files), port, online, hybrid, v1);
         Runtime.getRuntime().addShutdownHook(new Thread(browser::close));
         String address = online ? "port " + browser.port() + " (online mode)" : "http://127.0.0.1:" + browser.port() + "/";
         System.out.println("MyWords is ready at " + address);
@@ -71,12 +73,17 @@ public final class BrowserMain implements AutoCloseable {
 
     static BrowserMain start(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
             throws IOException, InvalidInputException, StorageFullException {
-        return start(html, files, ai, port, false, hybrid);
+        return start(html, files, ai, port, false, hybrid, false);
+    }
+
+    static BrowserMain startV1(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
+            throws IOException, InvalidInputException, StorageFullException {
+        return start(html, files, ai, port, false, hybrid, true);
     }
 
     /** Hosted mode listens on all addresses and uses the public HTTPS origin. */
     private static BrowserMain start(Path html, FileManager files, AIHelper ai, int port,
-                                     boolean online, BrowserApp.HybridProvider hybrid)
+                                     boolean online, BrowserApp.HybridProvider hybrid, boolean v1)
             throws IOException, InvalidInputException, StorageFullException {
         Files.readAllBytes(html); // fail at start-up, not on the first visit, if the page is missing
         BrowserApp app = new BrowserApp(files, ai, hybrid);
@@ -84,7 +91,7 @@ public final class BrowserMain implements AutoCloseable {
         ExecutorService executor = hybrid == null ? null : Executors.newFixedThreadPool(4);
         if (executor != null) server.setExecutor(executor);
         int boundPort = server.getAddress().getPort();
-        server.createContext("/", exchange -> serve(exchange, boundPort, online, html, app));
+        server.createContext("/", exchange -> serve(exchange, boundPort, online, html, app, v1));
         server.start();
         return new BrowserMain(server, executor);
     }
@@ -98,7 +105,7 @@ public final class BrowserMain implements AutoCloseable {
         if (executor != null) executor.shutdownNow();
     }
 
-    private static void serve(HttpExchange exchange, int port, boolean online, Path html, BrowserApp app)
+    private static void serve(HttpExchange exchange, int port, boolean online, Path html, BrowserApp app, boolean v1)
             throws IOException {
         try (exchange) {
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
@@ -119,18 +126,40 @@ public final class BrowserMain implements AutoCloseable {
             String origin = (online ? "https://" : "http://") + host; // the only page allowed to call the API
             String path = exchange.getRequestURI().getPath();
             String method = exchange.getRequestMethod();
-            if ("GET".equals(method) && ("/".equals(path) || "/MyWords.html".equals(path))) {
+            if (v1 && "GET".equals(method)) {
+                serveV1(exchange, html, path);
+            } else if (!v1 && "GET".equals(method) && ("/".equals(path) || "/MyWords.html".equals(path))) {
                 send(exchange, 200, "text/html; charset=UTF-8", Files.readAllBytes(html)); // re-read: a pull shows at once
             } else if ("GET".equals(method) && "/mywords.css".equals(path)) {
                 send(exchange, 200, "text/css; charset=UTF-8", Files.readAllBytes(html.resolveSibling("mywords.css")));
             } else if ("GET".equals(method) && "/browser.js".equals(path)) {
                 send(exchange, 200, "text/javascript; charset=UTF-8", Files.readAllBytes(html.resolveSibling("browser.js")));
             } else if (path.startsWith("/api/") && "POST".equals(method)) {
-                api(exchange, origin, path.substring(5), app);
+                String action = path.substring(5);
+                if (v1 ? BrowserV1.accepts(action) : !action.startsWith("v1-")) {
+                    api(exchange, origin, action, app);
+                } else {
+                    error(exchange, 404, "Page not found.");
+                }
             } else {
                 error(exchange, 404, "Page not found.");
             }
         }
+    }
+
+    private static void serveV1(HttpExchange exchange, Path html, String path) throws IOException {
+        String type = switch (path) {
+            case "/", "/index.html" -> "text/html";
+            case "/styles.css" -> "text/css";
+            case "/copy.js", "/services.js", "/app.js" -> "text/javascript";
+            default -> null;
+        };
+        if (type == null) {
+            error(exchange, 404, "Page not found.");
+            return;
+        }
+        Path file = type.equals("text/html") ? html : html.resolveSibling(path.substring(1));
+        send(exchange, 200, type + "; charset=UTF-8", Files.readAllBytes(file));
     }
 
     /** Only this computer's own addresses are accepted, which blocks pages from other sites (DNS rebinding). */
