@@ -146,6 +146,7 @@ final class BrowserApp {
         }
         String[] account = records.byEmail(email);
         if (create) {
+            if (!"yes".equals(form.get("agree"))) throw new InvalidInputException("Please read the privacy note and tick I understand and agree."); // D13
             if (account != null || DEMO_EMAIL.equals(email)) throw new InvalidInputException("This email is already registered.");
             String gender = option(form.get("gender"), "voice preference", "Male", "Female");
             String hash = BrowserRecords.passwordHash(password);
