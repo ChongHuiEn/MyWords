@@ -45,8 +45,10 @@ public final class BrowserMain implements AutoCloseable {
                 ? (Boolean.getBoolean("mywords.hybrid.online")
                         ? AIHelper.forHybrid(files)::generateHybridContent : BrowserApp.LOCAL_ONLY)
                 : null;
+        AIHelper ai = new AIHelper(files);
+        BrowserSpeech.Transcriber asr = v1 && hybrid != BrowserApp.LOCAL_ONLY ? ai::ask : null;
         BrowserMain browser = start(Path.of(v1 ? "v1/index.html" : "MyWords.html"),
-                files, new AIHelper(files), port, online, hybrid, v1);
+                files, ai, port, online, hybrid, v1, asr);
         Runtime.getRuntime().addShutdownHook(new Thread(browser::close));
         String address = online ? "port " + browser.port() + " (online mode)" : "http://127.0.0.1:" + browser.port() + "/";
         System.out.println("MyWords is ready at " + address);
@@ -73,25 +75,32 @@ public final class BrowserMain implements AutoCloseable {
 
     static BrowserMain start(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
             throws IOException, InvalidInputException, StorageFullException {
-        return start(html, files, ai, port, false, hybrid, false);
+        return start(html, files, ai, port, false, hybrid, false, null);
     }
 
     static BrowserMain startV1(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
             throws IOException, InvalidInputException, StorageFullException {
-        return start(html, files, ai, port, false, hybrid, true);
+        return startV1(html, files, ai, port, hybrid, null);
+    }
+
+    static BrowserMain startV1(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid,
+                               BrowserSpeech.Transcriber speech)
+            throws IOException, InvalidInputException, StorageFullException {
+        return start(html, files, ai, port, false, hybrid, true, speech);
     }
 
     /** Hosted mode listens on all addresses and uses the public HTTPS origin. */
     private static BrowserMain start(Path html, FileManager files, AIHelper ai, int port,
-                                     boolean online, BrowserApp.HybridProvider hybrid, boolean v1)
+                                     boolean online, BrowserApp.HybridProvider hybrid, boolean v1, BrowserSpeech.Transcriber transcriber)
             throws IOException, InvalidInputException, StorageFullException {
         Files.readAllBytes(html); // fail at start-up, not on the first visit, if the page is missing
         BrowserApp app = new BrowserApp(files, ai, hybrid);
+        BrowserSpeech speech = new BrowserSpeech(transcriber);
         HttpServer server = HttpServer.create(new InetSocketAddress(online ? "0.0.0.0" : "127.0.0.1", port), 16);
         ExecutorService executor = hybrid == null ? null : Executors.newFixedThreadPool(4);
         if (executor != null) server.setExecutor(executor);
         int boundPort = server.getAddress().getPort();
-        server.createContext("/", exchange -> serve(exchange, boundPort, online, html, app, v1));
+        server.createContext("/", exchange -> serve(exchange, boundPort, online, html, app, v1, speech));
         server.start();
         return new BrowserMain(server, executor);
     }
@@ -105,7 +114,8 @@ public final class BrowserMain implements AutoCloseable {
         if (executor != null) executor.shutdownNow();
     }
 
-    private static void serve(HttpExchange exchange, int port, boolean online, Path html, BrowserApp app, boolean v1)
+    private static void serve(HttpExchange exchange, int port, boolean online, Path html, BrowserApp app, boolean v1,
+                              BrowserSpeech speech)
             throws IOException {
         try (exchange) {
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
@@ -126,7 +136,11 @@ public final class BrowserMain implements AutoCloseable {
             String origin = (online ? "https://" : "http://") + host; // the only page allowed to call the API
             String path = exchange.getRequestURI().getPath();
             String method = exchange.getRequestMethod();
-            if (v1 && "GET".equals(method)) {
+            if (v1 && "/api/v1-transcribe".equals(path) && "GET".equals(method)) {
+                send(exchange, 200, "application/json; charset=UTF-8", speech.capability().getBytes(StandardCharsets.UTF_8));
+            } else if (v1 && "/api/v1-transcribe".equals(path) && "POST".equals(method)) {
+                transcribe(exchange, origin, app, speech);
+            } else if (v1 && "GET".equals(method)) {
                 serveV1(exchange, html, path);
             } else if (!v1 && "GET".equals(method) && ("/".equals(path) || "/MyWords.html".equals(path))) {
                 send(exchange, 200, "text/html; charset=UTF-8", Files.readAllBytes(html)); // re-read: a pull shows at once
@@ -214,6 +228,22 @@ public final class BrowserMain implements AutoCloseable {
             error(exchange, 400, "Check the form fields.");
         } catch (IOException | GeneralSecurityException e) {
             error(exchange, 500, "MyWords could not complete the request. Check local storage and try again.");
+        }
+    }
+
+    private static void transcribe(HttpExchange exchange, String expectedOrigin, BrowserApp app, BrowserSpeech speech)
+            throws IOException {
+        var headers = exchange.getRequestHeaders();
+        if (!expectedOrigin.equalsIgnoreCase(headers.getFirst("Origin"))) {
+            error(exchange, 403, "Open MyWords from its local server.");
+        } else if (!app.hasSession(cookie(exchange))) {
+            error(exchange, 401, "Sign in to MyWords first.");
+        } else if (!"yes".equals(headers.getFirst("X-MyWords-Audio-Consent"))) {
+            error(exchange, 403, "Microphone sharing permission is required.");
+        } else {
+            var reply = speech.transcribe(headers.getFirst("Content-Type"), exchange.getRequestBody());
+            send(exchange, reply.status(), "application/json; charset=UTF-8",
+                    reply.json().getBytes(StandardCharsets.UTF_8));
         }
     }
 

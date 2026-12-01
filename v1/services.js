@@ -4,7 +4,9 @@
   const profileFields = ['name', 'people', 'routines', 'phrase', 'trigger', 'preferences'];
   const keyPrefix = 'mywords-v1:';
   const apiLanguages = { en: 'en-MY', ms: 'ms-MY', zh: 'zh-MY', mix: 'my-mix' };
-  const speechLanguages = { en: 'en-MY', ms: 'ms-MY', zh: 'cmn-Hans-CN' };
+  const recordingFormats = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  const maxAudioBytes = 3 * 1024 * 1024;
+  const voiceEndpoint = '/api/v1-transcribe';
 
   function speechLanguage(value, fallback = 'en') {
     const han = /\p{Script=Han}/u.test(value);
@@ -134,73 +136,124 @@
     return post('v1-feedback', { partner, clear });
   }
 
-  function record(language, onAudio, onEnd) {
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) { onEnd('', 'voiceUnsupported'); return null; }
+  function recordingFormat() {
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return '';
+    return recordingFormats.find(type => window.MediaRecorder.isTypeSupported(type)) || '';
+  }
+
+  function record(onAudio, onEnd) {
+    const format = recordingFormat();
     if (!navigator.onLine) { onEnd('', 'voiceOffline'); return null; }
-    let recognizer;
-    try {
-      recognizer = new Recognition();
-    } catch {
-      onEnd('', 'voiceUnsupported');
-      return null;
-    }
-    recognizer.lang = speechLanguages[language] || speechLanguages.en;
-    recognizer.interimResults = true;
-    recognizer.continuous = true;
-    let completed = false;
-    let transcript = '';
+    if (!format) { onEnd('', 'voiceUnsupported'); return null; }
+
+    const request = new AbortController();
+    const chunks = [];
+    let bytes = 0;
+    let stream;
+    let recorder;
     let deadline;
-    let processing;
-    const end = (hint, abort = false) => {
-      if (completed) return;
-      completed = true;
+    let phase = 'starting';
+    let atLimit = false;
+
+    const releaseStream = () => {
+      stream?.getTracks().forEach(track => track.stop());
+      stream = undefined;
+    };
+
+    const finish = (hint, transcript = '') => {
+      if (phase === 'done') return;
+      phase = 'done';
       clearTimeout(deadline);
-      clearTimeout(processing);
-      if (abort) {
-        try { recognizer.abort(); } catch { /* Already stopped. */ }
+      request.abort();
+      if (recorder?.state === 'recording') {
+        try { recorder.stop(); } catch { /* The browser already stopped. */ }
       }
-      const outcome = transcript.length > 300 ? 'voiceLong' : transcript ? 'transcribed' : 'voiceEmpty';
-      onEnd(transcript, hint || outcome);
+      releaseStream();
+      chunks.length = 0;
+      onEnd(transcript, hint);
     };
-    const stop = () => {
-      if (completed || processing) return;
+
+    const stop = (atTimeLimit = false) => {
+      if (phase !== 'recording') return;
+      atLimit = atTimeLimit;
+      phase = 'processing';
       clearTimeout(deadline);
-      processing = setTimeout(() => end('voiceFailed', true), 5000);
-      try { recognizer.stop(); } catch { end('voiceFailed', true); }
+      onAudio(false);
+      deadline = setTimeout(() => finish('voiceFailed'), 45000);
+      try { recorder.stop(); } catch { finish('voiceFailed'); }
     };
-    recognizer.onaudiostart = () => {
-      if (!completed && !processing) onAudio(true);
-    };
-    recognizer.onaudioend = () => {
-      if (!completed) onAudio(false);
-    };
-    recognizer.onresult = event => {
-      const chunks = [];
-      for (let i = 0; i < event.results.length; i++) {
-        const result = event.results[i];
-        if (result.isFinal) chunks.push(result[0].transcript.trim());
+
+    const upload = async () => {
+      releaseStream();
+      if (phase !== 'processing') return;
+      if (!bytes) { finish('voiceEmpty'); return; }
+      if (!navigator.onLine) { finish('voiceOffline'); return; }
+      const audio = new Blob(chunks, { type: format });
+      chunks.length = 0;
+      try {
+        await session();
+        if (phase !== 'processing') return;
+        const response = await fetch(voiceEndpoint, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': format, 'X-MyWords-Audio-Consent': 'yes' },
+          body: audio,
+          signal: request.signal
+        });
+        if (response.status === 413 || response.status === 422) { finish('voiceTooLong'); return; }
+        if (!response.ok) { finish('voiceOffline'); return; }
+        const { text } = await response.json();
+        if (typeof text !== 'string') { finish('voiceFailed'); return; }
+        if (text.length > 2000) { finish('voiceTooLong'); return; }
+        const hint = !text ? 'voiceEmpty' : text.length > 300 ? 'voiceLong' : atLimit ? 'voiceLimit' : 'transcribed';
+        finish(hint, text);
+      } catch {
+        if (phase !== 'done') finish('voiceOffline');
       }
-      transcript = chunks.join(language === 'zh' ? '' : ' ').trim();
-      if (transcript.length > 2000) {
-        transcript = '';
-        end('voiceTooLong', true);
+    };
+
+    async function start() {
+      try {
+        const response = await fetch(voiceEndpoint, { credentials: 'same-origin', signal: request.signal });
+        if (!response.ok || (await response.json()).available !== true) { finish('voiceOffline'); return; }
+        if (phase !== 'starting') return;
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+      } catch (error) {
+        finish(['NotAllowedError', 'NotFoundError', 'NotReadableError', 'SecurityError'].includes(error.name)
+          ? 'voiceBlocked' : 'voiceOffline');
+        return;
       }
-    };
-    recognizer.onerror = event => {
-      const hint = { 'not-allowed': 'voiceBlocked', 'service-not-allowed': 'voiceBlocked',
-        'audio-capture': 'voiceBlocked', 'no-speech': 'voiceEmpty', network: 'voiceOffline' }[event.error];
-      end(hint || 'voiceFailed', true);
-    };
-    recognizer.onend = () => end();
-    try {
-      deadline = setTimeout(() => { onAudio(false); stop(); }, 30000);
-      recognizer.start();
-    } catch {
-      end('voiceUnsupported', true);
-      return null;
+      if (phase !== 'starting') { releaseStream(); return; }
+
+      try {
+        recorder = new window.MediaRecorder(stream, { mimeType: format, audioBitsPerSecond: 64000 });
+        recorder.onstart = () => {
+          if (phase !== 'starting') return;
+          phase = 'recording';
+          clearTimeout(deadline);
+          deadline = setTimeout(() => stop(true), 90000);
+          onAudio(true);
+        };
+        recorder.ondataavailable = ({ data }) => {
+          if (phase === 'done' || !data.size) return;
+          bytes += data.size;
+          if (bytes > maxAudioBytes) { finish('voiceTooLong'); return; }
+          chunks.push(data);
+        };
+        recorder.onerror = () => finish('voiceFailed');
+        recorder.onstop = () => {
+          if (phase === 'recording' || phase === 'starting') { finish('voiceFailed'); return; }
+          upload();
+        };
+        recorder.start(1000);
+      } catch {
+        finish('voiceUnsupported');
+      }
     }
-    return { stop, cancel: () => end('voiceFailed', true) };
+
+    deadline = setTimeout(() => finish('voiceFailed'), 45000);
+    start();
+    return { stop, cancel: () => finish('voiceFailed') };
   }
 
   let context;
@@ -296,7 +349,7 @@
 
   window.MyWordsServices = {
     backend: { suggest, consent, profile, feedback, review, post },
-    speech: { record, speechLanguage },
+    speech: { record, speechLanguage, supported: () => Boolean(recordingFormat()) },
     localAudio: { chime, speak, stopSpeech },
     localData: { preferences, profileFields, write },
     quickPhrase: needPhrase

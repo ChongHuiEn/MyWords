@@ -93,7 +93,7 @@
   }
 
   function composePanel(editing) {
-    const title = editing ? 'editSentence' : ['transcribed', 'voiceLong'].includes(state.composerHint) ? 'transcript' : 'typeTitle';
+    const title = editing ? 'editSentence' : ['transcribed', 'voiceLong', 'voiceLimit'].includes(state.composerHint) ? 'transcript' : 'typeTitle';
     const hint = editing ? 'editSentenceHint' : state.composerHint;
     return `<form id="compose-form" class="work-panel">
       ${panelHeading(title, hint, editing ? 'cancel' : 'close', editing ? 'cancel-edit' : 'close')}
@@ -266,7 +266,7 @@
     } else if (state.mode !== 'idle') {
       cancelVoice();
       setMode('idle', 'talk');
-    } else if (!voicePermission && (window.SpeechRecognition || window.webkitSpeechRecognition) && navigator.onLine) {
+    } else if (!voicePermission && speech.supported() && navigator.onLine) {
       setMode('voice-permission');
     } else {
       listen();
@@ -274,13 +274,10 @@
   }
 
   function listen() {
-    voicePermission = true;
     stopAudio();
     const run = ++state.voiceRun;
     setMode('voice-starting', 'talk');
-    const choice = settings.suggestionLanguage;
-    const language = Object.hasOwn(copy.locales, choice) ? choice : settings.language;
-    state.voice = speech.record(language, active => {
+    state.voice = speech.record(active => {
       if (run !== state.voiceRun) return;
       setMode(active ? 'recording' : 'voice-processing', 'talk');
       announce(t(active ? 'recordingHint' : 'voiceProcessing'));
@@ -755,7 +752,7 @@
 
   const actions = {
     talk: startTalk,
-    'allow-mic': listen,
+    'allow-mic': () => { voicePermission = true; listen(); },
     'allow-ai': () => generate(true),
     'offline-only': () => {
       state.sharing = 'offline';
