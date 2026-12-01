@@ -206,6 +206,19 @@ Object.assign(T.zh, {
   rUNNATURAL: "听起来不自然", voiceOffline: "语音需要网络，请改用打字或图片。",
   phoneHint: (n) => "在联系人里加上 " + n + " 的电话，就能直接打。"
 });
+/* D13 texts: privacy note on sign up */
+Object.assign(T.en, {
+  privacyNote: "This is a student project demo (Universiti Malaya, FOP). What you save is stored on the team's demo server until the end of December 2026, then deleted. Please use a made-up name and do not save real health, address or ID details. AI suggestions are off until you turn them on; then your keywords are sent to an AI service. You can delete everything MyWords learned at any time from My MyWords.",
+  privacyAgree: "I understand and agree", privacyNeed: "Please tick “I understand and agree” to sign up."
+});
+Object.assign(T.ms, {
+  privacyNote: "Ini demo projek pelajar (Universiti Malaya, FOP). Apa yang anda simpan disimpan di pelayan demo pasukan sehingga hujung Disember 2026, kemudian dipadam. Sila guna nama rekaan dan jangan simpan butiran kesihatan, alamat atau pengenalan sebenar. Cadangan AI dimatikan sehingga anda menghidupkannya; selepas itu kata kunci anda dihantar ke perkhidmatan AI. Anda boleh memadam semua yang MyWords pelajari bila-bila masa di MyWords saya.",
+  privacyAgree: "Saya faham dan setuju", privacyNeed: "Sila tandakan “Saya faham dan setuju” untuk mendaftar."
+});
+Object.assign(T.zh, {
+  privacyNote: "这是学生项目的演示（马来亚大学 FOP）。你保存的内容会存放在团队的演示服务器上，直到 2026 年 12 月底删除。请使用虚构的名字，不要保存真实的健康、地址或身份证资料。AI 建议默认关闭，开启后你的关键词会发送给 AI 服务。你随时可以在“我的 MyWords”里删除 MyWords 学到的一切。",
+  privacyAgree: "我明白并同意", privacyNeed: "请先勾选“我明白并同意”再注册。"
+});
 /* D12 texts: dashboard, personal dictionary, privacy */
 Object.assign(T.en, {
   navDashboard: "My MyWords", dashTitle: "My MyWords", dashSub: "How MyWords is helping, and what it keeps.",
@@ -469,6 +482,7 @@ function wireAuth() {
     $("f-name").hidden = !signup;
     $("f-gender").hidden = !signup;
     $("a-name").required = signup;
+    $("f-privacy").hidden = !signup;
     applyTexts();
   };
   $("tab-login").onclick = () => tab(false);
@@ -482,11 +496,11 @@ function wireAuth() {
   };
   $("auth-form").onsubmit = async (event) => {
     event.preventDefault();
-    document.querySelectorAll("[data-ph]").forEach((el) => { const v = tr()[el.dataset.ph]; if (typeof v === "string") el.placeholder = v; });
-  const signup = $("tab-signup").classList.contains("on");
+    const signup = $("tab-signup").classList.contains("on");
+    if (signup && !$("a-agree").checked) { toast(tr().privacyNeed); $("a-agree").focus(); return; }
     try {
       const { user } = await api(signup ? "signup" : "login",
-        { email: $("a-email").value, password: $("a-pass").value, name: $("a-name").value, gender });
+        { email: $("a-email").value, password: $("a-pass").value, name: $("a-name").value, gender, agree: $("a-agree").checked ? "yes" : "" });
       localStorage.setItem("mw_account", "own");
       $("auth-form").reset();
       enter(user);

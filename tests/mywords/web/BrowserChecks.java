@@ -82,7 +82,9 @@ public class BrowserChecks {
             require(Files.readAllLines(log).size() == 12, "the second request logged its three replies");
             require(BrowserMain.localHost("localhost:" + server.port(), server.port()) != null
                     && BrowserMain.localHost("127.0.0.1:" + server.port(), server.port()) != null
-                    && BrowserMain.localHost("evil.example:" + server.port(), server.port()) == null,
+                    && BrowserMain.localHost("evil.example:" + server.port(), server.port()) == null
+                    && "mywords.up.railway.app".equals(BrowserMain.publicHost("MyWords.up.railway.app"))
+                    && BrowserMain.publicHost("evil.example/x") == null && BrowserMain.publicHost("") == null,
                     "only this computer's own host names are accepted");
             require(call("phrases", "partner=CP001").contains("\"createdAt\":"), "phrases include their saved time");
             // D12: personal dictionary, usage numbers and forgetting.
@@ -103,7 +105,8 @@ public class BrowserChecks {
             require(call("phrases", "partner=CP001").contains("Can we go to pasar malam?"), "shows Java saved phrases");
             call("logout", "");
             require(call("session", "").contains("\"user\":null"), "logout removes the active session");
-            String signup = call("signup", "email=fictional%40example.test&password=fictional-test-password&name=Fictional+Speaker&gender=Female");
+            expectFailure("signup", "email=fictional%40example.test&password=fictional-test-password&name=Fictional+Speaker&gender=Female", 400); // no privacy agreement
+            String signup = call("signup", "email=fictional%40example.test&password=fictional-test-password&name=Fictional+Speaker&gender=Female&agree=yes");
             require(signup.contains("Fictional Speaker") && !signup.contains("fictional-test-password"),
                     "signup returns a Java profile without exposing passwords");
             require(!Files.readString(directory.resolve("browser.txt")).contains("fictional-test-password"),

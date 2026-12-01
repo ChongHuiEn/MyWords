@@ -29,8 +29,10 @@ public final class BrowserMain implements AutoCloseable {
     }
 
     public static void main(String[] args) throws IOException, InvalidInputException, StorageFullException {
-        int port = 8080;
-        boolean openBrowser = true;
+        String envPort = System.getenv("PORT"); // set by hosting services such as Railway; unset on a laptop
+        boolean online = envPort != null && !envPort.isBlank();
+        int port = online ? Integer.parseInt(envPort.trim()) : 8080;
+        boolean openBrowser = !online;
         for (String arg : args) {
             if ("--no-open".equals(arg)) openBrowser = false; // useful for tests and servers without a screen
             else port = Integer.parseInt(arg);
@@ -38,16 +40,16 @@ public final class BrowserMain implements AutoCloseable {
         FileManager files = new FileManager("data");
         files.loadAll();
         DemoData.createIfEmpty(files);
-        BrowserApp.HybridProvider hybrid = Boolean.getBoolean("mywords.hybrid")
+        BrowserApp.HybridProvider hybrid = !online && Boolean.getBoolean("mywords.hybrid")
                 ? (Boolean.getBoolean("mywords.hybrid.online")
                         ? AIHelper.forHybrid(files)::generateHybridContent : (input, language) -> null)
                 : null;
-        BrowserMain browser = start(Path.of("MyWords.html"), files, new AIHelper(files), port, hybrid);
+        BrowserMain browser = start(Path.of("MyWords.html"), files, new AIHelper(files), port, online, hybrid);
         Runtime.getRuntime().addShutdownHook(new Thread(browser::close));
-        String address = "http://127.0.0.1:" + browser.port() + "/";
+        String address = online ? "port " + browser.port() + " (online mode)" : "http://127.0.0.1:" + browser.port() + "/";
         System.out.println("MyWords is ready at " + address);
-        System.out.println("Keep this window open while you use MyWords. Press Ctrl+C to stop.");
-        if (openBrowser) openInBrowser(address);
+        if (!online) System.out.println("Keep this window open while you use MyWords. Press Ctrl+C to stop.");
+        if (openBrowser) openInBrowser("http://127.0.0.1:" + browser.port() + "/");
     }
 
     /** Opens the page in the default browser when the computer has a desktop; otherwise the user opens the address. */
@@ -69,13 +71,20 @@ public final class BrowserMain implements AutoCloseable {
 
     static BrowserMain start(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
             throws IOException, InvalidInputException, StorageFullException {
-        byte[] page = Files.readAllBytes(html);
+        return start(html, files, ai, port, false, hybrid);
+    }
+
+    /** Hosted mode listens on all addresses and uses the public HTTPS origin. */
+    private static BrowserMain start(Path html, FileManager files, AIHelper ai, int port,
+                                     boolean online, BrowserApp.HybridProvider hybrid)
+            throws IOException, InvalidInputException, StorageFullException {
+        Files.readAllBytes(html); // fail at start-up, not on the first visit, if the page is missing
         BrowserApp app = new BrowserApp(files, ai, hybrid);
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 16);
+        HttpServer server = HttpServer.create(new InetSocketAddress(online ? "0.0.0.0" : "127.0.0.1", port), 16);
         ExecutorService executor = hybrid == null ? null : Executors.newFixedThreadPool(4);
         if (executor != null) server.setExecutor(executor);
         int boundPort = server.getAddress().getPort();
-        server.createContext("/", exchange -> serve(exchange, boundPort, page, html, app));
+        server.createContext("/", exchange -> serve(exchange, boundPort, online, html, app));
         server.start();
         return new BrowserMain(server, executor);
     }
@@ -89,7 +98,7 @@ public final class BrowserMain implements AutoCloseable {
         if (executor != null) executor.shutdownNow();
     }
 
-    private static void serve(HttpExchange exchange, int port, byte[] page, Path html, BrowserApp app)
+    private static void serve(HttpExchange exchange, int port, boolean online, Path html, BrowserApp app)
             throws IOException {
         try (exchange) {
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
@@ -101,21 +110,23 @@ public final class BrowserMain implements AutoCloseable {
                     + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
                     + "font-src 'self' https://fonts.gstatic.com; connect-src 'self'; "
                     + "img-src 'self' data:; frame-ancestors 'none'; form-action 'self'");
-            String host = localHost(exchange.getRequestHeaders().getFirst("Host"), port);
+            String hostHeader = exchange.getRequestHeaders().getFirst("Host");
+            String host = online ? publicHost(hostHeader) : localHost(hostHeader, port);
             if (host == null) {
                 error(exchange, 403, "Open the local MyWords address.");
                 return;
             }
+            String origin = (online ? "https://" : "http://") + host; // the only page allowed to call the API
             String path = exchange.getRequestURI().getPath();
             String method = exchange.getRequestMethod();
             if ("GET".equals(method) && ("/".equals(path) || "/MyWords.html".equals(path))) {
-                send(exchange, 200, "text/html; charset=UTF-8", page);
+                send(exchange, 200, "text/html; charset=UTF-8", Files.readAllBytes(html)); // re-read: a pull shows at once
             } else if ("GET".equals(method) && "/mywords.css".equals(path)) {
                 send(exchange, 200, "text/css; charset=UTF-8", Files.readAllBytes(html.resolveSibling("mywords.css")));
             } else if ("GET".equals(method) && "/browser.js".equals(path)) {
                 send(exchange, 200, "text/javascript; charset=UTF-8", Files.readAllBytes(html.resolveSibling("browser.js")));
             } else if (path.startsWith("/api/") && "POST".equals(method)) {
-                api(exchange, host, path.substring(5), app);
+                api(exchange, origin, path.substring(5), app);
             } else {
                 error(exchange, 404, "Page not found.");
             }
@@ -131,11 +142,22 @@ public final class BrowserMain implements AutoCloseable {
         return null;
     }
 
-    private static void api(HttpExchange exchange, String host, String action, BrowserApp app)
+    /** Online mode: the hosting service's HTTPS name (letters, digits, dots, hyphens only). */
+    static String publicHost(String host) {
+        if (host == null || host.isEmpty() || host.length() > 253) return null;
+        for (int i = 0; i < host.length(); i++) {
+            char c = host.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
+            if (!ok) return null;
+        }
+        return host.toLowerCase(Locale.ROOT);
+    }
+
+    private static void api(HttpExchange exchange, String expectedOrigin, String action, BrowserApp app)
             throws IOException {
         String type = exchange.getRequestHeaders().getFirst("Content-Type");
         String origin = exchange.getRequestHeaders().getFirst("Origin");
-        if (origin == null || !("http://" + host).equalsIgnoreCase(origin)) {
+        if (origin == null || !expectedOrigin.equalsIgnoreCase(origin)) {
             error(exchange, 403, "Open MyWords from its local server.");
             return;
         }
@@ -153,7 +175,8 @@ public final class BrowserMain implements AutoCloseable {
             BrowserApp.Reply result = app.run(action, form, cookie(exchange));
             if (result.cookie() != null) {
                 exchange.getResponseHeaders().set("Set-Cookie", "mywords=" + result.cookie()
-                        + "; Path=/; HttpOnly; SameSite=Strict" + (result.cookie().isEmpty() ? "; Max-Age=0" : ""));
+                        + "; Path=/; HttpOnly; SameSite=Strict" + (expectedOrigin.startsWith("https://") ? "; Secure" : "")
+                        + (result.cookie().isEmpty() ? "; Max-Age=0" : ""));
             }
             send(exchange, result.status(), "application/json; charset=UTF-8", result.json().getBytes(StandardCharsets.UTF_8));
         } catch (InvalidInputException | StorageFullException e) {
