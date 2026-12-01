@@ -5,22 +5,24 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Reads editorial vocabulary separately from the offline safe-phrase library. */
-final class MalaysianVocabulary {
+public final class MalaysianVocabulary {
     private static final int MAX_ENTRIES = 160;
     private static final String LETTER_OR_NUMBER = "[\\p{L}\\p{M}\\p{N}]";
     private static final Pattern HAN = Pattern.compile("\\p{IsHan}");
     private static final Pattern NUMBER = Pattern.compile("\\p{N}");
 
-    private record Entry(String canonical, String category, Pattern protectedTerms, Pattern aliases, Pattern context, Pattern verifiedAlias) {}
+    private record Entry(String canonical, String category, Pattern protectedTerms, Pattern aliases, Pattern context,
+                         Pattern verifiedAlias, Pattern verifiedDish) {}
     record Match(int start, int end, String original, String replacement, String category, boolean verified) {}
 
     private final Entry[] entries = new Entry[MAX_ENTRIES];
     private int count;
 
-    MalaysianVocabulary(Path path) throws IOException {
+    public MalaysianVocabulary(Path path) throws IOException {
         try (BufferedReader reader = Files.newBufferedReader(path)) {
             for (String line; (line = reader.readLine()) != null;) {
                 if (line.isBlank() || line.startsWith("#")) continue;
@@ -39,9 +41,29 @@ final class MalaysianVocabulary {
                 }
                 String protectedWords = fields[6].equals("yes") ? fields[0] + "," + fields[3] : "";
                 entries[count++] = new Entry(fields[0], fields[1], terms(protectedWords), aliases, terms(fields[5]),
-                        terms(verified));
+                        terms(verified), verified.isEmpty() ? null : terms(fields[0]));
             }
         }
+    }
+
+    /** Use a locally verified spelling for a clear food request before generation. */
+    public String correctFoodInput(String text) {
+        if (isProtected(text)) return text;
+        Match match = findOne(text);
+        if (match == null || !match.verified()) return text;
+        return text.substring(0, match.start()) + match.replacement() + text.substring(match.end());
+    }
+
+    /** Correct a generated alias only when the request identifies the same dish. */
+    public String correctFoodSuggestion(String input, String suggestion) {
+        for (int i = 0; i < count; i++) {
+            Entry entry = entries[i];
+            if (entry.verifiedDish() != null && entry.verifiedDish().matcher(input).find()) {
+                suggestion = entry.verifiedAlias().matcher(suggestion).replaceAll(match ->
+                        Matcher.quoteReplacement(preserveCase(match.group(), entry.canonical())));
+            }
+        }
+        return suggestion;
     }
 
     boolean isProtected(String text) {

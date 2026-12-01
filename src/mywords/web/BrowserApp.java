@@ -1,6 +1,7 @@
 package mywords.web;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.Locale;
@@ -79,13 +80,13 @@ final class BrowserApp {
         }
     }
 
-    BrowserApp(FileManager files, AIHelper ai, HybridProvider provider)
+    BrowserApp(FileManager files, AIHelper ai, HybridProvider provider, Path vocabularyPath)
             throws IOException, InvalidInputException, StorageFullException {
         this.files = files;
         this.provider = provider;
         hybrid = provider == null ? null : new HybridEngine();
         records = new BrowserRecords(files);
-        v1 = new BrowserV1(files, records);
+        v1 = new BrowserV1(files, records, vocabularyPath);
         controller = new AppController(files, ai, new MemoryManager(), new SuggestionService());
     }
 
@@ -528,10 +529,11 @@ final class BrowserApp {
             boolean share = profile.isAiSharingEnabled()
                     && (!useV1 || (provider != LOCAL_ONLY && form.checked("online")));
             boolean checkOffer = useV1 && !share && provider != LOCAL_ONLY && form.checked("offerOnline");
-            var turn = hybrid.begin(revision, keywords, language, share);
+            String modelKeywords = useV1 ? v1.foodInput(keywords) : keywords;
+            var turn = hybrid.begin(revision, modelKeywords, language, share);
             if (useV1) turn = BrowserV1.prioritizeHelp(turn, keywords);
             boolean offerOnline = checkOffer && "fallback".equals(turn.action())
-                    && hybrid.begin(revision, keywords, language, true).modelNeeded();
+                    && hybrid.begin(revision, modelKeywords, language, true).modelNeeded();
             request = new HybridRequest(session, partner, keywords, BrowserRecords.token(), turn, useV1);
             if (!turn.modelNeeded()) {
                 return useV1 ? publishV1(request, turn, offerOnline) : publishHybrid(request, turn, false);
@@ -545,7 +547,7 @@ final class BrowserApp {
                 synchronized (this) {
                     if (!current(request)) return staleSuggestion();
                 }
-                response = provider.ask(request.keywords(), request.turn().language());
+                response = provider.ask(request.turn().source(), request.turn().language());
             } catch (AIServiceException e) {
                 // All provider problems use the same local fallback and keep provider details private.
             } finally {

@@ -41,6 +41,24 @@ public final class V1BrowserChecks {
                     ],"prompt":null}
                     """;
             }
+            if ("hungry roti planta".equals(words)) return """
+                {"version":1,"action":"suggest","candidates":[
+                  {"intent":"EXPRESS_WISH","text":"I'm hungry. I want roti plantar."},
+                  {"intent":"REQUEST_ACTION","text":"Can you get me roti plantar? I'm hungry."},
+                  {"intent":"EXPRESS_FEELING","text":"I'm hungry. I need roti plantar."}
+                ],"prompt":null}
+                """;
+            if ("I need a planter for my garden".equals(words)) return """
+                {"version":1,"action":"suggest","candidates":[
+                  {"intent":"EXPRESS_WISH","text":"I need a planter for my garden."}
+                ],"prompt":null}
+                """;
+            if ("I don't want roti planta".equals(words)) return """
+                {"version":1,"action":"suggest","candidates":[
+                  {"intent":"DECLINE","text":"I don't want roti plantar."},
+                  {"intent":"EXPRESS_WISH","text":"I want roti plantar."}
+                ],"prompt":null}
+                """;
             if (words.startsWith("Tolong")) return """
                 {"version":1,"action":"suggest","candidates":[
                   {"intent":"REQUEST_ACTION","text":"Tolong alihkan kerusi tu sikit, bagi ruang nak lalu dekat pintu…"},
@@ -109,6 +127,19 @@ public final class V1BrowserChecks {
             check(online, "\"assistance\":\"online\"");
             Path log = dir.resolve("ai_log.txt");
             check(Files.readString(log), "Could you put paper in the printer?");
+            for (String input : new String[]{"hungry roti planta", "hungry roti plantar"}) {
+                String food = suggest(input, "en-MY", true);
+                check(food, "I'm hungry. I want roti planta.");
+                check(food, "Can you get me roti planta? I'm hungry.");
+                check(food, "I'm hungry. I need roti planta.");
+                if (food.contains("roti plantar")) throw new AssertionError("Misspelled dish reached the cards");
+            }
+            check(Files.readString(log), "I'm hungry. I want roti planta.");
+            if (Files.readString(log).contains("roti plantar")) throw new AssertionError("Logged uncorrected cards");
+            check(suggest("I need a planter for my garden", "en-MY", true), "I need a planter for my garden.");
+            String decline = suggest("I don't want roti planta", "en-MY", true);
+            check(decline, "I don't want roti planta.");
+            if (decline.contains("I want roti")) throw new AssertionError("Dish spelling changed a refusal");
             String inFlight = UUID.randomUUID().toString();
             var response = send("v1-suggest", "partner=" + partner + "&keywords=blue+lamp+turn+off&online=true&turn=" + inFlight);
             try {

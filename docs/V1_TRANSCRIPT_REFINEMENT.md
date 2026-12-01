@@ -6,9 +6,11 @@ V1 records the communicator’s speech with ILMU ASR, checks for one eligible vo
 
 - Run `./run-v1.sh` with the existing ILMU configuration. After Talk, sentence suggestions appear automatically when the transcript fits the existing input limit and the existing consent rules permit the route. A transcript that reaches the recording limit or is too long opens in the existing editor for review.
 - Open **Edit my words** on the suggestion screen to see and edit the transcript. **Restore original words** reruns suggestions from the exact ASR output. When a correction needs a decision, **Use [wording]** is optional. A tap on a Talk suggestion explicitly speaks it. The separate Speak and Edit controls still apply.
-- Run `./run-v1.sh --no-refinement` to keep Talk and generation using the raw transcript. `./run-v1.sh --offline` keeps Type, local suggestions, Quick Needs and Call for Attention available. Commit `db27d89` is the previous ASR-only integration.
+- Run `./run-v1.sh --no-refinement` to send the raw Talk transcript to the suggestion route. `./run-v1.sh --offline` keeps Type, local suggestions, Quick Needs and Call for Attention available. Commit `db27d89` is the previous ASR-only integration.
 
 The confirmed ASR spelling “roti plantar” automatically becomes “roti planta” as a standalone item or in a clear food request. Java applies this exact repair after its existing safety checks, without calling the refinement model. Restore original words still shows what ASR returned. The other variant “roti planter” continues through model review.
+
+Talk and Type also use the verified spelling at the V1 suggestion route. If the input identifies the dish, Java fixes the confirmed alias in generated candidates before deduplication, logging and display. This covers cases where ILMU returns the typo even after receiving the correct spelling. The `V1BrowserChecks` regression simulates all three misspelled cards and checks that a refusal and an unrelated garden planter retain their meaning.
 
 ## Vocabulary and safety
 

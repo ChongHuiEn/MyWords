@@ -1,9 +1,11 @@
 package mywords.web;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import mywords.ai.MalaysianVocabulary;
 import mywords.exception.InvalidInputException;
 import mywords.exception.StorageFullException;
 import mywords.hybrid.EmergencyScreen;
@@ -29,10 +31,26 @@ final class BrowserV1 {
     private final FileManager files;
     private final BrowserRecords records;
     private final OfflineSuggestions offline = new OfflineSuggestions();
+    private final MalaysianVocabulary vocabulary;
 
-    BrowserV1(FileManager files, BrowserRecords records) {
+    BrowserV1(FileManager files, BrowserRecords records, Path vocabularyPath) {
         this.files = files;
         this.records = records;
+        vocabulary = loadVocabulary(vocabularyPath);
+    }
+
+    private static MalaysianVocabulary loadVocabulary(Path path) {
+        if (path == null) return null;
+        try {
+            return new MalaysianVocabulary(path);
+        } catch (IOException e) {
+            System.err.println("V1 could not load the vocabulary bank for food spellings.");
+            return null;
+        }
+    }
+
+    String foodInput(String keywords) {
+        return vocabulary == null ? keywords : vocabulary.correctFoodInput(keywords);
     }
 
     static boolean accepts(String action) {
@@ -114,7 +132,15 @@ final class BrowserV1 {
                         feedback, keywords);
             }
         }
+        String foodInput = turn.generated() ? foodInput(keywords) : "";
         for (Suggestion suggestion : BrowserHybridResponse.suggestions(turn, requestId, turn.generated())) {
+            if (turn.generated() && vocabulary != null) {
+                String original = suggestion.getText();
+                String corrected = vocabulary.correctFoodSuggestion(foodInput, original);
+                if (!corrected.equals(original)) {
+                    suggestion = new Suggestion(suggestion.getSuggestionId(), requestId, corrected, suggestion.getSourceCode());
+                }
+            }
             if (!turn.generated() || preservesMalayRequestActor(keywords, suggestion.getText())) {
                 count = add(result, count, suggestion, feedback, keywords);
             }
