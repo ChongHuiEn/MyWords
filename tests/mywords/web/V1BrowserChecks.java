@@ -48,6 +48,13 @@ public final class V1BrowserChecks {
                   {"intent":"EXPRESS_FEELING","text":"I'm hungry. I need roti plantar."}
                 ],"prompt":null}
                 """;
+            if ("want to eat cendol".equals(words) || "cendol".equals(words)) return """
+                {"version":1,"action":"suggest","candidates":[
+                  {"intent":"EXPRESS_WISH","text":"I want to eat chendol."},
+                  {"intent":"REQUEST_ACTION","text":"Can you get me some chendol?"},
+                  {"intent":"ASK_DETAIL","text":"Where can I get chendol?"}
+                ],"prompt":null}
+                """;
             if ("I need a planter for my garden".equals(words)) return """
                 {"version":1,"action":"suggest","candidates":[
                   {"intent":"EXPRESS_WISH","text":"I need a planter for my garden."}
@@ -136,6 +143,14 @@ public final class V1BrowserChecks {
             }
             check(Files.readString(log), "I'm hungry. I want roti planta.");
             if (Files.readString(log).contains("roti plantar")) throw new AssertionError("Logged uncorrected cards");
+            for (String input : new String[]{"want to eat cendol", "want to eat chendol", "chendol"}) {
+                String dessert = suggest(input, "en-MY", true);
+                check(dessert, "I want to eat cendol.");
+                check(dessert, "Can you get me some cendol?");
+                check(dessert, "Where can I get cendol?");
+            }
+            check(Files.readString(log), "I want to eat cendol.");
+            if (Files.readString(log).contains("chendol")) throw new AssertionError("Logged uncorrected cendol");
             check(suggest("I need a planter for my garden", "en-MY", true), "I need a planter for my garden.");
             String decline = suggest("I don't want roti planta", "en-MY", true);
             check(decline, "I don't want roti planta.");

@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -14,6 +15,9 @@ public final class MalaysianVocabulary {
     private static final String LETTER_OR_NUMBER = "[\\p{L}\\p{M}\\p{N}]";
     private static final Pattern HAN = Pattern.compile("\\p{IsHan}");
     private static final Pattern NUMBER = Pattern.compile("\\p{N}");
+    private static final String VENUE_LABEL = "(?:kedai|gerai|restoran|restaurant|cafe|café|shop|stall|brand)";
+    private static final Pattern VENUE_BEFORE = Pattern.compile("(?iu)\\b" + VENUE_LABEL + "\\h+\\z");
+    private static final Pattern VENUE_AFTER = Pattern.compile("(?iu)\\h+" + VENUE_LABEL + "\\b");
 
     private record Entry(String canonical, String category, Pattern protectedTerms, Pattern aliases, Pattern context,
                          Pattern verifiedAlias, Pattern verifiedDish) {}
@@ -36,8 +40,8 @@ public final class MalaysianVocabulary {
                 Pattern aliases = terms(fields[4]);
                 String verified = fields.length == 8 ? fields[7].strip() : "";
                 if (!verified.isEmpty() && (!"food".equals(fields[1]) || aliases == null
-                        || !aliases.matcher(verified).matches() || verified.indexOf(' ') < 0)) {
-                    throw new IOException("A verified food alias must also be an exact ASR alias.");
+                        || !aliases.matcher(verified).matches() || !verified.matches("\\p{L}+(?: \\p{L}+)*"))) {
+                    throw new IOException("A verified food alias must be one exact spelling from the ASR alias column.");
                 }
                 String protectedWords = fields[6].equals("yes") ? fields[0] + "," + fields[3] : "";
                 entries[count++] = new Entry(fields[0], fields[1], terms(protectedWords), aliases, terms(fields[5]),
@@ -58,12 +62,25 @@ public final class MalaysianVocabulary {
     public String correctFoodSuggestion(String input, String suggestion) {
         for (int i = 0; i < count; i++) {
             Entry entry = entries[i];
-            if (entry.verifiedDish() != null && entry.verifiedDish().matcher(input).find()) {
-                suggestion = entry.verifiedAlias().matcher(suggestion).replaceAll(match ->
-                        Matcher.quoteReplacement(preserveCase(match.group(), entry.canonical())));
-            }
+            if (entry.verifiedDish() == null || !mentionsDish(input, entry.verifiedDish())) continue;
+            String candidate = suggestion;
+            suggestion = entry.verifiedAlias().matcher(candidate).replaceAll(match -> Matcher.quoteReplacement(
+                    hasVenueLabel(candidate, match) ? match.group() : preserveCase(match.group(), entry.canonical())));
         }
         return suggestion;
+    }
+
+    private static boolean mentionsDish(String text, Pattern dish) {
+        var matches = dish.matcher(text);
+        while (matches.find()) {
+            if (!hasVenueLabel(text, matches)) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasVenueLabel(String text, MatchResult match) {
+        return VENUE_BEFORE.matcher(text).region(0, match.start()).find()
+                || VENUE_AFTER.matcher(text).region(match.end(), text.length()).lookingAt();
     }
 
     boolean isProtected(String text) {
@@ -92,7 +109,7 @@ public final class MalaysianVocabulary {
                         + " " + text.substring(matches.end(), Math.min(text.length(), matches.end() + 60));
                 if (!standalone && !entry.context().matcher(near).find()) continue;
                 if (HAN.matcher(original).find() || HAN.matcher(entry.canonical()).find()) continue;
-                if (looksLikeName(original)) continue;
+                if (looksLikeName(original) || hasVenueLabel(text, matches)) continue;
                 if (result != null) return null;
                 result = new Match(matches.start(), matches.end(), original, preserveCase(original, entry.canonical()),
                         entry.category(), verified);

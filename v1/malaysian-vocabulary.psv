@@ -1,28 +1,108 @@
 # canonical | category | language | valid variants | plausible ASR observations/examples | nearby context | protected | verified automatic alias (optional)
+# Regional and spelling variants in column 4 are reference terms and are not automatic replacements.
+
+# Mamak, breads and rice meals
 # roti plantar was observed in the 1 Dec 2026 audio benchmark and confirmed by the requester.
-# Other aliases still require model review.
 roti planta|food|ms||roti planter,roti plantar|nak,makan,want,order,please,hungry,lapar,eat,need,tapao,tapau|no|roti plantar
 roti canai|food|ms||roti channel|nak,makan,want,order,please|no
 roti telur|food|ms||||no
 roti tisu|food|ms||||no
+roti bom|food|ms||||no
+roti jala|food|ms||||no
+murtabak|food|ms||||no
+tosai|food|ms,ta|thosai,dosa|||no
+idli|food|en,ta|idly|||no
 nasi lemak|food|ms||||no
 nasi kerabu|food|ms||||no
 nasi kandar|food|ms||||no
-char kway teow|food|en,ms|char koay teow,char kuey teow|char quay towel|nak,makan,want,order,tapao,tapau,please|no
+nasi dagang|food|ms||||no
+nasi ayam|food|ms,zh|鸡饭,雞飯|||no
+nasi goreng kampung|food|ms||||no
+nasi daun pisang|food|ms,en|banana leaf rice|||no
+nasi himpit|food|ms||||no
+lemang|food|ms||||no
+ketupat|food|ms||||no
+
+# Noodles and hawker dishes
+char kway teow|food|en,ms,zh|char koay teow,char kuey teow,char kuay teow,炒粿条,炒粿條|char quay towel|nak,makan,want,order,tapao,tapau,please|no
 hokkien mee|food|en,ms||||no
-pan mee|food|en,ms||||no
-wantan mee|food|en,ms|wanton mee|||no
-bak kut teh|food|en,ms||||no
+pan mee|food|en,ms,zh|板面,板麵|||no
+wantan mee|food|en,ms,zh|wanton mee,云吞面,雲吞麵|||no
+bak kut teh|food|en,ms,zh|肉骨茶|||no
 laksa|food|ms||||no
+asam laksa|food|ms,en|assam laksa,laksa asam|||no
+laksa johor|food|ms||||no
+laksa sarawak|food|ms,en|sarawak laksa|||no
+mee goreng mamak|food|ms|mi goreng mamak|||no
+mee rebus|food|ms|mi rebus|||no
+mee kari|food|ms,zh|mi kari,咖喱面,咖喱麵|||no
+yong tau foo|food|en,ms,zh|yong tau fu,酿豆腐,釀豆腐|||no
+pasembur|food|ms||||no
+lor bak|food|en,ms|loh bak|||no
+
+# Main dishes and Sabah and Sarawak favourites
 satay|food|en,ms|sate|||no
+rendang|food|ms||||no
+ayam percik|food|ms||||no
+ikan bakar|food|ms||||no
+asam pedas|food|ms||||no
+kari kepala ikan|food|ms,en|fish head curry|||no
+otak-otak|food|ms|otak otak|||no
+sambal belacan|food|ms||||no
+ambuyat|food|ms||||no
+hinava|food|ms||||no
+bambangan|food|ms||||no
+tuhau|food|ms||||no
+ngiu chap|food|ms||||no
+kolo mee|food|en,ms|kolok mee,mee kolok,mi kolok|||no
+manok pansoh|food|ms|manok pansuh,ayam pansuh|||no
+umai|food|ms||||no
+midin|food|ms||||no
+
+# Kuih, snacks and desserts
+# The user reported chendol on suggestion cards and confirmed cendol as the preferred spelling.
+cendol|food|ms,en||chendol|nak,mahu,makan,minum,hendak,pesan,beli,ambil,carikan,tapao,tapau,want,eat,drink,order,buy,get,craving,dessert,some,please,想吃,要吃,买,買|no|chendol
+ais kacang|food|ms,en|ice kacang,air batu campur,ABC|||no
+sagu gula melaka|food|ms||||no
+apam balik|food|ms||||no
+karipap|food|ms,en|curry puff|||no
 pisang goreng|food|ms||||no
+keropok lekor|food|ms||||no
+pulut panggang|food|ms||||no
+putu mayam|food|ms,ta||||no
+putu piring|food|ms||||no
+ondeh-ondeh|food|ms|onde-onde,buah melaka|||no
+kuih seri muka|food|ms|kuih serimuka|||no
+kuih lapis|food|ms||||no
+kek lapis sarawak|food|ms,en|sarawak layer cake|||no
+kuih ketayap|food|ms|kuih dadar,kuih gulung|||no
+kuih keria|food|ms||||no
+kuih akok|food|ms|akok|||no
+kuih bakul|food|ms,zh|年糕|||no
+kuih cincin|food|ms||||no
+kuih bahulu|food|ms|bahulu,baulu|||no
+dodol|food|ms||||no
+muruku|food|ms,ta|murukku|||no
+tau fu fah|food|en,ms,zh|tau foo fah,豆花,豆腐花|||no
+
+# Kopitiam and mamak drinks
 teh tarik|drinks|ms||||no
 teh ais|drinks|ms||||no
 milo ais|drinks|ms||||no
 kopi o|drinks|ms||||no
 kopi c|drinks|ms||||no
 limau ais|drinks|ms||||no
+teh o ais limau|drinks|ms||||no
+neslo|drinks|ms||||no
+cham|drinks|ms,en|kopi cham|||no
+kopi putih ipoh|drinks|ms,en|ipoh white coffee|||no
+sirap bandung|drinks|ms||||no
+air kelapa|drinks|ms||||no
+air mata kucing|drinks|ms||||no
+air tebu|drinks|ms||||no
 minum air|drinks|ms|drink water|minum eye|nak,mahu,boleh,want,please|no
+
+# Colloquial terms, daily communication and safety vocabulary
 nak|colloquial|ms||||no
 tak|colloquial|ms|tidak,bukan,jangan|||yes
 dah|colloquial|ms|sudah|||yes

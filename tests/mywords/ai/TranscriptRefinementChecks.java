@@ -51,6 +51,23 @@ public final class TranscriptRefinementChecks {
         unchanged(unavailable, "Tak nak makan roti plantar");
         unchanged(unavailable, "Saya mahu roti plantar untuk YouTube");
         unchanged(unavailable, "plantar");
+        corrected(unavailable, "chendol", "cendol");
+        corrected(unavailable, "我 nak makan chendol lah.", "我 nak makan cendol lah.");
+        unchanged(unavailable, "Tak nak chendol");
+        unchanged(unavailable, "I want to go to Chendol Cafe");
+        unchanged(unavailable, "Nak pergi Kedai Chendol");
+        unchanged(unavailable, "nak cendol");
+        unchanged(unavailable, "nak tapau char koay teow");
+        unchanged(unavailable, "Saya nak laksa Sarawak dan kek lapis");
+        unchanged(unavailable, "我 nak hinava dengan tuhau");
+        MalaysianVocabulary bank = new MalaysianVocabulary(BANK);
+        String venue = "Could you buy some cendol from Chendol Cafe?";
+        if (!venue.equals(bank.correctFoodSuggestion("buy cendol from Chendol Cafe", venue))
+                || !"I want cendol from the cafe.".equals(bank.correctFoodSuggestion("want cendol",
+                        "I want chendol from the cafe."))
+                || !"Visit Chendol Cafe.".equals(bank.correctFoodSuggestion("visit Cendol Cafe", "Visit Chendol Cafe."))) {
+            throw new AssertionError("Cendol spelling must preserve explicitly named venues");
+        }
         var verified = unavailable.refine("Nak makan roti plantar");
         if (verified.attempted() || verified.requiresReview()) {
             throw new AssertionError("Known ASR spelling should not depend on the model");
