@@ -113,6 +113,10 @@ final class BrowserApp {
         }
     }
 
+    synchronized boolean hasSession(String token) {
+        return findSession(token) != null;
+    }
+
     private Session findSession(String token) {
         for (int i = 0; i < sessionCount; i++) {
             if (sessions[i].token.equals(token)) return sessions[i];

@@ -5,8 +5,8 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../v1/services.js', import.meta.url), 'utf8');
 
-function setup({ available = true, online = true } = {}) {
-  const native = { voices: [], canceled: 0 };
+function setup({ available = true, online = true, denied = false, service = true, text = 'Tak sakit lah, just tired.' } = {}) {
+  const native = { voices: [], canceled: 0, tracksStopped: 0, requests: [] };
   const window = {
     MyWordsCopy: { locales: { en: 'en-MY', ms: 'ms-MY', zh: 'zh-MY' } },
     speechSynthesis: {
@@ -15,12 +15,22 @@ function setup({ available = true, online = true } = {}) {
       speak(utterance) { native.utterance = utterance; }
     }
   };
+  const navigator = { onLine: online };
   if (available) {
-    window.SpeechRecognition = class {
-      constructor() { native.recognizer = this; }
-      start() {}
-      stop() {}
-      abort() { this.onend(); }
+    navigator.mediaDevices = {
+      async getUserMedia() {
+        if (denied) throw new DOMException('Fixture microphone denial', 'NotAllowedError');
+        return { getTracks: () => [{ stop() { native.tracksStopped++; } }] };
+      }
+    };
+    window.MediaRecorder = class {
+      static isTypeSupported(type) { return type.startsWith('audio/webm'); }
+      constructor(stream, options) {
+        this.options = options;
+        native.recorder = this;
+      }
+      start() { this.state = 'recording'; }
+      stop() { this.state = 'inactive'; }
     };
   }
   class SpeechSynthesisUtterance {
@@ -29,58 +39,82 @@ function setup({ available = true, online = true } = {}) {
   const timers = new Map();
   let sequence = 0;
   vm.runInNewContext(source, {
-    window, navigator: { onLine: online }, SpeechSynthesisUtterance,
+    window, navigator, SpeechSynthesisUtterance, AbortController, Blob, DOMException, URLSearchParams,
+    fetch: async (url, request) => {
+      native.requests.push({ url, request });
+      const payload = url === '/api/session' ? { user: { hybridPreview: true, members: { Others: [{ id: 'fictional' }] } } }
+        : request.method === 'POST' ? { text } : { available: service };
+      return { ok: true, json: async () => payload };
+    },
     setTimeout: callback => { timers.set(++sequence, callback); return sequence; },
     clearTimeout: id => timers.delete(id)
   });
   return { ...window.MyWordsServices, native, timers };
 }
 
-test('Talk reports listening only after audio starts and returns final text for review', () => {
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test('Talk starts visually at the recording event and uploads one clip after Stop', async () => {
   const { speech, native } = setup();
   const events = [];
-  const record = speech.record('zh', active => events.push(active), (text, state) => events.push([text, state]));
+  const record = speech.record(active => events.push(active), (text, state) => events.push([text, state]));
+  await flush();
   assert.deepEqual(events, []);
-  assert.equal(native.recognizer.lang, 'cmn-Hans-CN');
-  native.recognizer.onaudiostart();
+  assert.match(native.recorder.options.mimeType, /^audio\/webm/);
+  native.recorder.onstart();
+  native.recorder.ondataavailable({ data: new Blob(['first']) });
+  native.recorder.ondataavailable({ data: new Blob(['second']) });
+  assert.equal(native.requests.filter(entry => entry.request.method === 'POST').length, 0);
   record.stop();
-  native.recognizer.onaudioend();
-  native.recognizer.onresult({ results: {
-    0: { isFinal: true, 0: { transcript: '想喝水' } },
-    1: { isFinal: false, 0: { transcript: '再来一次' } },
-    length: 2
-  }});
-  native.recognizer.onend();
-  assert.deepEqual(events, [true, false, ['想喝水', 'transcribed']]);
+  record.stop();
+  native.recorder.onstop();
+  await flush();
+  assert.equal(native.tracksStopped, 1);
+  const uploads = native.requests.filter(entry => entry.url === '/api/v1-transcribe' && entry.request.method === 'POST');
+  assert.equal(uploads.length, 1);
+  assert.equal(await uploads[0].request.body.text(), 'firstsecond');
+  assert.equal(uploads[0].request.headers['X-MyWords-Audio-Consent'], 'yes');
+  assert.deepEqual(events, [true, false, ['Tak sakit lah, just tired.', 'transcribed']]);
 });
 
-test('Talk maps failure, offline and unsupported states without inserting sample text', () => {
-  for (const [options, state] of [[{ available: false }, 'voiceUnsupported'], [{ online: false }, 'voiceOffline']]) {
-    const { speech } = setup(options);
+test('Talk handles permission denial, unavailable service and cancellation without uploading', async () => {
+  const cases = [
+    [{ available: false }, 'voiceUnsupported'], [{ online: false }, 'voiceOffline'],
+    [{ denied: true }, 'voiceBlocked'], [{ service: false }, 'voiceOffline']
+  ];
+  for (const [options, hint] of cases) {
+    const { speech, native } = setup(options);
     const events = [];
-    speech.record('en', assert.fail, (text, outcome) => events.push([text, outcome]));
-    assert.deepEqual(events, [['', state]]);
+    speech.record(assert.fail, (text, state) => events.push([text, state]));
+    await flush();
+    assert.deepEqual(events, [['', hint]]);
+    assert.equal(native.requests.filter(entry => entry.request.method === 'POST').length, 0);
   }
   const { speech, native } = setup();
-  const events = [];
-  speech.record('ms', assert.fail, (text, outcome) => events.push([text, outcome]));
-  native.recognizer.onerror({ error: 'not-allowed' });
-  native.recognizer.onend();
-  assert.deepEqual(events, [['', 'voiceBlocked']]);
-  const second = speech.record('en', assert.fail, (text, outcome) => events.push([text, outcome]));
-  second.cancel();
-  native.recognizer.onend();
-  assert.deepEqual(events, [['', 'voiceBlocked'], ['', 'voiceFailed']]);
+  const record = speech.record(() => {}, () => {});
+  await flush();
+  native.recorder.onstart();
+  record.cancel();
+  native.recorder.onstop();
+  await flush();
+  assert.equal(native.tracksStopped, 1);
+  assert.equal(native.requests.filter(entry => entry.request.method === 'POST').length, 0);
 });
 
-test('Talk retains the final correction in an over-limit transcript for manual review', () => {
-  const { speech, native } = setup();
-  const events = [];
-  speech.record('en', assert.fail, (text, outcome) => events.push([text, outcome]));
+test('Talk preserves a long transcript and reports a recording with no audio', async () => {
   const words = 'Move the blue bag. '.repeat(22) + 'Actually no, leave it there.';
-  native.recognizer.onresult({ results: [{ isFinal: true, 0: { transcript: words } }] });
-  native.recognizer.onend();
-  assert.deepEqual(events, [[words, 'voiceLong']]);
+  for (const [hasAudio, expected] of [[true, [words, 'voiceLong']], [false, ['', 'voiceEmpty']]]) {
+    const { speech, native } = setup({ text: words });
+    const result = [];
+    const record = speech.record(() => {}, (text, hint) => result.push([text, hint]));
+    await flush();
+    native.recorder.onstart();
+    if (hasAudio) native.recorder.ondataavailable({ data: new Blob(['audio']) });
+    record.stop();
+    native.recorder.onstop();
+    await flush();
+    assert.deepEqual(result, [expected]);
+  }
 });
 
 test('Speak passes exact edited wording to a matching local voice and ignores old audio callbacks', () => {

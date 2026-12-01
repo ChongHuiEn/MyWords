@@ -17,7 +17,7 @@ Open [MyWords V1](http://127.0.0.1:18120/). The optional last argument overrides
 
 V1 uses reviewed local phrases first. With a local ILMU configuration, it offers online assistance the first time the submitted words need it. Choose **Allow AI suggestions for this visit** to let later requests use ILMU automatically when needed, or **Use offline** to stay with local assistance. Reloading starts a fresh visit. Try a fictional input such as `printer, paper`. If the computer is offline, ILMU fails, or there is no configuration, the app keeps local phrases and the communicator’s own words available. The `--offline` option disables provider calls for the whole server. The existing `--ilmu` option explicitly requires a readable configuration file.
 
-For Talk, use a browser with Web Speech recognition, such as the Chrome build used in the checks. Allow the microphone and wait for the transcript. Edit it before pressing **Find sentences**. Text-to-speech uses matching local browser voices. Install a matching system voice if your browser supports it. The **Use my words**, Quick Needs and on-screen sentence controls remain available when speech services fail.
+For Talk, use a browser that supports microphone recording through MediaRecorder, such as the Chrome build used in the checks. Read the voice notice, allow the microphone, and tap **Stop recording** when ready. Review or edit the ILMU transcript before pressing **Find sentences**. Text-to-speech uses matching local browser voices. Install a matching system voice if your browser supports it. The **Use my words**, Quick Needs and on-screen sentence controls remain available when speech services fail.
 
 ## ILMU configuration
 
@@ -32,13 +32,13 @@ Copy the checked-in [configuration example](../config.example.txt) to `config.tx
 | `READ_TIMEOUT_MS` | Use the template value. The hybrid adapter caps socket inactivity at 5,000 ms |
 | `MAX_RESPONSE_BYTES` | Use the template value. The hybrid adapter caps replies at 32 KiB |
 
-V1 sends submitted words and their resolved language to the provider only after consent. The speech recognizer is a separate browser service that may transmit audio. A reviewed transcript follows the same submission path as Type. Java stores display logs, optional local profile details and remembered feedback under the ignored `data/v1/` directory. V1 uses a single fictional local demo profile and is served on loopback. Use fictional inputs. The current model receives no separate profile fields, stored phrases or feedback.
+V1 sends submitted words and their resolved language to the provider only after consent. Talk has its own recording disclosure and sends the microphone clip through Java to ILMU ASR. MyWords keeps the clip and returned transcript in memory during the request. A reviewed transcript follows the same submission path as Type. Java stores display logs, optional local profile details and remembered feedback under the ignored `data/v1/` directory. V1 uses a single fictional local demo profile and is served on loopback. Use fictional inputs. The current model receives no separate profile fields, stored phrases or feedback.
 
 ## Communication flow
 
 ```mermaid
 flowchart TD
-    Talk[Talk] --> Speech[Browser speech recognition]
+    Talk[Talk] --> Speech[Browser recording → Java → ILMU ASR]
     Speech --> Review[Review or edit transcript]
     Type[Type] --> Review
     Review --> Java[Java V1 suggestion route]
@@ -64,16 +64,17 @@ Feedback is scoped to the current fictional profile and conversation partner. An
 
 | Area | Reused implementation and V1 change |
 |---|---|
-| UI and speech | `v1/` copies the original V1 HTML, CSS and controls. The adapter uses the same Web Speech recognition and synthesis APIs as the teammate GUI. V1 keeps its local-voice selection and Web Audio chime. |
+| UI and speech | `v1/` copies the original V1 HTML, CSS and controls. V1 Talk uses browser MediaRecorder and the Java ILMU ASR route. V1 keeps its local-voice synthesis and Web Audio chime. The earlier browser recognizer remains in the teammate GUI and in the V1 Git history. |
 | Role B and Hybrid | Existing `AIHelper.forHybrid`, provider model, transport, validation, and display-log format. V1 filters a detected Malay request that becomes a first-person action before logging. `HybridEngine.answerChoices` exposes reviewed either-or replies without changing routing. |
 | Role C and offline | Existing Hybrid exact library, urgency checks, saved phrases and D11 `OfflineSuggestions`. V1 adds a reviewed subset of whole-input phrasebook matches and an exact direct-help path. `CommunicationRules` now recognizes the shared `OTHERS` code for feedback. |
 | Roles A and D web bridge | The Java server adds an opt-in loopback mode. `BrowserV1` reuses `FeedbackManager`, `BrowserRecords` and `FileManager`. Other launch modes and existing endpoint shapes remain available. |
 | Storage | V1 stores one supplemental profile row and uses existing feedback rows distinguished by an `FV` receipt prefix. No text file format or migration is required. |
 
-New V1 endpoints use URL-encoded POSTs, the existing origin check and same-origin session cookie. They are available only in V1 mode.
+V1 form endpoints use URL-encoded POSTs, the existing origin check and a same-origin session cookie. The speech route accepts a binary recording. These endpoints are available only in V1 mode.
 
 | Action | Contract |
 |---|---|
+| `v1-transcribe` | GET reports availability. POST accepts one audio clip with the same-origin session cookie and an explicit audio consent header. Returns only the transcript for editing. See the [speech integration and live test report](V1_ILMU_ASR.md). |
 | `v1-suggest` | Pass `partner`, `keywords`, a UUID `turn`, optional `language` and `interfaceLanguage`, and `online`. An optional `offerOnline=true` asks Java whether an online result may help if local suggestions are unavailable. That check makes no provider request. The original hybrid result fields are supplemented by `assistance`, `offerOnline`, and at most two `answers`. The caller may use its own wording if there are no candidates. |
 | `v1-cancel` | Pass the UUID `turn`. Prevents a canceled turn from publishing when Java sees the cancellation before publication. A response that Java already published can already be in its display log. |
 | `v1-profile` | Read with an empty body. Use `save=true` with optional `name`, `people`, `routines`, `phrase`, `trigger`, `preferences`, or use `clear=true`. Phrase and trigger are confirmed together. |

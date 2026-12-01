@@ -9,6 +9,7 @@ import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import mywords.exception.AIServiceException;
 import mywords.exception.InvalidInputException;
 import mywords.exception.StorageFullException;
@@ -54,28 +55,74 @@ public class AIHelper
     {
         AIConfig config = AIConfig.load("config.txt");
         byte[] payload = requestJson(config.getModel(), prompt).getBytes(StandardCharsets.UTF_8);
+        return send(config, config.getEndpoint(), "application/json; charset=UTF-8", "application/json",
+                hybrid ? Math.min(5_000, config.getReadTimeoutMs()) : config.getReadTimeoutMs(),
+                hybrid ? Math.min(32_768, config.getMaxResponseBytes()) : config.getMaxResponseBytes(), payload);
+    }
+
+    /** Transcribe audio using the same local ILMU credential, without retaining the recording or text. */
+    public String ask(byte[] audio, String mediaType) throws AIServiceException
+    {
+        AIConfig config = AIConfig.load("config.txt");
+        if (!"https://api.ilmu.ai/v1/chat/completions".equals(config.getEndpoint())) {
+            throw new AIServiceException("The local configuration does not use the ILMU endpoint.");
+        }
+        if (mediaType == null) throw new AIServiceException("The recording format is unsupported.");
+        String extension = switch (mediaType) {
+            case "audio/webm" -> "webm";
+            case "audio/mp4" -> "mp4";
+            case "audio/ogg" -> "ogg";
+            case "audio/wav" -> "wav";
+            default -> throw new AIServiceException("The recording format is unsupported.");
+        };
+        if (audio == null || audio.length == 0 || audio.length > 3 * 1024 * 1024) {
+            throw new AIServiceException("The recording is empty or too large.");
+        }
+        String boundary = UUID.randomUUID().toString();
+        String first = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"model\""
+                + "\r\n\r\nilmu-asr-v4.2\r\n--" + boundary
+                + "\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\ntext"
+                + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech."
+                + extension + "\"\r\nContent-Type: " + mediaType + "\r\n\r\n";
+        byte[] last = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII);
+        // No language or prompt hints: the recording may contain several languages.
+        return send(config, "https://api.ilmu.ai/v1/audio/transcriptions", "multipart/form-data; boundary=" + boundary,
+                "text/plain", 35_000, 16_384, first.getBytes(StandardCharsets.US_ASCII), audio, last);
+    }
+
+    private String send(AIConfig config, String endpoint, String contentType, String accept,
+                        int readTimeout, int responseLimit, byte[]... payload) throws AIServiceException
+    {
         HttpURLConnection connection = null;
         try
         {
-            connection = (HttpURLConnection) URI.create(config.getEndpoint()).toURL().openConnection();
+            connection = (HttpURLConnection) URI.create(endpoint).toURL().openConnection();
             connection.setInstanceFollowRedirects(false);
             connection.setRequestMethod("POST");
             connection.setConnectTimeout(hybrid ? Math.min(3_000, config.getConnectTimeoutMs()) : config.getConnectTimeoutMs());
-            connection.setReadTimeout(hybrid ? Math.min(5_000, config.getReadTimeoutMs()) : config.getReadTimeoutMs());
+            connection.setReadTimeout(readTimeout);
             connection.setDoOutput(true);
             connection.setRequestProperty("Authorization", "Bearer " + config.getApiKey());
-            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-            connection.setRequestProperty("Accept", "application/json");
-            connection.setFixedLengthStreamingMode(payload.length);
+            connection.setRequestProperty("Content-Type", contentType);
+            connection.setRequestProperty("Accept", accept);
+            int length = 0;
+            for (byte[] part : payload) length += part.length;
+            connection.setFixedLengthStreamingMode(length);
 
             try (OutputStream output = connection.getOutputStream())
             {
-                output.write(payload);
+                for (byte[] part : payload) output.write(part);
             }
             checkStatus(connection.getResponseCode());
+            if ("text/plain".equals(accept)) {
+                String responseType = connection.getContentType();
+                if (responseType == null || !"text/plain".equalsIgnoreCase(responseType.split(";", 2)[0].strip())) {
+                    throw new AIServiceException("ILMU ASR returned an unexpected response format.");
+                }
+            }
             try (InputStream response = connection.getInputStream())
             {
-                return readReply(response, hybrid ? Math.min(32_768, config.getMaxResponseBytes()) : config.getMaxResponseBytes());
+                return readReply(response, responseLimit);
             }
         }
         catch (SocketTimeoutException e)

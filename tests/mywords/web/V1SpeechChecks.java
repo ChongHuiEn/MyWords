@@ -1,0 +1,77 @@
+package mywords.web;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
+import mywords.ai.AIHelper;
+import mywords.app.DemoData;
+import mywords.exception.AIServiceException;
+import mywords.storage.FileManager;
+
+public final class V1SpeechChecks {
+    private static final HttpClient HTTP = HttpClient.newHttpClient();
+    private static String origin;
+    private static String cookie;
+
+    public static void main(String[] args) throws Exception {
+        Path directory = Files.createTempDirectory("mywords-asr-checks");
+        FileManager files = new FileManager(directory.toString());
+        DemoData.createIfEmpty(files);
+        AtomicInteger calls = new AtomicInteger();
+        byte[] audio = new byte[48];
+        byte[] header = {'R', 'I', 'F', 'F', 40, 0, 0, 0, 'W', 'A', 'V', 'E'};
+        System.arraycopy(header, 0, audio, 0, header.length);
+        try (var server = BrowserMain.startV1(Path.of("v1/index.html"), files, new AIHelper(files), 0,
+                BrowserApp.LOCAL_ONLY, (bytes, type) -> {
+                    if (!"audio/wav".equals(type) || !java.util.Arrays.equals(audio, bytes)) {
+                        throw new AssertionError("Adapter changed the audio or MIME type");
+                    }
+                    return switch (calls.incrementAndGet()) {
+                        case 1 -> "Tak sakit lah, just tired. 我不要 makan.";
+                        case 2 -> "";
+                        default -> throw new AIServiceException("Fictional failure");
+                    };
+                })) {
+            origin = "http://127.0.0.1:" + server.port();
+            expect(200, HTTP.send(HttpRequest.newBuilder(URI.create(origin + "/api/v1-transcribe")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString()), "\"available\":true");
+            expect(401, upload("audio/wav", audio, origin, true), "Sign in");
+            var login = HTTP.send(HttpRequest.newBuilder(URI.create(origin + "/api/demo"))
+                    .header("Origin", origin).header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+            cookie = login.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+            expect(403, upload("audio/wav", audio, origin, false), "permission");
+            expect(403, upload("audio/wav", audio, "http://example.invalid", true), "local server");
+            expect(415, upload("text/plain", audio, origin, true), "format");
+            expect(400, upload("audio/wav", new byte[0], origin, true), "empty");
+            expect(400, upload("audio/wav", new byte[48], origin, true), "format");
+            expect(413, upload("audio/wav", new byte[3 * 1024 * 1024 + 1], origin, true), "large");
+            if (calls.get() != 0) throw new AssertionError("Invalid request reached provider");
+            expect(200, upload("audio/wav", audio, origin, true), "Tak sakit lah, just tired. 我不要 makan.");
+            expect(200, upload("audio/wav", audio, origin, true), "\"text\":\"\"");
+            expect(503, upload("audio/wav", audio, origin, true), "Voice service");
+            if (Files.exists(directory.resolve("ai_log.txt"))) throw new AssertionError("ASR created a display log");
+        }
+        System.out.println("V1 speech HTTP checks passed");
+    }
+
+    private static HttpResponse<String> upload(String type, byte[] bytes, String from, boolean permission) throws Exception {
+        var builder = HttpRequest.newBuilder(URI.create(origin + "/api/v1-transcribe"))
+                .header("Origin", from).header("Content-Type", type)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(bytes));
+        if (cookie != null) builder.header("Cookie", cookie);
+        if (permission) builder.header("X-MyWords-Audio-Consent", "yes");
+        return HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static void expect(int status, HttpResponse<String> response, String piece) {
+        if (status != response.statusCode() || !response.body().contains(piece)) {
+            throw new AssertionError("Expected " + status + " " + piece + ", got "
+                    + response.statusCode() + " " + response.body());
+        }
+    }
+}
