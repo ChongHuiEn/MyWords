@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import mywords.ai.AIHelper;
 import mywords.app.DemoData;
 import mywords.exception.InvalidInputException;
@@ -19,8 +21,11 @@ import mywords.storage.FileManager;
 public final class BrowserMain implements AutoCloseable {
     private final HttpServer server;
 
-    private BrowserMain(HttpServer server) {
+    private final ExecutorService executor;
+
+    private BrowserMain(HttpServer server, ExecutorService executor) {
         this.server = server;
+        this.executor = executor;
     }
 
     public static void main(String[] args) throws IOException, InvalidInputException, StorageFullException {
@@ -35,7 +40,11 @@ public final class BrowserMain implements AutoCloseable {
         FileManager files = new FileManager("data");
         files.loadAll();
         DemoData.createIfEmpty(files);
-        BrowserMain browser = start(Path.of("MyWords.html"), files, new AIHelper(files), port, online);
+        BrowserApp.HybridProvider hybrid = !online && Boolean.getBoolean("mywords.hybrid")
+                ? (Boolean.getBoolean("mywords.hybrid.online")
+                        ? AIHelper.forHybrid(files)::generateHybridContent : (input, language) -> null)
+                : null;
+        BrowserMain browser = start(Path.of("MyWords.html"), files, new AIHelper(files), port, online, hybrid);
         Runtime.getRuntime().addShutdownHook(new Thread(browser::close));
         String address = online ? "port " + browser.port() + " (online mode)" : "http://127.0.0.1:" + browser.port() + "/";
         System.out.println("MyWords is ready at " + address);
@@ -57,19 +66,27 @@ public final class BrowserMain implements AutoCloseable {
 
     static BrowserMain start(Path html, FileManager files, AIHelper ai, int port)
             throws IOException, InvalidInputException, StorageFullException {
-        return start(html, files, ai, port, false);
+        return start(html, files, ai, port, null);
     }
 
-    /** online = true only on a hosting service: listen on all addresses and accept the public HTTPS name. */
-    static BrowserMain start(Path html, FileManager files, AIHelper ai, int port, boolean online)
+    static BrowserMain start(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
+            throws IOException, InvalidInputException, StorageFullException {
+        return start(html, files, ai, port, false, hybrid);
+    }
+
+    /** Hosted mode listens on all addresses and uses the public HTTPS origin. */
+    private static BrowserMain start(Path html, FileManager files, AIHelper ai, int port,
+                                     boolean online, BrowserApp.HybridProvider hybrid)
             throws IOException, InvalidInputException, StorageFullException {
         Files.readAllBytes(html); // fail at start-up, not on the first visit, if the page is missing
-        BrowserApp app = new BrowserApp(files, ai);
+        BrowserApp app = new BrowserApp(files, ai, hybrid);
         HttpServer server = HttpServer.create(new InetSocketAddress(online ? "0.0.0.0" : "127.0.0.1", port), 16);
+        ExecutorService executor = hybrid == null ? null : Executors.newFixedThreadPool(4);
+        if (executor != null) server.setExecutor(executor);
         int boundPort = server.getAddress().getPort();
         server.createContext("/", exchange -> serve(exchange, boundPort, online, html, app));
         server.start();
-        return new BrowserMain(server);
+        return new BrowserMain(server, executor);
     }
 
     int port() {
@@ -78,6 +95,7 @@ public final class BrowserMain implements AutoCloseable {
 
     @Override public void close() {
         server.stop(0);
+        if (executor != null) executor.shutdownNow();
     }
 
     private static void serve(HttpExchange exchange, int port, boolean online, Path html, BrowserApp app)
@@ -160,7 +178,7 @@ public final class BrowserMain implements AutoCloseable {
                         + "; Path=/; HttpOnly; SameSite=Strict" + (expectedOrigin.startsWith("https://") ? "; Secure" : "")
                         + (result.cookie().isEmpty() ? "; Max-Age=0" : ""));
             }
-            send(exchange, 200, "application/json; charset=UTF-8", result.json().getBytes(StandardCharsets.UTF_8));
+            send(exchange, result.status(), "application/json; charset=UTF-8", result.json().getBytes(StandardCharsets.UTF_8));
         } catch (InvalidInputException | StorageFullException e) {
             error(exchange, 400, e.getMessage());
         } catch (IllegalArgumentException e) {
