@@ -39,6 +39,7 @@ final class BrowserApp {
     private final AppController controller;
     private final FileManager files;
     private final BrowserRecords records;
+    private final BrowserV1 v1;
     private final HybridEngine hybrid;
     private final HybridProvider provider;
     private final Semaphore providerSlot = new Semaphore(1);
@@ -56,7 +57,7 @@ final class BrowserApp {
     }
 
     private record HybridRequest(Session session, ConversationPartner partner, String keywords,
-                                 String id, HybridEngine.Turn turn) {}
+                                 String id, HybridEngine.Turn turn, boolean v1) {}
 
     private static final class Session {
         final String token = BrowserRecords.token();
@@ -66,6 +67,9 @@ final class BrowserApp {
         String keywords = "";
         Suggestion[] choices = new Suggestion[0];
         long revision;
+        String v1Turn = "";
+        final String[] canceledV1Turns = new String[12];
+        int nextCanceledV1Turn;
         boolean[] rejected = new boolean[0]; // a rejected suggestion cannot be chosen again, the others stay available
 
         Session(String profile) {
@@ -79,12 +83,14 @@ final class BrowserApp {
         this.provider = provider;
         hybrid = provider == null ? null : new HybridEngine();
         records = new BrowserRecords(files);
+        v1 = new BrowserV1(files, records);
         controller = new AppController(files, ai, new MemoryManager(), new SuggestionService());
     }
 
     Reply run(String action, BrowserForm form, String token)
             throws InvalidInputException, StorageFullException, IOException, GeneralSecurityException {
-        if (hybrid != null && "suggest".equals(action)) return hybridSuggestions(form, token);
+        if (hybrid != null && "suggest".equals(action)) return hybridSuggestions(form, token, false);
+        if (hybrid != null && "v1-suggest".equals(action)) return hybridSuggestions(form, token, true);
         return runLocalAction(action, form, token);
     }
 
@@ -208,6 +214,11 @@ final class BrowserApp {
             case "phrases" -> phrases(profile, form);
             case "phrase-delete", "phrase-reuse" -> phraseAction(action, profile, form);
             case "feedback" -> feedback(profile, form);
+            case "v1-profile" -> v1.profile(profile.getProfileId(), form);
+            case "v1-reject" -> v1Decision(profile, form, session);
+            case "v1-undo" -> v1.undo(partner(profile, form), BrowserV1.token(form, "receipt"));
+            case "v1-cancel" -> cancelV1(form, session);
+            case "v1-feedback" -> v1Feedback(profile, form);
             case "feedback-delete", "feedback-reuse" -> feedbackAction(action, profile, form);
             case "report" -> report(profile, form);
             default -> throw new InvalidInputException("Unknown MyWords action.");
@@ -487,22 +498,32 @@ final class BrowserApp {
                 ticket.getResultMessage(), "");
     }
 
-    private Reply hybridSuggestions(BrowserForm form, String token) throws InvalidInputException {
+    private Reply hybridSuggestions(BrowserForm form, String token, boolean useV1) throws InvalidInputException {
         HybridRequest request;
         synchronized (this) {
             Session session = findSession(token);
             if (session == null) throw new InvalidInputException("Sign in to MyWords first.");
+            String turnId = useV1 ? BrowserV1.token(form, "turn") : "";
+            if (useV1) {
+                for (String canceled : session.canceledV1Turns) {
+                    if (turnId.equals(canceled)) return staleSuggestion();
+                }
+            }
             long revision = ++session.revision;
             session.requestId = "";
             session.choices = new Suggestion[0];
             session.rejected = new boolean[0];
+            session.v1Turn = turnId;
             CommunicationProfile profile = files.getProfile(session.profile);
             ConversationPartner partner = partner(profile, form);
             String keywords = form.text("keywords", HybridEngine.MAX_INPUT, true);
-            Language language = BrowserHybridResponse.language(form.get("language"), account(session.profile)[6], keywords);
-            var turn = hybrid.begin(revision, keywords, language, profile.isAiSharingEnabled());
-            request = new HybridRequest(session, partner, keywords, BrowserRecords.token(), turn);
-            if (!turn.modelNeeded()) return publishHybrid(request, turn, false);
+            String interfaceLanguage = useV1 ? form.get("interfaceLanguage") : account(session.profile)[6];
+            Language language = BrowserHybridResponse.language(form.get("language"), interfaceLanguage, keywords);
+            boolean share = profile.isAiSharingEnabled() && (!useV1 || form.checked("online"));
+            var turn = hybrid.begin(revision, keywords, language, share);
+            if (useV1) turn = BrowserV1.prioritizeHelp(turn, keywords);
+            request = new HybridRequest(session, partner, keywords, BrowserRecords.token(), turn, useV1);
+            if (!turn.modelNeeded()) return useV1 ? publishV1(request, turn) : publishHybrid(request, turn, false);
         }
 
         // Leave the session lock available for help, manual entry, and consent changes during provider I/O.
@@ -523,6 +544,7 @@ final class BrowserApp {
         synchronized (this) {
             if (!current(request)) return staleSuggestion();
             var turn = hybrid.complete(request.turn(), request.session().revision, true, response);
+            if (request.v1()) return publishV1(request, turn);
             boolean online = turn.generated();
             if (online) {
                 var candidates = turn.output().candidates();
@@ -574,6 +596,62 @@ final class BrowserApp {
         }
         return new Reply(publishSuggestions(session, request.partner(), request.keywords(), request.id(), results,
                 BrowserHybridResponse.message(turn), BrowserHybridResponse.fields(hybrid, turn)));
+    }
+
+    private Reply publishV1(HybridRequest request, HybridEngine.Turn turn) throws InvalidInputException {
+        Suggestion[] results = v1.suggestions(request.id(), request.partner(), request.keywords(), turn);
+        String[] aiText = new String[results.length];
+        int count = 0;
+        for (Suggestion result : results) {
+            if (Codes.SOURCE_AI.equals(result.getSourceCode())) aiText[count++] = result.getText();
+        }
+        if (count > 0) {
+            try {
+                files.appendAILogBatch(request.id(), request.session().profile, request.partner().getPartnerId(),
+                        request.partner().getContextCode(), Arrays.copyOf(aiText, count));
+            } catch (IOException | StorageFullException e) {
+                turn = hybrid.complete(request.turn(), request.session().revision, true, null);
+                results = v1.suggestions(request.id(), request.partner(), request.keywords(), turn);
+                count = 0;
+            }
+        }
+        return new Reply(publishSuggestions(request.session(), request.partner(), request.keywords(), request.id(),
+                results, BrowserHybridResponse.message(turn), BrowserHybridResponse.fields(hybrid, turn)
+                        + ",\"assistance\":" + quote(count > 0 ? "online" : "offline")
+                        + ",\"answers\":" + BrowserHybridResponse.strings(hybrid.answerChoices(turn))));
+    }
+
+    private String cancelV1(BrowserForm form, Session session) throws InvalidInputException {
+        String turn = BrowserV1.token(form, "turn");
+        session.canceledV1Turns[session.nextCanceledV1Turn] = turn;
+        session.nextCanceledV1Turn = (session.nextCanceledV1Turn + 1) % session.canceledV1Turns.length;
+        if (turn.equals(session.v1Turn)) {
+            session.revision++;
+            session.requestId = "";
+            session.choices = new Suggestion[0];
+            session.v1Turn = "";
+        }
+        return "{\"ok\":true}";
+    }
+
+    private String v1Decision(CommunicationProfile profile, BrowserForm form, Session session)
+            throws InvalidInputException, IOException, StorageFullException {
+        ConversationPartner selected = partner(profile, form);
+        String receipt = BrowserV1.token(form, "receipt");
+        if (!form.checked("remember")) return "{\"remembered\":false}";
+        if (v1.remembered(selected, receipt)) return "{\"remembered\":true}";
+        if (session.v1Turn.isEmpty() || !session.requestId.equals(form.get("request"))
+                || !session.partnerId.equals(selected.getPartnerId())) {
+            throw new InvalidInputException("These suggestions have changed. Request them again.");
+        }
+        int index = Integer.parseInt(form.get("index"));
+        if (index < 0 || index >= session.choices.length) throw new InvalidInputException("Choose a suggestion.");
+        v1.reject(form, selected, session.keywords, session.choices[index], receipt);
+        return "{\"remembered\":true}";
+    }
+
+    private String v1Feedback(CommunicationProfile profile, BrowserForm form) throws InvalidInputException, IOException {
+        return v1.feedback(partner(profile, form), form.checked("clear"));
     }
 
     private String publishSuggestions(Session session, ConversationPartner partner, String keywords, String requestId,
