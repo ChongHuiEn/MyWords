@@ -52,6 +52,9 @@ public final class TranscriptRefinement {
         if (match == null || protectedText(raw)) return Result.raw(raw);
         String proposed = raw.substring(0, match.start()) + match.replacement() + raw.substring(match.end());
         if (proposed.length() > 300 || protectedText(proposed)) return Result.raw(raw);
+        Edit[] edits = {new Edit(match.start(), match.end(), match.original(), match.replacement())};
+        if (match.verified()) return new Result(raw, proposed, true, edits, false, false, 0);
+
         String prompt = "{\"raw\":" + AIResponseParser.quote(raw) + ",\"possibleCorrection\":{\"original\":"
                 + AIResponseParser.quote(match.original()) + ",\"replacement\":"
                 + AIResponseParser.quote(match.replacement()) + ",\"category\":"
@@ -62,7 +65,6 @@ public final class TranscriptRefinement {
             if (reply != null && reply.length() <= 128) {
                 var parsed = RESPONSE.matcher(reply);
                 if (parsed.matches()) {
-                    Edit[] edits = {new Edit(match.start(), match.end(), match.original(), match.replacement())};
                     if (parsed.group(1).equals("correct")) return result(raw, proposed, edits, false, start);
                     if (parsed.group(1).equals("review")) return result(raw, raw, edits, true, start);
                 }
