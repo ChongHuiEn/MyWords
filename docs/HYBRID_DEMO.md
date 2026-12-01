@@ -1,10 +1,10 @@
 # Run the MyWords internal demo
 
-This checkout uses the teammate HTML and CSS from GitHub `main` at `b285f49` and the selected Java Hybrid + ILMU engine. Use fictional inputs only. The Java server binds to loopback and keeps its data in this checkout.
+The internal demo uses the existing MyWords HTML interface and the Java Hybrid + ILMU engine. Use fictional inputs only. The local server binds to loopback and keeps its data in this checkout. Hosted mode (such as Railway) continues to use its existing suggestion engine.
 
 ## Start
 
-From the `MyWords Demo` folder with JDK 17 or newer:
+From the repository root with JDK 17 or newer:
 
 ```sh
 ./run-demo.sh          # Hybrid with local suggestions and no provider calls
