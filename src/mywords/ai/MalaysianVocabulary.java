@@ -60,9 +60,13 @@ public final class MalaysianVocabulary {
 
     /** Correct a generated alias only when the request identifies the same dish. */
     public String correctFoodSuggestion(String input, String suggestion) {
+        // Protected words can block editing the input while the food match still identifies the dish.
+        Match inputMatch = findOne(input);
+        String verifiedInput = inputMatch != null && inputMatch.verified() ? inputMatch.replacement() : "";
         for (int i = 0; i < count; i++) {
             Entry entry = entries[i];
-            if (entry.verifiedDish() == null || !mentionsDish(input, entry.verifiedDish())) continue;
+            Pattern dish = entry.verifiedDish();
+            if (dish == null || (!dish.matcher(verifiedInput).matches() && !mentionsDish(input, dish))) continue;
             String candidate = suggestion;
             suggestion = entry.verifiedAlias().matcher(candidate).replaceAll(match -> Matcher.quoteReplacement(
                     hasVenueLabel(candidate, match) ? match.group() : preserveCase(match.group(), entry.canonical())));

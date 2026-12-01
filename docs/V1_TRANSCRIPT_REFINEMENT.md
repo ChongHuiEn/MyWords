@@ -12,6 +12,8 @@ The confirmed ASR spelling “roti plantar” automatically becomes “roti plan
 
 Talk and Type also use the verified spelling at the V1 suggestion route. If the input identifies the dish, Java fixes the confirmed alias in generated candidates before deduplication, logging and display. This covers cases where ILMU returns the typo even after receiving the correct spelling. The `V1BrowserChecks` regression simulates all three misspelled cards and checks that a refusal and an unrelated garden planter retain their meaning.
 
+Protected words such as `panas` still block automatic transcript edits. The suggestion route can use a verified food match in those original words to standardize just the dish spelling after the Hybrid safety checks. The Malay regression covers `terlalu panas, nak makan chendol` and the shorthand `panas chendol`.
+
 ## Vocabulary and safety
 
 The bank has 89 food and drink entries, with mamak dishes, hawker noodles, kuih, kopitiam drinks, and regional favourites from Peninsular Malaysia, Sabah and Sarawak. The preferred spelling is **cendol**. A request for the dessert can use the confirmed `chendol` correction in Talk or Type, and V1 also corrects the same spelling in generated cards. Adjacent venue labels protect names such as `Chendol Cafe`. [Dewan Bahasa dan Pustaka](https://prpm.dbp.gov.my/Cari1?d=107200&keyword=cendol) · [Jabatan Warisan Negara](https://www.heritage.gov.my/en/pengisytiharan-2009.html) · [Sabah Tourism Board](https://sabahtourism.com/article/gastronomical-adventure-with-sabahs-traditional-food/) · [Sarawak Tourism Board](https://www.sarawaktourism.com/web/things-to-do/thing-view/food)

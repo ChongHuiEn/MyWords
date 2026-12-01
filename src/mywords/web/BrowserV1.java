@@ -132,11 +132,10 @@ final class BrowserV1 {
                         feedback, keywords);
             }
         }
-        String foodInput = turn.generated() ? foodInput(keywords) : "";
         for (Suggestion suggestion : BrowserHybridResponse.suggestions(turn, requestId, turn.generated())) {
             if (turn.generated() && vocabulary != null) {
                 String original = suggestion.getText();
-                String corrected = vocabulary.correctFoodSuggestion(foodInput, original);
+                String corrected = vocabulary.correctFoodSuggestion(keywords, original);
                 if (!corrected.equals(original)) {
                     suggestion = new Suggestion(suggestion.getSuggestionId(), requestId, corrected, suggestion.getSourceCode());
                 }

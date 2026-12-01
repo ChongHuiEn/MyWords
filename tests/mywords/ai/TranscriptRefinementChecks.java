@@ -54,6 +54,7 @@ public final class TranscriptRefinementChecks {
         corrected(unavailable, "chendol", "cendol");
         corrected(unavailable, "我 nak makan chendol lah.", "我 nak makan cendol lah.");
         unchanged(unavailable, "Tak nak chendol");
+        unchanged(unavailable, "terlalu panas, nak makan chendol");
         unchanged(unavailable, "I want to go to Chendol Cafe");
         unchanged(unavailable, "Nak pergi Kedai Chendol");
         unchanged(unavailable, "nak cendol");
@@ -67,6 +68,11 @@ public final class TranscriptRefinementChecks {
                         "I want chendol from the cafe."))
                 || !"Visit Chendol Cafe.".equals(bank.correctFoodSuggestion("visit Cendol Cafe", "Visit Chendol Cafe."))) {
             throw new AssertionError("Cendol spelling must preserve explicitly named venues");
+        }
+        if (!"Tak nak makan cendol.".equals(bank.correctFoodSuggestion("Tak nak makan chendol",
+                "Tak nak makan chendol.")) || !"Order chendol.".equals(bank.correctFoodSuggestion("nak kuih",
+                "Order chendol."))) {
+            throw new AssertionError("A spelling repair must preserve negation and require evidence in the request");
         }
         var verified = unavailable.refine("Nak makan roti plantar");
         if (verified.attempted() || verified.requiresReview()) {
