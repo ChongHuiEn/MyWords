@@ -37,7 +37,7 @@
   const state = {
     route: '', mode: 'idle', words: '', composerHint: '', candidates: [], rejections: [], selected: -1, final: null,
     feedback: null, quick: '', audio: null, call: '', callRun: 0, voice: null, voiceRun: 0,
-    search: null, result: null, ai: false, changingConsent: false
+    search: null, result: null, sharing: 'ask'
   };
   const t = key => copy.translate(key, settings.language);
   const lang = language => copy.locales[language] || copy.locales.en;
@@ -116,6 +116,16 @@
     </div>`;
   }
 
+  function aiPermissionPanel() {
+    return `<div class="work-panel">
+      ${panelHeading('onlineAi', 'sharingNote', 'back', 'edit-words')}
+      <div class="actions">
+        ${button('aiEnable', 'allow-ai', 'primary')}
+        ${button('useOffline', 'offline-only')}
+      </div>
+    </div>`;
+  }
+
   function loadingPanel() {
     return `<div class="work-panel loading-panel">
       <h2 id="work-title" tabindex="-1">${t('finding')}<span class="loading-dots" aria-hidden="true"><i class="loading-dot"></i><i class="loading-dot"></i><i class="loading-dot"></i></span></h2>
@@ -165,7 +175,7 @@
     const result = state.result;
     const help = result?.action === 'urgent' || result?.action === 'check';
     const title = help ? 'helpResult' : result?.action === 'clarify' ? 'clarifyResult' : hasResults ? 'choose' : 'noMatches';
-    const status = result?.failed ? 'serverUnavailable' : result?.assistance === 'offline' && state.ai ? 'aiUnavailable' : '';
+    const status = result?.failed ? 'serverUnavailable' : result?.assistance === 'offline' && state.sharing === 'allowed' ? 'aiUnavailable' : '';
     const message = result?.message && result.action !== 'fallback' ? `<p class="status-text">${escape(result.message)}</p>` : '';
     const answers = result?.answers?.length ? `<div class="actions">${result.answers.map((phrase, index) =>
       `<button class="secondary" type="button" data-action="clarify-answer" data-index="${index}">${escape(phrase)}</button>`).join('')}</div>` : '';
@@ -211,7 +221,7 @@
   function renderCommunication(focus) {
     const markup = {
       idle: idlePanel, recording: idlePanel, 'voice-starting': idlePanel, 'voice-processing': idlePanel,
-      'voice-permission': voicePermissionPanel, compose: () => composePanel(false), editing: () => composePanel(true),
+      'voice-permission': voicePermissionPanel, 'ai-permission': aiPermissionPanel, compose: () => composePanel(false), editing: () => composePanel(true),
       loading: loadingPanel, results: resultPanel, ready: readyPanel
     };
     $('home-title').classList.toggle('sr-only', !['idle', 'recording', 'voice-starting', 'voice-processing'].includes(state.mode));
@@ -317,7 +327,7 @@
     return '';
   }
 
-  async function generate() {
+  async function generate(allow = false) {
     const value = readWords(300);
     if (!value || state.search) return;
     state.words = value;
@@ -328,7 +338,18 @@
     state.search = search;
     setMode('loading');
     try {
-      const result = await backend.suggest(value.replace(/[\r\n\t]+/g, ' '), settings, state.ai, search.turn, search.controller.signal);
+      if (allow) {
+        try {
+          await backend.consent(true, search.controller.signal);
+          if (state.search !== search) return;
+          state.sharing = 'allowed';
+        } catch {
+          if (state.search !== search) return;
+          state.sharing = 'offline';
+        }
+      }
+      const result = await backend.suggest(value.replace(/[\r\n\t]+/g, ' '), settings,
+        state.sharing, search.turn, search.controller.signal);
       if (state.search !== search) return;
       state.result = result;
     } catch {
@@ -336,8 +357,18 @@
       state.result = { failed: true, candidates: [] };
     }
     state.search = null;
+    if (state.result.offerOnline && state.sharing === 'ask') {
+      const focus = $('communication').contains(document.activeElement);
+      setMode('ai-permission', focus ? 'work-title' : '');
+      announce(t('onlineAi'));
+      return;
+    }
+    showResults();
+  }
+
+  function showResults() {
     const focus = $('communication').contains(document.activeElement);
-    const dismissed = transient.filter(item => item.input === value).map(item => item.text);
+    const dismissed = transient.filter(item => item.input === state.words).map(item => item.text);
     state.candidates = state.result.candidates.filter(item => !dismissed.includes(item.text));
     setMode('results', focus ? 'work-title' : '');
     announce($('work-title').textContent);
@@ -637,12 +668,6 @@
             </select></label>
           </div>
         </section>
-        <section class="settings-panel" aria-labelledby="ai-title">
-          <h2 id="ai-title">${t('onlineAi')}</h2>
-          <p class="form-hint" id="sharing-note">${t('sharingNote')}</p>
-          <label class="checkbox-label"><input type="checkbox" name="ai-sharing" aria-describedby="sharing-note"
-            ${state.ai ? 'checked' : ''} ${state.changingConsent ? 'disabled' : ''}>${t('aiEnable')}</label>
-        </section>
         <section class="settings-panel" aria-labelledby="profile-title">
           <h2 id="profile-title">${t('profile')}</h2>
           <details id="profile-details" ${open ? 'open' : ''}><summary>${t('optionalProfile')}</summary>
@@ -731,6 +756,11 @@
   const actions = {
     talk: startTalk,
     'allow-mic': listen,
+    'allow-ai': () => generate(true),
+    'offline-only': () => {
+      state.sharing = 'offline';
+      showResults();
+    },
     type: () => compose(),
     close: () => {
       if (state.rejections.some(item => item?.pending)) return;
@@ -842,27 +872,6 @@
     }
   }
 
-  async function changeConsent(control) {
-    const wanted = control.checked;
-    state.changingConsent = true;
-    state.ai = false;
-    control.disabled = true;
-    try {
-      await backend.consent(wanted);
-      state.ai = wanted;
-      if (state.route === 'settings') settingsNotice('preferenceSaved');
-    } catch {
-      if (state.route === 'settings') settingsNotice('serverUnavailable');
-    } finally {
-      state.changingConsent = false;
-      const current = document.querySelector('[name="ai-sharing"]');
-      if (current) {
-        current.checked = state.ai;
-        current.disabled = false;
-      }
-    }
-  }
-
   async function saveProfile(form) {
     const fields = Object.fromEntries(new FormData(form));
     const save = form.querySelector('[type="submit"]');
@@ -893,8 +902,6 @@
       state.selected = Number(control.value);
       for (const card of $('communication').querySelectorAll('.candidate')) card.dataset.selected = String(card.contains(control));
       updateAudioUI();
-    } else if (control.name === 'ai-sharing') {
-      changeConsent(control);
     } else if (Object.hasOwn(settings, control.name)) {
       changeSetting(control);
     }

@@ -3,16 +3,24 @@ set -eu
 cd "$(dirname "$0")"
 
 use_ilmu=false
-if [ "${1-}" = "--ilmu" ]; then
+if [ -r config.txt ]; then
     use_ilmu=true
-    shift
-    if [ ! -r config.txt ]; then
-        printf '%s\n' 'Copy config.example.txt to config.txt and enter the backend ILMU settings.' >&2
-        exit 1
-    fi
 fi
+case "${1-}" in
+    --offline)
+        use_ilmu=false
+        shift
+        ;;
+    --ilmu)
+        shift
+        if [ "$use_ilmu" = false ]; then
+            printf '%s\n' 'Copy config.example.txt to config.txt and enter the backend ILMU settings.' >&2
+            exit 1
+        fi
+        ;;
+esac
 if [ "$#" -gt 1 ]; then
-    printf '%s\n' 'Usage: ./run-v1.sh [--ilmu] [port]' >&2
+    printf '%s\n' 'Usage: ./run-v1.sh [--offline | --ilmu] [port]' >&2
     exit 2
 fi
 

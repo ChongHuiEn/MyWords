@@ -87,6 +87,14 @@ public final class V1BrowserChecks {
                 check(result, "\"emergencyPhrases\":[\"");
             }
             if (provider.get() != 0) throw new AssertionError("Provider reached without consent");
+            String offer = "&offerOnline=true&online=false&turn=" + UUID.randomUUID();
+            String first = post("v1-suggest", "partner=" + partner + "&keywords=printer%2C+paper" + offer);
+            check(first, "\"offerOnline\":true");
+            check(post("v1-suggest", "partner=" + partner + "&keywords=nak+minum+air&language=ms-MY" + offer),
+                    "\"offerOnline\":false");
+            check(post("v1-suggest", "partner=" + partner + "&keywords=porridge" + offer), "\"offerOnline\":false");
+            check(post("v1-suggest", "partner=" + partner + "&keywords=help+now" + offer), "\"offerOnline\":false");
+            if (provider.get() != 0) throw new AssertionError("Offer made a provider call before consent");
             post("consent", "enabled=true");
             String canceled = UUID.randomUUID().toString();
             post("v1-cancel", "turn=" + canceled);
@@ -148,10 +156,12 @@ public final class V1BrowserChecks {
         }
         FileManager reopened = new FileManager(dir.toString());
         reopened.loadAll();
-        try (var server = BrowserMain.startV1(Path.of("v1/index.html"), reopened, new AIHelper(reopened), 0, fake)) {
+        try (var server = BrowserMain.startV1(Path.of("v1/index.html"), reopened, new AIHelper(reopened), 0, BrowserApp.LOCAL_ONLY)) {
             origin = "http://127.0.0.1:" + server.port();
             cookie = "";
             post("demo", "");
+            check(post("v1-suggest", "partner=" + partner + "&keywords=printer%2C+paper&offerOnline=true&turn="
+                    + UUID.randomUUID()), "\"offerOnline\":false");
             check(suggest("blue cup", "", false), "Please bring the blue cup.");
             check(suggest("porridge", "", false), "Bring some porridge.");
             check(post("v1-feedback", "partner=" + partner + "&clear=true"), "\"count\":0");
