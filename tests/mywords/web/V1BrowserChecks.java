@@ -55,6 +55,13 @@ public final class V1BrowserChecks {
                   {"intent":"ASK_DETAIL","text":"Where can I get chendol?"}
                 ],"prompt":null}
                 """;
+            if ("terlalu panas, nak makan chendol".equals(words) || "panas chendol".equals(words)) return """
+                {"version":1,"action":"suggest","candidates":[
+                  {"intent":"EXPRESS_WISH","text":"Terlalu panas, nak makan chendol."},
+                  {"intent":"REQUEST_ACTION","text":"Saya terlalu panas, tolong bagi chendol."},
+                  {"intent":"EXPRESS_FEELING","text":"Saya nak makan chendol sebab terlalu panas."}
+                ],"prompt":null}
+                """;
             if ("I need a planter for my garden".equals(words)) return """
                 {"version":1,"action":"suggest","candidates":[
                   {"intent":"EXPRESS_WISH","text":"I need a planter for my garden."}
@@ -148,6 +155,12 @@ public final class V1BrowserChecks {
                 check(dessert, "I want to eat cendol.");
                 check(dessert, "Can you get me some cendol?");
                 check(dessert, "Where can I get cendol?");
+            }
+            for (String input : new String[]{"terlalu panas, nak makan chendol", "panas chendol"}) {
+                String dessert = suggest(input, "ms-MY", true);
+                check(dessert, "Terlalu panas, nak makan cendol.");
+                check(dessert, "Saya terlalu panas, tolong bagi cendol.");
+                check(dessert, "Saya nak makan cendol sebab terlalu panas.");
             }
             check(Files.readString(log), "I want to eat cendol.");
             if (Files.readString(log).contains("chendol")) throw new AssertionError("Logged uncorrected cendol");
