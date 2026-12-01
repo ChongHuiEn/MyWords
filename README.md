@@ -8,6 +8,10 @@ Version: 0.2 | Prepared: 25 November 2026 | Timezone: Asia/Kuala_Lumpur (MYT, UT
 
 This pack describes **MyWords — Let Me Finish My Sentence**, a WIX1002 Fundamentals of Programming (FOP) Hackathon project at Universiti Malaya, Track 3: Healthcare. The app scope remains the same; the revised development roles in `ROLE_A.md`–`ROLE_D.md` redistribute its programming work. Role names are development assignments, distinct from the application's Communicator and Supporter users.
 
+## Run the Hybrid + ILMU internal demo
+
+Use [the demo startup guide](docs/HYBRID_DEMO.md) for a local fictional-data preview of the selected engine. The [evaluation handoff](evaluation/DEMO_REPORT.md) records the results and the emergency release blocker.
+
 ## Run the HTML GUI
 
 From the repository root on macOS or Linux with JDK 17 or newer:

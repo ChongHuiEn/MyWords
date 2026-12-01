@@ -4,11 +4,15 @@ import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.concurrent.Semaphore;
 import mywords.ai.AIHelper;
 import mywords.app.AppController;
 import mywords.app.RequestSnapshot;
+import mywords.exception.AIServiceException;
 import mywords.exception.InvalidInputException;
 import mywords.exception.StorageFullException;
+import mywords.hybrid.HybridEngine;
+import mywords.hybrid.Language;
 import mywords.logic.CommunicationRules;
 import mywords.logic.FeedbackManager;
 import mywords.logic.MemoryManager;
@@ -35,12 +39,24 @@ final class BrowserApp {
     private final AppController controller;
     private final FileManager files;
     private final BrowserRecords records;
+    private final HybridEngine hybrid;
+    private final HybridProvider provider;
+    private final Semaphore providerSlot = new Semaphore(1);
     private final Session[] sessions = new Session[20];
     private int sessionCount;
 
-    record Reply(String json, String cookie) {
+    record Reply(String json, String cookie, int status) {
         Reply(String json) { this(json, null); }
+        Reply(String json, String cookie) { this(json, cookie, 200); }
     }
+
+    @FunctionalInterface
+    interface HybridProvider {
+        String ask(String keywords, Language language) throws AIServiceException;
+    }
+
+    private record HybridRequest(Session session, ConversationPartner partner, String keywords,
+                                 String id, HybridEngine.Turn turn) {}
 
     private static final class Session {
         final String token = BrowserRecords.token();
@@ -49,6 +65,7 @@ final class BrowserApp {
         String partnerId = "";
         String keywords = "";
         Suggestion[] choices = new Suggestion[0];
+        long revision;
         boolean[] rejected = new boolean[0]; // a rejected suggestion cannot be chosen again, the others stay available
 
         Session(String profile) {
@@ -56,13 +73,22 @@ final class BrowserApp {
         }
     }
 
-    BrowserApp(FileManager files, AIHelper ai) throws IOException, InvalidInputException, StorageFullException {
+    BrowserApp(FileManager files, AIHelper ai, HybridProvider provider)
+            throws IOException, InvalidInputException, StorageFullException {
         this.files = files;
+        this.provider = provider;
+        hybrid = provider == null ? null : new HybridEngine();
         records = new BrowserRecords(files);
         controller = new AppController(files, ai, new MemoryManager(), new SuggestionService());
     }
 
-    synchronized Reply run(String action, BrowserForm form, String token)
+    Reply run(String action, BrowserForm form, String token)
+            throws InvalidInputException, StorageFullException, IOException, GeneralSecurityException {
+        if (hybrid != null && "suggest".equals(action)) return hybridSuggestions(form, token);
+        return runLocalAction(action, form, token);
+    }
+
+    private synchronized Reply runLocalAction(String action, BrowserForm form, String token)
             throws InvalidInputException, StorageFullException, IOException, GeneralSecurityException {
         Session session = findSession(token);
         switch (action) {
@@ -192,7 +218,14 @@ final class BrowserApp {
             throws IOException, InvalidInputException, StorageFullException {
         owner(profile); // Browser sessions are issued to communicator accounts only.
         saveProfile(profile, profile.getDisplayName(), enabled);
+        if (profile.isAiSharingEnabled() != enabled) invalidatePending(profile.getProfileId());
         return userReply(profile.getProfileId());
+    }
+
+    private void invalidatePending(String profileId) {
+        for (int i = 0; i < sessionCount; i++) {
+            if (sessions[i].profile.equals(profileId)) sessions[i].revision++;
+        }
     }
 
     private String profileSettings(CommunicationProfile profile, BrowserForm form)
@@ -206,6 +239,7 @@ final class BrowserApp {
         String tone = form.text("tone", 120, true);
         controller.updateProfileSettings(owner(profile), profile.getProfileId(), style, tone);
         records.put("ACCOUNT", account[1], account[2], account[3], account[4], gender, language, theme, font);
+        invalidatePending(profile.getProfileId());
         return userReply(profile.getProfileId());
     }
 
@@ -449,20 +483,115 @@ final class BrowserApp {
         Suggestion[] results = controller.requestSuggestions(ticket);
         boolean usedAI = results.length > 0 && Codes.SOURCE_AI.equals(results[0].getSourceCode());
         bump(profile.getProfileId(), STAT_REQUESTS, usedAI ? STAT_AI : STAT_OFFLINE);
-        session.requestId = BrowserRecords.token();
+        return publishSuggestions(session, partner, keywords, BrowserRecords.token(), results,
+                ticket.getResultMessage(), "");
+    }
+
+    private Reply hybridSuggestions(BrowserForm form, String token) throws InvalidInputException {
+        HybridRequest request;
+        synchronized (this) {
+            Session session = findSession(token);
+            if (session == null) throw new InvalidInputException("Sign in to MyWords first.");
+            long revision = ++session.revision;
+            session.requestId = "";
+            session.choices = new Suggestion[0];
+            session.rejected = new boolean[0];
+            CommunicationProfile profile = files.getProfile(session.profile);
+            ConversationPartner partner = partner(profile, form);
+            String keywords = form.text("keywords", HybridEngine.MAX_INPUT, true);
+            Language language = BrowserHybridResponse.language(form.get("language"), account(session.profile)[6], keywords);
+            var turn = hybrid.begin(revision, keywords, language, profile.isAiSharingEnabled());
+            request = new HybridRequest(session, partner, keywords, BrowserRecords.token(), turn);
+            if (!turn.modelNeeded()) return publishHybrid(request, turn, false);
+        }
+
+        // Leave the session lock available for help, manual entry, and consent changes during provider I/O.
+        String response = null;
+        if (providerSlot.tryAcquire()) {
+            try {
+                synchronized (this) {
+                    if (!current(request)) return staleSuggestion();
+                }
+                response = provider.ask(request.keywords(), request.turn().language());
+            } catch (AIServiceException e) {
+                // All provider problems use the same local fallback and keep provider details private.
+            } finally {
+                providerSlot.release();
+            }
+        }
+
+        synchronized (this) {
+            if (!current(request)) return staleSuggestion();
+            var turn = hybrid.complete(request.turn(), request.session().revision, true, response);
+            boolean online = turn.generated();
+            if (online) {
+                var candidates = turn.output().candidates();
+                String[] texts = new String[candidates.length];
+                for (int i = 0; i < texts.length; i++) texts[i] = candidates[i].text();
+                try {
+                    files.appendAILogBatch(request.id(), request.session().profile, request.partner().getPartnerId(),
+                            request.partner().getContextCode(), texts);
+                } catch (IOException | StorageFullException e) {
+                    turn = hybrid.complete(request.turn(), request.session().revision, true, null);
+                    online = false;
+                }
+            }
+            return publishHybrid(request, turn, online);
+        }
+    }
+
+    private boolean current(HybridRequest request) throws InvalidInputException {
+        Session session = request.session();
+        if (session != findSession(session.token) || session.revision != request.turn().revision()
+                || !files.getProfile(session.profile).isAiSharingEnabled()) return false;
+        try {
+            return request.partner() == files.getPartner(session.profile, request.partner().getPartnerId());
+        } catch (InvalidInputException e) {
+            return false;
+        }
+    }
+
+    private Reply staleSuggestion() {
+        return new Reply("{\"error\":\"The conversation or AI sharing changed. Ask for suggestions again.\"}", null, 409);
+    }
+
+    private Reply publishHybrid(HybridRequest request, HybridEngine.Turn turn, boolean online)
+            throws InvalidInputException {
+        Session session = request.session();
+        Suggestion[] results = BrowserHybridResponse.suggestions(turn, request.id(), online);
+        if ("fallback".equals(turn.action())) {
+            Phrase[] saved = files.getPhrases(session.profile, request.partner().getPartnerId());
+            results = BrowserHybridResponse.exactSaved(request.id(), request.keywords(), saved);
+            if (results.length == 0) {
+                // Keep D11's own-words option without guessing a sentence from a partial match.
+                results = new Suggestion[]{new Suggestion("KW", request.id(), request.keywords(), Codes.SOURCE_KEYWORDS)};
+            }
+        }
+        try {
+            bump(session.profile, STAT_REQUESTS, online ? STAT_AI : STAT_OFFLINE);
+        } catch (IOException | StorageFullException e) {
+            // Optional usage counts must never prevent a local help response.
+        }
+        return new Reply(publishSuggestions(session, request.partner(), request.keywords(), request.id(), results,
+                BrowserHybridResponse.message(turn), BrowserHybridResponse.fields(hybrid, turn)));
+    }
+
+    private String publishSuggestions(Session session, ConversationPartner partner, String keywords, String requestId,
+                                      Suggestion[] results, String message, String additionalFields) {
+        session.requestId = requestId;
         session.choices = results;
         session.rejected = new boolean[results.length];
         session.partnerId = partner.getPartnerId();
         session.keywords = keywords;
         StringBuilder json = new StringBuilder("{\"request\":").append(quote(session.requestId))
-                .append(",\"message\":").append(quote(ticket.getResultMessage()))
+                .append(",\"message\":").append(quote(message))
                 .append(",\"suggestions\":[");
         for (int i = 0; i < results.length; i++) {
             if (i > 0) json.append(',');
             json.append("{\"text\":").append(quote(results[i].getText()))
                     .append(",\"source\":").append(quote(results[i].getSourceCode())).append('}');
         }
-        return json.append("]}").toString();
+        return json.append(']').append(additionalFields).append('}').toString();
     }
 
     private String decision(CommunicationProfile profile, BrowserForm form, Session session)
@@ -631,8 +760,9 @@ final class BrowserApp {
         user.append("\"email\":").append(quote(account[3])).append(",\"name\":").append(quote(profile.getDisplayName()))
                 .append(",\"style\":").append(quote(profile.getLanguageStyle()))
                 .append(",\"tone\":").append(quote(profile.getPreferredTone()))
-                .append(",\"aiSharing\":").append(profile.isAiSharingEnabled())
-                .append(",\"gender\":").append(quote(account[5])).append(",\"language\":").append(quote(account[6]))
+                .append(",\"aiSharing\":").append(profile.isAiSharingEnabled());
+        if (hybrid != null) user.append(",\"hybridPreview\":true");
+        user.append(",\"gender\":").append(quote(account[5])).append(",\"language\":").append(quote(account[6]))
                 .append(",\"theme\":").append(quote(account[7])).append(",\"fontSize\":").append(quote(account[8]))
                 .append(",\"members\":");
         appendMembers(user, profileId);

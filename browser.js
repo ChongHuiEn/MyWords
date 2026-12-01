@@ -281,6 +281,7 @@ const state = {
 };
 const $ = (id) => document.getElementById(id);
 const tr = () => T[state.lang] || T.en;
+const hybridCopy = () => state.user?.hybridPreview ? (HYBRID_PRIVACY[state.lang] || HYBRID_PRIVACY.en) : null;
 const icon = (name) => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -400,7 +401,7 @@ function closeDrawer() { document.body.classList.remove("drawer-open"); }
 function applyTexts() {
   document.documentElement.lang = state.lang === "zh" ? "zh-Hans" : state.lang;
   document.querySelectorAll("[data-t]").forEach((el) => {
-    const v = tr()[el.dataset.t];
+    const v = hybridCopy()?.[el.dataset.t] || tr()[el.dataset.t];
     if (typeof v === "string") el.textContent = v;
   });
   document.querySelectorAll("[data-ph]").forEach((el) => { const v = tr()[el.dataset.ph]; if (typeof v === "string") el.placeholder = v; });
@@ -448,6 +449,7 @@ function showAuth() {
   applyTexts();
 }
 async function enter(user) {
+  clearSuggestions();
   state.user = user;
   if (T[user.language] && !localStorage.getItem("mw_lang")) state.lang = user.language;
   $("auth").hidden = true;
@@ -653,20 +655,29 @@ function finishWords() {
 }
 
 /* CHOOSE */
-function clearSuggestions() { state.request = ""; state.suggestions = []; state.rejected = []; }
+function clearSuggestions() {
+  state.ticket = null;
+  state.loading = false;
+  state.request = "";
+  state.suggestions = [];
+  state.rejected = [];
+  state.message = "";
+}
 async function suggest(keywords) {
   const p = partner();
   if (!p) return toast(tr().needPerson, "error");
   state.keywords = keywords.slice(0, 300);
   clearSuggestions();
-  state.message = "";
   state.loading = true;
   if (state.screen !== "choose") go("choose"); else renderChoose();
   const ticket = Symbol("request");
   state.ticket = ticket;
   try {
     const result = await api("suggest", { partner: p.id, keywords: state.keywords });
-    if (state.ticket !== ticket) return;
+    if (state.ticket !== ticket || partner()?.id !== p.id) return;
+    if (state.user?.hybridPreview && (result.version !== 1 || !Array.isArray(result.suggestions))) {
+      throw new Error(tr().backendError || "MyWords could not load suggestions.");
+    }
     state.request = result.request;
     state.suggestions = result.suggestions;
     state.rejected = result.suggestions.map(() => null);
@@ -684,7 +695,11 @@ function renderChoose() {
   $("choose-loading").hidden = !state.loading;
   $("choose-message").hidden = !state.message || state.loading;
   const reason = /^AI unavailable: (.*?) Showing/.exec(state.message || ""); // only show the technical reason when the AI failed
-  $("choose-message").innerHTML = state.message ? `<b>${esc(tr().offline)}</b>${reason ? `<br><small>${esc(reason[1])}</small>` : ""}` : "";
+  if (state.user?.hybridPreview) {
+    $("choose-message").textContent = state.message || "";
+  } else {
+    $("choose-message").innerHTML = state.message ? `<b>${esc(tr().offline)}</b>${reason ? `<br><small>${esc(reason[1])}</small>` : ""}` : "";
+  }
   const cards = $("cards");
   cards.innerHTML = "";
   if (state.loading) return;
@@ -699,7 +714,7 @@ function card(s, index) {
     el.innerHTML = `<p class="src">${esc(tr().rejected)} · ${esc(tr()["r" + rejected])}</p><p class="say-text">${esc(s.text)}</p>`;
     return el;
   }
-  const label = { AI: ["ai", tr().ai], SAVED: ["saved", tr().saved], BUILTIN: ["builtin", tr().srcBuiltin], KEYWORDS: ["own", tr().srcKeywords] }[s.source] || ["saved", tr().saved];
+  const label = { AI: ["ai", tr().ai], LOCAL: ["builtin", tr().srcBuiltin], SAVED: ["saved", tr().saved], BUILTIN: ["builtin", tr().srcBuiltin], KEYWORDS: ["own", tr().srcKeywords] }[s.source] || ["saved", tr().saved];
   const source = `<span class="src ${label[0]}">${esc(label[1])}</span>`;
   el.innerHTML = `<div class="card-top">${source}<button class="icon-btn listen-btn" type="button" aria-label="${esc(tr().listen)}">${icon("volume")}</button></div>
     <p class="say-text">${boldKeywords(s.text)}</p>
@@ -729,8 +744,8 @@ function rejectCard(el, s, index) {
   el.innerHTML = `<p class="say-text">${esc(s.text)}</p><h3 class="t-title">${esc(tr().whyNot)}</h3>
     <div class="reasons">${REASONS.map((r) => `<button class="btn" type="button" data-r="${r}">${esc(tr()["r" + r])}</button>`).join("")}</div>
     <input class="input" maxlength="500" placeholder="${esc(tr().correction)}" />
-    <label class="check"><input type="checkbox" class="keep-fb" />${esc(tr().saveFeedback)}</label>
-    <label class="check"><input type="checkbox" class="reuse-fb" disabled />${esc(tr().reuseCorrection)}</label>
+    <label class="check"><input type="checkbox" class="keep-fb" />${esc(hybridCopy()?.saveFeedback || tr().saveFeedback)}</label>
+    <label class="check"><input type="checkbox" class="reuse-fb" disabled />${esc(hybridCopy()?.reuseCorrection || tr().reuseCorrection)}</label>
     <button class="btn btn-soft" type="button" data-cancel>${esc(tr().cancel)}</button>`;
   const correction = el.querySelector("input.input");
   const keepFb = el.querySelector(".keep-fb");
@@ -855,6 +870,7 @@ async function exportPhrases() {
 /* DASHBOARD (D12): numbers are counts only; dictionary and privacy controls */
 async function renderDashboard() {
   const x = tr();
+  const hybrid = hybridCopy();
   // personal dictionary (comes with the user record)
   const dict = $("dict-list");
   dict.innerHTML = "";
@@ -881,13 +897,48 @@ async function renderDashboard() {
       return `<div class="bar-row"><span>${esc(x["r" + r])}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(n / total * 100)}%"></div></div><b>${n}</b></div>`;
     }).join("") : `<p class="t-sub">${esc(x.noReasons)}</p>`;
     $("privacy-stored").textContent = x.stored(stats.phrases, stats.feedback, stats.words);
-    $("privacy-shared").textContent = x.shared(stats.shared, !!state.user.aiSharing);
+    $("privacy-shared").textContent = hybrid && state.user.aiSharing ? hybrid.sharing : x.shared(stats.shared, !!state.user.aiSharing);
   } catch (e) { fail(e); }
 }
+const HYBRID_PRIVACY = {
+  en: {
+    dictSub: "Personal words stay in your local dictionary in this preview.",
+    sharing: "AI suggestions are on. Only your entered words and detected language mode may be sent.",
+    keepLearn: "Save and allow future reuse", keepLearnSub: "This preview keeps saved examples local.",
+    saveFeedback: "Save this feedback locally", reuseCorrection: "Allow future reuse of my correction",
+    aiOffBody: "MyWords will continue with local suggestions and your own words."
+  },
+  ms: {
+    dictSub: "Perkataan peribadi kekal dalam kamus setempat untuk pratonton ini.",
+    sharing: "Cadangan AI dihidupkan. Hanya perkataan yang anda taip dan mod bahasa yang dikesan mungkin dihantar.",
+    keepLearn: "Simpan dan benarkan penggunaan semula", keepLearnSub: "Contoh tersimpan kekal pada peranti ini.",
+    saveFeedback: "Simpan maklum balas ini pada peranti", reuseCorrection: "Benarkan penggunaan semula pembetulan saya",
+    aiOffBody: "MyWords akan terus menggunakan cadangan setempat dan perkataan anda."
+  },
+  zh: {
+    dictSub: "个人词汇保存在本机词典中。",
+    sharing: "AI 建议已开启。只有输入的文字和检测到的语言模式可能被发送。",
+    keepLearn: "保存并允许日后重复使用", keepLearnSub: "此预览版只在本机保留已保存的例句。",
+    saveFeedback: "在本机保存此反馈", reuseCorrection: "允许日后重复使用我的修改",
+    aiOffBody: "MyWords 会继续显示本机建议和你输入的文字。"
+  }
+};
+const HYBRID_AI_DISCLOSURE = {
+  en: "For fictional demo inputs that local suggestions cannot handle, MyWords sends your entered words and detected language mode to the configured AI service. Displayed AI replies are saved locally in data/ai_log.txt.",
+  ms: "Untuk input demo rekaan yang tidak dapat diproses secara setempat, MyWords menghantar perkataan yang anda taip dan mod bahasa yang dikesan kepada perkhidmatan AI. Jawapan yang dipaparkan disimpan dalam data/ai_log.txt.",
+  zh: "本机无法处理虚构演示输入时，MyWords 会把输入的文字和检测到的语言模式发送给配置的 AI 服务。显示的 AI 回复保存在本机的 data/ai_log.txt。"
+};
 async function toggleAI() {
   const on = !state.user.aiSharing;
-  if (!await confirmBox(on ? tr().aiOnTitle : tr().aiOffTitle, on ? tr().aiOnBody : tr().aiOffBody, on ? tr().turnOn : tr().turnOff)) return;
-  try { state.user = (await api("consent", { enabled: on })).user; applyPrefs(); renderScreen(state.screen); } catch (e) { fail(e); }
+  const disclosure = state.user.hybridPreview
+    ? HYBRID_AI_DISCLOSURE[state.lang] || HYBRID_AI_DISCLOSURE.en : tr().aiOnBody;
+  if (!await confirmBox(on ? tr().aiOnTitle : tr().aiOffTitle, on ? disclosure : (hybridCopy()?.aiOffBody || tr().aiOffBody), on ? tr().turnOn : tr().turnOff)) return;
+  try {
+    state.user = (await api("consent", { enabled: on })).user;
+    if (!on && state.user.hybridPreview) clearSuggestions();
+    applyPrefs();
+    renderScreen(state.screen);
+  } catch (e) { fail(e); }
 }
 
 /* PEOPLE: phone numbers and who the Call button calls (D11) */
