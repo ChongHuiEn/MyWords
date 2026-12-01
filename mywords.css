@@ -389,3 +389,7 @@ html.dark .bar-track { background: var(--surface-2); }
 .dash-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 .panel .btn-soft { background: var(--bg); }
 html.dark .panel .btn-soft { background: var(--surface-2); }
+
+/* D13: privacy note on sign up */
+.privacy-note { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface); font-size: var(--t-caption); line-height: 1.5; }
+.privacy-note p { margin: 0; }

@@ -92,3 +92,15 @@ Use the [team handbook](docs/TEAM_HANDBOOK.md) when sharing a single file with a
 - [ ] Plan a working offline GUI milestone for 29 November; target development completion on 7 December.
 
 The original announcement gives **10 December 2026, 11:00 PM** as the deadline. This pack uses Malaysia time from the conversation; reconfirm the portal's timezone and submission details. Do not infer a different deadline from the report template's blank date field.
+
+
+## Online demo (Railway, decision D13)
+
+The same Java server can run online so the whole team sees one version. Railway builds the `Dockerfile` and redeploys automatically after every merge into `main`.
+
+1. railway.com → sign in with GitHub → **New Project** → **Deploy from GitHub repo** → `ChongHuiEn/MyWords`.
+2. In the service: **Settings → Networking → Generate Domain**.
+3. **Add a Volume** with mount path `/app/data` (keeps accounts and saved sentences across restarts).
+4. Optional AI: **Variables** → `AI_API_KEY`, `AI_ENDPOINT`, `AI_MODEL` (never put the key in the repo).
+
+Use fictional data only on the online demo. Running locally (`mywords.web.BrowserMain`) stays the official way to run the project.
