@@ -1,0 +1,154 @@
+package mywords.hybrid;
+
+import java.text.Normalizer;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+final class Text {
+    public static final int MAX_INPUT = 300;
+    private static final Pattern NEGATION = Pattern.compile(
+            "\\b(?:no|not|never|without|cannot|[a-z]+n't|tak|tidak|bukan|jangan|belum|tiada|tanpa)\\b|[不没沒别別勿]");
+
+    private static final Pattern TIME = Pattern.compile(
+            "\\b(?:now|today|tomorrow|yesterday|later|tonight|earlier|already|"
+            + "this morning|this afternoon|this evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\\b|"
+            + "\\b(?:sekarang|hari ini|esok|semalam|nanti|malam ini|tadi|dah|sudah|isnin|selasa|"
+            + "pagi ini|petang ini|rabu|khamis|jumaat|sabtu|ahad)\\b|"
+            + "上午|下午|早上|晚上|现在|現在|今天|明天|昨天|等一下|待会|待會|今晚|刚才|剛才|已经|已經|(?:星期|礼拜|禮拜)[一二三四五六日天]");
+    private static final Pattern PARTICLE = Pattern.compile("\\b(?:lah|lor|leh|mah|meh|hor)\\b");
+
+    private static final Pattern CORRECTION = Pattern.compile(
+            "(?iu)(?:[,，…;；]\\s*(?:sorry|i mean|no wait|silap|maksud saya)\\s*[,，]?\\s*"
+            + "|(?:啊|唉)?(?:讲错|講錯|说错|說錯)了?\\s*[,，]\\s*)");
+    private static final Pattern EXCLUSION = Pattern.compile(
+            "\\b(?:without|tanpa) (?:any |the |a |an )?([\\p{L}]+)\\b");
+
+    private static final Pattern FIRST_PERSON = Pattern.compile("^(?:i|i'm|i'll|i've|i'd|saya|aku)\\b|^我(?!们|們)");
+    private static final Pattern THIRD_PERSON = Pattern.compile("^(?:he|she|dia|beliau|they|mereka)\\b|^[他她](?!们|們)");
+    private static final Pattern DIRECT_REQUEST = Pattern.compile("^(?:can|could|would|will) you\\b|^boleh (?:awak|kamu|you)\\b");
+
+    private static final Pattern SPEAKER_OFFER = Pattern.compile(
+            "^(?:i (?:can|could|will|would|am going to)|i'll|(?:saya|aku) (?:boleh|akan))\\b");
+
+    static boolean preservesExplicitActor(String input, String output) {
+        boolean sourceFirst = FIRST_PERSON.matcher(input).find();
+        boolean sourceThird = THIRD_PERSON.matcher(input).find();
+        boolean outputFirst = FIRST_PERSON.matcher(output).find();
+        boolean outputThird = THIRD_PERSON.matcher(output).find();
+        return !(sourceFirst && outputThird || sourceThird && outputFirst
+                || (DIRECT_REQUEST.matcher(input).find() && SPEAKER_OFFER.matcher(output).find()));
+    }
+
+
+    private static final String PAUSE = "\\s*(?:…+|\\.{3,})\\s*";
+    private static final String WAIT_WORD = "(?:wait|hold on|kejap|sekejap|tunggu)[,，;；:.。]?\\s*";
+    private static final Pattern INTERRUPTED_QUANTITY = Pattern.compile(
+            "(?iu)\\b(?:another|an additional|lagi)" + PAUSE + WAIT_WORD
+            + "(?:(?:let me |i (?:need to|have to) )?(?:count|(?:check|work out) how many)"
+            + "|(?:saya|aku|i) (?:nak |kena |perlu )?kira)\\b");
+    private static final Pattern INTERRUPTED_SELECTION = Pattern.compile(
+            "(?iu)\\b(?:yang|the one)" + PAUSE + WAIT_WORD
+            + "(?:(?:saya|aku|i) (?:nak |mahu |kena |perlu |need to )?)?"
+            + "(?:ingat|pilih|semak|check|remember|work out)\\b[^.!?。！？]{0,36}\\b(?:yang mana|mana satu|which one)\\b");
+    private static final String BEFORE_MALAY_GATE = "(?iu)\\b(?:dah|sudah)\\b[^,.;:!?，。；：！？]{1,52}";
+    private static final Pattern MALAY_TIMING_GATE = Pattern.compile(BEFORE_MALAY_GATE + "\\bnanti\\s+baru\\b");
+    private static final Pattern SPLIT_MALAY_GATE = Pattern.compile(BEFORE_MALAY_GATE + "[,.;:!?，。；：！？]+\\s*nanti\\s+baru\\b");
+
+    static String interruptedFocus(String input) {
+        if (INTERRUPTED_QUANTITY.matcher(input).find()) return "HOW_MANY?";
+        if (INTERRUPTED_SELECTION.matcher(input).find()) return "WHICH_ITEM?";
+        return null;
+    }
+
+    static boolean preservesTimingClause(String source, String output) {
+        // An inserted break can turn an incomplete Malay condition into an assertion.
+        return !MALAY_TIMING_GATE.matcher(source).find()
+                || SPLIT_MALAY_GATE.matcher(source).find()
+                || !SPLIT_MALAY_GATE.matcher(output).find();
+    }
+
+    static String activeWording(String source) {
+        var markers = CORRECTION.matcher(source);
+        if (!markers.find()) return normalize(source);
+        String corrected = normalize(source.substring(markers.end()));
+        String before = normalize(source.substring(0, markers.start()));
+        if (TIME.matcher(corrected).find()) {
+            var prior = TIME.matcher(before);
+            while (prior.find()) {
+                if (prior.end() == before.length()) return before.substring(0, prior.start()) + " " + corrected;
+            }
+        }
+        return normalize(source);
+    }
+
+    static boolean hasHan(String value) {
+        return value.codePoints().anyMatch(ch -> Character.UnicodeScript.of(ch) == Character.UnicodeScript.HAN);
+    }
+
+    static boolean preservesAnchors(String source, String active, String output) {
+        return anchors(active, TIME).equals(anchors(output, TIME))
+                && anchors(source, PARTICLE).equals(anchors(output, PARTICLE))
+                && excludedObjects(source).equals(excludedObjects(output));
+    }
+
+    private static String anchors(String wording, Pattern pattern) {
+        StringBuilder anchors = new StringBuilder();
+        var matches = pattern.matcher(wording);
+        while (matches.find()) anchors.append(matches.group()).append('|');
+        return anchors.toString();
+    }
+
+    private static String excludedObjects(String wording) {
+        StringBuilder anchors = new StringBuilder();
+        var matches = EXCLUSION.matcher(wording);
+        while (matches.find()) anchors.append(matches.group(1)).append('|');
+        return anchors.toString();
+    }
+
+    private Text() {}
+
+    static String normalize(String value) {
+        return normalizeWords(value).replaceAll("(?<=\\p{IsHan}) (?=\\p{IsHan})", "");
+    }
+
+    private static String normalizeWords(String value) {
+        return Normalizer.normalize(value, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)
+                .replace('’', '\'')
+                .replaceAll("[^\\p{L}\\p{M}\\p{N}']", " ")
+                .replaceAll("\\s+", " ").strip();
+    }
+
+    static boolean hasNegation(String value) {
+        return NEGATION.matcher(normalize(value)).find();
+    }
+
+    /** Repair a repeated word or the start of a stutter before exact phrase lookup. */
+    static String repairFragments(String input, Language language) {
+        String[] words = (language == Language.ZH ? normalizeWords(input) : normalize(input)).split(" ");
+        StringBuilder repaired = new StringBuilder();
+        for (int i = 0; i < words.length; i++) {
+            String word = words[i];
+            boolean possiblePrefix = word.length() >= 3
+                    || (language == Language.ZH && word.matches("[\\p{IsHan}&&[^我你他她它您咱]]+"));
+            if (i + 1 < words.length && (word.equals(words[i + 1])
+                    || (possiblePrefix && words[i + 1].startsWith(word) && !hasNegation(word)))) continue;
+            if (repaired.length() > 0) repaired.append(' ');
+            repaired.append(word);
+        }
+        String phrase = repaired.toString();
+        // Restore verb-first order in short destination fragments. It must still match the library exactly.
+        if (language == Language.ZH && phrase.endsWith(" 去")) {
+            return normalize("去 " + phrase.substring(0, phrase.length() - 2));
+        }
+        if (language == Language.EN && phrase.startsWith("to ") && phrase.endsWith(" go")) {
+            return "go " + phrase.substring(0, phrase.length() - 3);
+        }
+        if (language == Language.MS && phrase.endsWith(" nak pergi")) {
+            return "nak pergi " + phrase.substring(0, phrase.length() - " nak pergi".length());
+        }
+        if (language == Language.MIX && phrase.endsWith(" nak 去")) {
+            return "nak pergi " + phrase.substring(0, phrase.length() - " nak 去".length());
+        }
+        return normalize(phrase);
+    }
+}
