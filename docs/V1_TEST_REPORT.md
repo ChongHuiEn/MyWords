@@ -1,6 +1,6 @@
 # MyWords V1 test report
 
-1 December 2026, Malaysia time. Tests used fictional data. The baseline was GitHub `main` at `793ebdf`.
+1 December 2026, Malaysia time. Tests used fictional data. The baseline was GitHub `main` at `793ebdf`. The follow-up has a separate [transcript refinement benchmark](V1_TRANSCRIPT_REFINEMENT.md).
 
 | Scenario | Result | Evidence |
 |---|---|---|

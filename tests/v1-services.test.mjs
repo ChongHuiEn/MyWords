@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../v1/services.js', import.meta.url), 'utf8');
 
-function setup({ available = true, online = true, denied = false, service = true, text = 'Tak sakit lah, just tired.' } = {}) {
+function setup({ available = true, online = true, denied = false, service = true, text = 'Tak sakit lah, just tired.', refinement } = {}) {
   const native = { voices: [], canceled: 0, tracksStopped: 0, requests: [] };
   const window = {
     MyWordsCopy: { locales: { en: 'en-MY', ms: 'ms-MY', zh: 'zh-MY' } },
@@ -43,7 +43,7 @@ function setup({ available = true, online = true, denied = false, service = true
     fetch: async (url, request) => {
       native.requests.push({ url, request });
       const payload = url === '/api/session' ? { user: { hybridPreview: true, members: { Others: [{ id: 'fictional' }] } } }
-        : request.method === 'POST' ? { text } : { available: service };
+        : request.method === 'POST' ? { text, refinement } : { available: service };
       return { ok: true, json: async () => payload };
     },
     setTimeout: callback => { timers.set(++sequence, callback); return sequence; },
@@ -114,6 +114,31 @@ test('Talk preserves a long transcript and reports a recording with no audio', a
     native.recorder.onstop();
     await flush();
     assert.deepEqual(result, [expected]);
+  }
+});
+
+test('Talk preserves raw words, validates the edit and keeps uncertain wording for review', async () => {
+  const raw = 'nak makan roti plantar';
+  const edited = 'nak makan roti planta';
+  const corrections = [{ start: 10, end: raw.length, original: 'roti plantar', replacement: 'roti planta' }];
+  const cases = [
+    [{ changed: true, text: edited, requiresReview: false, corrections }, edited, null],
+    [{ changed: false, text: raw, requiresReview: true, corrections }, raw, { word: 'roti planta', text: edited }],
+    [{ changed: true, text: 'I have chest pain', requiresReview: false, corrections }, raw, null]
+  ];
+  for (const [refinement, words, review] of cases) {
+    const { speech, native } = setup({ text: raw, refinement });
+    const events = [];
+    const record = speech.record(() => {}, (text, hint, variants) => events.push({ text, hint, variants }));
+    await flush();
+    native.recorder.onstart();
+    native.recorder.ondataavailable({ data: new Blob(['audio']) });
+    record.stop();
+    native.recorder.onstop();
+    await flush();
+    assert.deepEqual(JSON.parse(JSON.stringify(events)), [
+      { text: words, hint: 'transcribed', variants: { raw, refined: words, review } }
+    ]);
   }
 });
 

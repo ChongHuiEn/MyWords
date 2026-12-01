@@ -37,7 +37,7 @@
   const state = {
     route: '', mode: 'idle', words: '', composerHint: '', candidates: [], rejections: [], selected: -1, final: null,
     feedback: null, quick: '', audio: null, call: '', callRun: 0, voice: null, voiceRun: 0,
-    search: null, result: null, sharing: 'ask'
+    search: null, result: null, sharing: 'ask', transcript: null
   };
   const t = key => copy.translate(key, settings.language);
   const lang = language => copy.locales[language] || copy.locales.en;
@@ -104,6 +104,8 @@
       <div class="actions">
         <button type="submit" class="primary">${t(editing ? 'editDone' : 'find')}</button>
         ${editing ? '' : button('ownWords', 'manual', 'secondary')}
+        ${!editing && state.transcript && state.words !== state.transcript.raw
+          ? button('restoreTranscript', 'restore-transcript', 'quiet') : ''}
       </div>
     </form>`;
   }
@@ -161,19 +163,41 @@
         ${rejection.hasFeedback ? '' : button('addReason', 'rejection-reason', 'quiet', '', `${target} id="reason-${index}" aria-expanded="${state.feedback === index}" aria-controls="reason-region" aria-label="${t('addReason')}: ${escape(item.text)}"`)}
       </div>`;
     }
-    return `<div class="candidate" data-selected="${state.selected === index}">
-      <label class="candidate-option">
-        <input class="sr-only" type="radio" name="candidate" id="candidate-${index}" value="${index}" ${state.selected === index ? 'checked' : ''}>
-        <span class="candidate-check" aria-hidden="true">${icon('check')}</span><span lang="${lang(item.language)}">${escape(item.text)}</span>
-      </label>
+    const selected = state.selected === index;
+    const label = `<span class="candidate-check" aria-hidden="true">${icon('check')}</span>
+        <span lang="${lang(item.language)}">${escape(item.text)}</span>`;
+    const control = state.transcript
+      ? `<button type="button" class="candidate-option" id="candidate-${index}" data-action="speak-candidate"
+          ${target} aria-pressed="${selected}" aria-label="${t('speak')} ${escape(item.text)}">${label}</button>`
+      : `<label class="candidate-option">
+          <input class="sr-only" type="radio" name="candidate" id="candidate-${index}" value="${index}" ${selected ? 'checked' : ''}>
+          ${label}
+        </label>`;
+    return `<div class="candidate" ${target} data-selected="${selected}">
+      ${control}
       ${button('notRight', 'reject', 'quiet reject-button', '', `${target} aria-label="${t('notRight')}: ${escape(item.text)}"`)}
     </div>`;
+  }
+
+  function transcriptPanel() {
+    if (!state.transcript) return '';
+    return `<details class="feedback-panel" id="spoken-words">
+      <summary>${t('editWords')}</summary>
+      <form id="spoken-words-form">
+        <label class="field" for="words">${t('words')}
+          <textarea id="words" name="words" maxlength="300" aria-describedby="words-error">${escape(state.words)}</textarea>
+        </label>
+        <p id="words-error" class="error" hidden></p>
+        <div class="actions"><button type="submit" class="primary">${t('find')}</button></div>
+      </form>
+    </details>`;
   }
 
   function resultPanel() {
     const hasResults = state.candidates.length > 0;
     const result = state.result;
     const help = result?.action === 'urgent' || result?.action === 'check';
+    const review = !help && state.transcript?.raw === state.words && state.transcript.review;
     const title = help ? 'helpResult' : result?.action === 'clarify' ? 'clarifyResult' : hasResults ? 'choose' : 'noMatches';
     const status = result?.failed ? 'serverUnavailable' : result?.assistance === 'offline' && state.sharing === 'allowed' ? 'aiUnavailable' : '';
     const message = result?.message && result.action !== 'fallback' ? `<p class="status-text">${escape(result.message)}</p>` : '';
@@ -199,7 +223,11 @@
         ${button('retry', hasResults ? 'reject-all' : 'edit-words', 'secondary', '', 'id="retry" aria-describedby="retry-hint"')}
         <span id="retry-hint" class="sr-only">${t('retryHint')}</span>
         ${hasResults ? button('editSentence', 'edit-sentence', 'quiet', '', 'id="edit-sentence"') : ''}
+        ${state.transcript && state.words !== state.transcript.raw ? button('restoreTranscript', 'restore-transcript', 'quiet') : ''}
+        ${review ? `<button type="button" class="quiet" data-action="use-transcript-correction">
+          ${t('useTranscriptCorrection')} ${escape(review.word)}</button>` : ''}
       </div>
+      ${transcriptPanel()}
       <p id="final-status" class="status-text" hidden></p>
       <div id="reason-region" ${state.feedback === null ? 'hidden' : ''}>${feedbackPanel()}</div>
     </div>`;
@@ -275,20 +303,28 @@
 
   function listen() {
     stopAudio();
+    state.transcript = null;
     const run = ++state.voiceRun;
     setMode('voice-starting', 'talk');
     state.voice = speech.record(active => {
       if (run !== state.voiceRun) return;
       setMode(active ? 'recording' : 'voice-processing', 'talk');
       announce(t(active ? 'recordingHint' : 'voiceProcessing'));
-    }, (transcript, hint) => {
+    }, (transcript, hint, versions) => {
       if (run !== state.voiceRun) return;
       state.voice = null;
       const focus = $('communication').contains(document.activeElement);
-      if (transcript) state.words = transcript;
+      if (transcript) {
+        state.words = transcript;
+        state.transcript = versions || { raw: transcript, refined: transcript };
+      }
       state.composerHint = hint;
-      setMode('compose', focus ? 'work-title' : '');
-      announce(transcript ? `${t(hint)} ${transcript}` : t(hint));
+      if (transcript && hint === 'transcribed') {
+        generate(false, focus ? 'work-title' : '');
+      } else {
+        setMode('compose', focus ? 'work-title' : '');
+        announce(transcript ? `${t(hint)} ${transcript}` : t(hint));
+      }
     });
   }
 
@@ -324,16 +360,18 @@
     return '';
   }
 
-  async function generate(allow = false) {
+  async function generate(allow = false, focus = 'work-title') {
+    if (state.search || state.rejections.some(item => item?.pending)) return;
     const value = readWords(300);
-    if (!value || state.search) return;
+    if (!value) return;
+    dismissFeedback();
     state.words = value;
     state.selected = -1;
     state.rejections = [];
     stopAudio();
     const search = { controller: new AbortController(), turn: crypto.randomUUID() };
     state.search = search;
-    setMode('loading');
+    setMode('loading', focus);
     try {
       if (allow) {
         try {
@@ -369,6 +407,16 @@
     state.candidates = state.result.candidates.filter(item => !dismissed.includes(item.text));
     setMode('results', focus ? 'work-title' : '');
     announce($('work-title').textContent);
+  }
+
+  function selectCandidate(index) {
+    state.selected = index;
+    for (const card of $('communication').querySelectorAll('.candidate')) {
+      const selected = Number(card.dataset.index) === index;
+      card.dataset.selected = String(selected);
+      card.querySelector('button.candidate-option')?.setAttribute('aria-pressed', String(selected));
+    }
+    updateAudioUI();
   }
 
   function useOwnWords() {
@@ -758,7 +806,10 @@
       state.sharing = 'offline';
       showResults();
     },
-    type: () => compose(),
+    type: () => {
+      state.transcript = null;
+      compose();
+    },
     close: () => {
       if (state.rejections.some(item => item?.pending)) return;
       cancelVoice();
@@ -766,7 +817,36 @@
       if (state.mode === 'compose' && $('words')) state.words = $('words').value;
       dismissFeedback();
       stopAudio();
+      if (state.transcript) {
+        state.transcript = null;
+        state.words = '';
+        state.result = null;
+        state.final = null;
+        state.candidates = [];
+      }
       setMode('idle', 'talk');
+    },
+    'restore-transcript': () => {
+      if (!state.transcript || state.rejections.some(item => item?.pending)) return;
+      state.words = state.transcript.raw;
+      const input = $('words');
+      if (input) input.value = state.words;
+      if (state.mode === 'results') generate();
+      else input?.focus();
+    },
+    'use-transcript-correction': () => {
+      const proposed = state.transcript?.review;
+      const input = $('words');
+      if (!proposed || !input || input.value !== state.transcript.raw
+          || state.rejections.some(item => item?.pending)) return;
+      input.value = proposed.text;
+      generate();
+    },
+    'speak-candidate': control => {
+      stopAudio();
+      selectCandidate(Number(control.dataset.index));
+      state.quick = '';
+      playPhrase('final', currentCandidate());
     },
     manual: useOwnWords,
     'edit-words': () => compose(),
@@ -896,9 +976,7 @@
     const control = event.target;
     if (control.name === 'candidate') {
       stopAudio();
-      state.selected = Number(control.value);
-      for (const card of $('communication').querySelectorAll('.candidate')) card.dataset.selected = String(card.contains(control));
-      updateAudioUI();
+      selectCandidate(Number(control.value));
     } else if (Object.hasOwn(settings, control.name)) {
       changeSetting(control);
     }
@@ -907,6 +985,8 @@
     if (event.target.id !== 'words') return;
     event.target.removeAttribute('aria-invalid');
     $('words-error').hidden = true;
+    const correction = $('communication').querySelector('[data-action="use-transcript-correction"]');
+    if (correction) correction.disabled = event.target.value !== state.transcript.raw;
   });
   $('main').addEventListener('submit', event => {
     event.preventDefault();
@@ -914,6 +994,8 @@
     if (form.id === 'compose-form') {
       if (state.mode === 'editing') confirmEdit();
       else generate();
+    } else if (form.id === 'spoken-words-form') {
+      generate();
     } else if (form.id === 'feedback-form') {
       finishFeedback(form);
     } else if (form.id === 'profile-form') {

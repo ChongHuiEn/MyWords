@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import mywords.ai.AIHelper;
+import mywords.ai.TranscriptRefinement;
 import mywords.app.DemoData;
 import mywords.exception.InvalidInputException;
 import mywords.exception.StorageFullException;
@@ -48,12 +49,23 @@ public final class BrowserMain implements AutoCloseable {
         AIHelper ai = new AIHelper(files);
         BrowserSpeech.Transcriber asr = v1 && hybrid != BrowserApp.LOCAL_ONLY ? ai::ask : null;
         BrowserMain browser = start(Path.of(v1 ? "v1/index.html" : "MyWords.html"),
-                files, ai, port, online, hybrid, v1, asr);
+                files, ai, port, online, hybrid, v1, asr, asr == null ? null : refinement(files));
         Runtime.getRuntime().addShutdownHook(new Thread(browser::close));
         String address = online ? "port " + browser.port() + " (online mode)" : "http://127.0.0.1:" + browser.port() + "/";
         System.out.println("MyWords is ready at " + address);
         if (!online) System.out.println("Keep this window open while you use MyWords. Press Ctrl+C to stop.");
         if (openBrowser) openInBrowser("http://127.0.0.1:" + browser.port() + "/");
+    }
+
+    private static TranscriptRefinement refinement(FileManager files) {
+        if (!Boolean.parseBoolean(System.getProperty("mywords.refinement.enabled", "true"))) return null;
+        try {
+            return new TranscriptRefinement(Path.of("v1/malaysian-vocabulary.psv"),
+                    AIHelper.forHybrid(files)::askRefinement);
+        } catch (IOException e) {
+            System.err.println("Transcript refinement could not load the vocabulary bank. Using raw transcripts.");
+            return null;
+        }
     }
 
     /** Opens the page in the default browser when the computer has a desktop; otherwise the user opens the address. */
@@ -75,7 +87,7 @@ public final class BrowserMain implements AutoCloseable {
 
     static BrowserMain start(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
             throws IOException, InvalidInputException, StorageFullException {
-        return start(html, files, ai, port, false, hybrid, false, null);
+        return start(html, files, ai, port, false, hybrid, false, null, null);
     }
 
     static BrowserMain startV1(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
@@ -86,16 +98,17 @@ public final class BrowserMain implements AutoCloseable {
     static BrowserMain startV1(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid,
                                BrowserSpeech.Transcriber speech)
             throws IOException, InvalidInputException, StorageFullException {
-        return start(html, files, ai, port, false, hybrid, true, speech);
+        return start(html, files, ai, port, false, hybrid, true, speech, null);
     }
 
     /** Hosted mode listens on all addresses and uses the public HTTPS origin. */
     private static BrowserMain start(Path html, FileManager files, AIHelper ai, int port,
-                                     boolean online, BrowserApp.HybridProvider hybrid, boolean v1, BrowserSpeech.Transcriber transcriber)
+                                     boolean online, BrowserApp.HybridProvider hybrid, boolean v1, BrowserSpeech.Transcriber transcriber,
+                                     TranscriptRefinement refinement)
             throws IOException, InvalidInputException, StorageFullException {
         Files.readAllBytes(html); // fail at start-up, not on the first visit, if the page is missing
         BrowserApp app = new BrowserApp(files, ai, hybrid);
-        BrowserSpeech speech = new BrowserSpeech(transcriber);
+        BrowserSpeech speech = new BrowserSpeech(transcriber, refinement);
         HttpServer server = HttpServer.create(new InetSocketAddress(online ? "0.0.0.0" : "127.0.0.1", port), 16);
         ExecutorService executor = hybrid == null ? null : Executors.newFixedThreadPool(4);
         if (executor != null) server.setExecutor(executor);

@@ -160,7 +160,7 @@
       stream = undefined;
     };
 
-    const finish = (hint, transcript = '') => {
+    const finish = (hint, transcript = '', refinement = null) => {
       if (phase === 'done') return;
       phase = 'done';
       clearTimeout(deadline);
@@ -170,7 +170,7 @@
       }
       releaseStream();
       chunks.length = 0;
-      onEnd(transcript, hint);
+      onEnd(transcript, hint, refinement);
     };
 
     const stop = (atTimeLimit = false) => {
@@ -202,11 +202,23 @@
         });
         if (response.status === 413 || response.status === 422) { finish('voiceTooLong'); return; }
         if (!response.ok) { finish('voiceOffline'); return; }
-        const { text } = await response.json();
-        if (typeof text !== 'string') { finish('voiceFailed'); return; }
-        if (text.length > 2000) { finish('voiceTooLong'); return; }
+        const { text: raw, refinement } = await response.json();
+        if (typeof raw !== 'string') { finish('voiceFailed'); return; }
+        if (raw.length > 2000) { finish('voiceTooLong'); return; }
+        const edit = refinement?.corrections?.length === 1 ? refinement.corrections[0] : null;
+        const matches = edit && Number.isInteger(edit.start) && Number.isInteger(edit.end)
+          && edit.start >= 0 && edit.end > edit.start && edit.end <= raw.length
+          && raw.slice(edit.start, edit.end) === edit.original
+          && typeof edit.replacement === 'string' && edit.replacement.trim();
+        const replacement = matches ? raw.slice(0, edit.start) + edit.replacement + raw.slice(edit.end) : '';
+        const usable = Boolean(replacement) && replacement.length <= 300;
+        const corrected = usable && refinement.changed === true && refinement.requiresReview === false
+          && refinement.text === replacement;
+        const text = corrected ? replacement : raw;
+        const review = usable && refinement.requiresReview === true && refinement.changed === false
+          ? { word: edit.replacement, text: replacement } : null;
         const hint = !text ? 'voiceEmpty' : text.length > 300 ? 'voiceLong' : atLimit ? 'voiceLimit' : 'transcribed';
-        finish(hint, text);
+        finish(hint, text, raw ? { raw, refined: text, review } : null);
       } catch {
         if (phase !== 'done') finish('voiceOffline');
       }
