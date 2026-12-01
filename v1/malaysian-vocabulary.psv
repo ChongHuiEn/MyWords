@@ -1,7 +1,7 @@
 # canonical | category | language | valid variants | plausible ASR observations/examples | nearby context | protected | verified automatic alias (optional)
 # roti plantar was observed in the 1 Dec 2026 audio benchmark and confirmed by the requester.
 # Other aliases still require model review.
-roti planta|food|ms||roti planter,roti plantar|nak,makan,want,order,please|no|roti plantar
+roti planta|food|ms||roti planter,roti plantar|nak,makan,want,order,please,hungry,lapar,eat,need,tapao,tapau|no|roti plantar
 roti canai|food|ms||roti channel|nak,makan,want,order,please|no
 roti telur|food|ms||||no
 roti tisu|food|ms||||no

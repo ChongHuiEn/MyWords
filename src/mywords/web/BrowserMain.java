@@ -107,7 +107,7 @@ public final class BrowserMain implements AutoCloseable {
                                      TranscriptRefinement refinement)
             throws IOException, InvalidInputException, StorageFullException {
         Files.readAllBytes(html); // fail at start-up, not on the first visit, if the page is missing
-        BrowserApp app = new BrowserApp(files, ai, hybrid);
+        BrowserApp app = new BrowserApp(files, ai, hybrid, v1 ? html.resolveSibling("malaysian-vocabulary.psv") : null);
         BrowserSpeech speech = new BrowserSpeech(transcriber, refinement);
         HttpServer server = HttpServer.create(new InetSocketAddress(online ? "0.0.0.0" : "127.0.0.1", port), 16);
         ExecutorService executor = hybrid == null ? null : Executors.newFixedThreadPool(4);
