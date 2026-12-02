@@ -24,32 +24,37 @@ public class SuggestionService
         }
 
         int capacity = Math.min(MAX_FALLBACK_CHOICES, savedPhrases.length);
-        Suggestion[] matches = new Suggestion[capacity];
+        Phrase[] matches = new Phrase[capacity];
+        int[] scores = new int[capacity];
+        long[] times = new long[capacity];
         int count = 0;
 
-        for (int i = 0; i < savedPhrases.length && count < capacity; i++)
+        for (int i = 0; i < savedPhrases.length; i++)
         {
             Phrase phrase = savedPhrases[i];
             if (phrase == null
                     || !CommunicationRules.hasText(phrase.getPhraseId())
-                    || !CommunicationRules.isValidSentence(phrase.getConfirmedText())
-                    || !hasKeywordMatch(keywords, phrase.getKeywords()))
+                    || !CommunicationRules.isValidSentence(phrase.getConfirmedText()))
             {
                 continue;
             }
 
-            matches[count] = new Suggestion(
-                    phrase.getPhraseId(),
-                    requestId.trim(),
-                    phrase.getConfirmedText().trim(),
-                    "SAVED");
-            count++;
+            int score = keywordOverlap(keywords, phrase.getKeywords());
+            if (score > 0)
+            {
+                count = insertPhrase(matches, scores, times, count, phrase, score);
+            }
         }
 
         Suggestion[] result = new Suggestion[count];
         for (int i = 0; i < count; i++)
         {
-            result[i] = matches[i];
+            Phrase phrase = matches[i];
+            result[i] = new Suggestion(
+                    phrase.getPhraseId(),
+                    requestId.trim(),
+                    phrase.getConfirmedText().trim(),
+                    "SAVED");
         }
         return result;
     }
@@ -187,27 +192,75 @@ public class SuggestionService
         return false;
     }
 
-    private boolean hasKeywordMatch(String request, String saved)
+    /** Counts distinct request keywords that also appear in a saved phrase. */
+    private int keywordOverlap(String request, String saved)
     {
         if (!CommunicationRules.hasText(saved))
         {
-            return false;
+            return 0;
         }
 
         String[] requestWords = words(request);
         String[] savedWords = words(saved);
+        int matches = 0;
 
         for (int i = 0; i < requestWords.length; i++)
         {
+            boolean seenBefore = false;
+            for (int p = 0; p < i; p++)
+            {
+                if (requestWords[i].equals(requestWords[p]))
+                {
+                    seenBefore = true;
+                    break;
+                }
+            }
+            if (seenBefore)
+            {
+                continue;
+            }
+
             for (int j = 0; j < savedWords.length; j++)
             {
                 if (requestWords[i].equals(savedWords[j]))
                 {
-                    return true;
+                    matches++;
+                    break;
                 }
             }
         }
-        return false;
+        return matches;
+    }
+
+    /** Keeps the highest-overlap phrases first; newer phrases break ties. */
+    private int insertPhrase(Phrase[] phrases, int[] scores, long[] times,
+                             int count, Phrase phrase, int score)
+    {
+        int position = 0;
+        while (position < count
+                && (scores[position] > score
+                    || (scores[position] == score
+                        && times[position] >= phrase.getCreatedAt())))
+        {
+            position++;
+        }
+
+        if (position >= phrases.length)
+        {
+            return count;
+        }
+
+        int newCount = Math.min(count + 1, phrases.length);
+        for (int i = newCount - 1; i > position; i--)
+        {
+            phrases[i] = phrases[i - 1];
+            scores[i] = scores[i - 1];
+            times[i] = times[i - 1];
+        }
+        phrases[position] = phrase;
+        scores[position] = score;
+        times[position] = phrase.getCreatedAt();
+        return newCount;
     }
 
     private String[] words(String text)
