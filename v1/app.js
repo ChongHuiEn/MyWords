@@ -37,7 +37,7 @@
   const state = {
     route: '', mode: 'idle', words: '', composerHint: '', candidates: [], rejections: [], selected: -1, final: null,
     feedback: null, quick: '', audio: null, call: '', callRun: 0, voice: null, voiceRun: 0,
-    search: null, result: null, sharing: 'ask', transcript: null
+    search: null, result: null, sharing: 'ask', transcript: null, retryCount: 0, ripple: false
   };
   const t = key => copy.translate(key, settings.language);
   const lang = language => copy.locales[language] || copy.locales.en;
@@ -74,22 +74,33 @@
     </div>`;
   }
 
+  function loadingDots() {
+    return '<span class="loading-dots" aria-hidden="true"><i class="loading-dot"></i><i class="loading-dot"></i><i class="loading-dot"></i></span>';
+  }
+
   function idlePanel() {
     const listening = state.mode === 'recording';
     const pending = ['voice-starting', 'voice-processing'].includes(state.mode);
-    const label = listening ? 'recording' : pending ? 'cancel' : 'talk';
-    const hint = listening ? 'recordingHint' : pending
-      ? (state.mode === 'voice-starting' ? 'voiceStarting' : 'voiceProcessing') : 'talkHint';
+    const label = listening ? 'recording' : state.mode === 'voice-starting' ? 'voiceStarting'
+      : pending ? 'voiceProcessing' : 'talk';
+    const hint = listening ? 'recordingHint' : pending ? '' : 'talkHint';
+    const tag = pending ? 'div' : 'button';
+    const control = pending ? 'id="talk-status" tabindex="-1" role="group"'
+      : 'id="talk" type="button" data-action="talk" aria-describedby="talk-description"';
     const wave = bars.map((height, index) => `<i style="--bar:${height}px;--delay:${index * -95}ms"></i>`).join('');
-    return `<button type="button" class="talk-button" id="talk" data-action="talk" data-recording="${listening}" aria-labelledby="talk-label" aria-describedby="talk-description">
-        <span class="talk-glyph">${icon(listening || pending ? 'stop' : 'mic')}</span>
+    return `<div class="talk-wrap" data-guide="${state.mode === 'idle' && state.ripple}">
+      <${tag} class="talk-button" ${control} data-recording="${listening}" aria-labelledby="talk-label">
+        <span class="talk-glyph">${icon(listening ? 'stop' : 'mic')}</span>
         <span class="talk-text"><strong id="talk-label">${t(label)}</strong>
-        <small id="talk-description">${listening ? '<i class="record-dot" aria-hidden="true"></i>' : ''}${t(hint)}</small></span>
+        ${hint ? `<small id="talk-description">${listening ? '<i class="record-dot" aria-hidden="true"></i>' : ''}${t(hint)}</small>` : loadingDots()}</span>
         ${listening ? `<span class="wave" aria-hidden="true">${wave}</span>` : ''}
-      </button>
-      <button type="button" class="type-button" id="type" data-action="type">
-        ${icon('keyboard')}<span>${t('typed')}</span>
-      </button>`;
+      </${tag}></div>
+      <div class="${pending ? 'voice-actions' : ''}">
+        <button type="button" class="type-button" id="type" data-action="type">
+          ${icon('keyboard')}<span>${t('typed')}</span>
+        </button>
+        ${pending ? button('cancel', 'cancel-voice', 'quiet') : ''}
+      </div>`;
   }
 
   function composePanel(editing) {
@@ -103,7 +114,8 @@
       <p id="words-error" class="error" hidden></p>
       <div class="actions">
         <button type="submit" class="primary">${t(editing ? 'editDone' : 'find')}</button>
-        ${editing ? '' : button('ownWords', 'manual', 'secondary')}
+        ${editing ? '' : button('ownWords', 'manual', 'quiet')}
+        ${!editing && state.composerHint.startsWith('voice') ? button('talkAgain', 'talk-again', 'secondary', 'mic') : ''}
         ${!editing && state.transcript && state.words !== state.transcript.raw
           ? button('restoreTranscript', 'restore-transcript', 'quiet') : ''}
       </div>
@@ -130,8 +142,8 @@
 
   function loadingPanel() {
     return `<div class="work-panel loading-panel">
-      <h2 id="work-title" tabindex="-1">${t('finding')}<span class="loading-dots" aria-hidden="true"><i class="loading-dot"></i><i class="loading-dot"></i><i class="loading-dot"></i></span></h2>
-      <div class="actions">${button('editWords', 'edit-words', 'secondary')}</div>
+      <h2 id="work-title" tabindex="-1">${t('finding')}${loadingDots()}</h2>
+      <div class="actions">${button('editWords', 'edit-words', 'secondary')}${button('talkAgain', 'talk-again', 'quiet', 'mic')}</div>
     </div>`;
   }
 
@@ -164,31 +176,36 @@
       </div>`;
     }
     const selected = state.selected === index;
-    const label = `<span class="candidate-check" aria-hidden="true">${icon('check')}</span>
-        <span lang="${lang(item.language)}">${escape(item.text)}</span>`;
-    const control = state.transcript
-      ? `<button type="button" class="candidate-option" id="candidate-${index}" data-action="speak-candidate"
-          ${target} aria-pressed="${selected}" aria-label="${t('speak')} ${escape(item.text)}">${label}</button>`
-      : `<label class="candidate-option">
-          <input class="sr-only" type="radio" name="candidate" id="candidate-${index}" value="${index}" ${selected ? 'checked' : ''}>
-          ${label}
-        </label>`;
     return `<div class="candidate" ${target} data-selected="${selected}">
-      ${control}
+      <button type="button" class="candidate-option" id="candidate-${index}" data-action="speak-candidate"
+        ${target} aria-pressed="${selected}">
+        <span class="candidate-speaker">${icon('speaker')}</span>
+        <span class="candidate-text" lang="${lang(item.language)}">${escape(item.text)}</span>
+        <span class="sr-only"> · ${t('speak')}</span>
+      </button>
       ${button('notRight', 'reject', 'quiet reject-button', '', `${target} aria-label="${t('notRight')}: ${escape(item.text)}"`)}
     </div>`;
   }
 
-  function transcriptPanel() {
-    if (!state.transcript) return '';
-    return `<details class="feedback-panel" id="spoken-words">
-      <summary>${t('editWords')}</summary>
-      <form id="spoken-words-form">
+  function transcriptPanel(review) {
+    const heard = state.transcript && state.words === state.transcript.refined;
+    return `<details class="transcript-panel" id="spoken-words">
+      <summary id="transcript-edit">
+        <span class="heard"><strong>${t(heard ? 'heard' : 'words')}</strong> ${escape(state.words)}</span>
+        <span class="edit-label">${t('edit')}</span>
+      </summary>
+      <form id="spoken-words-form" class="feedback-panel">
         <label class="field" for="words">${t('words')}
           <textarea id="words" name="words" maxlength="300" aria-describedby="words-error">${escape(state.words)}</textarea>
         </label>
         <p id="words-error" class="error" hidden></p>
-        <div class="actions"><button type="submit" class="primary">${t('find')}</button></div>
+        <div class="actions">
+          <button type="submit" class="primary">${t('find')}</button>
+          ${button('ownWords', 'speak-own', 'quiet', 'speaker')}
+          ${state.transcript && state.words !== state.transcript.raw ? button('restoreTranscript', 'restore-transcript', 'quiet') : ''}
+          ${review ? `<button type="button" class="quiet" data-action="use-transcript-correction">
+            ${t('useTranscriptCorrection')} ${escape(review.word)}</button>` : ''}
+        </div>
       </form>
     </details>`;
   }
@@ -198,8 +215,12 @@
     const result = state.result;
     const help = result?.action === 'urgent' || result?.action === 'check';
     const review = !help && state.transcript?.raw === state.words && state.transcript.review;
-    const title = help ? 'helpResult' : result?.action === 'clarify' ? 'clarifyResult' : hasResults ? 'choose' : 'noMatches';
-    const status = result?.failed ? 'serverUnavailable' : result?.assistance === 'offline' && state.sharing === 'allowed' ? 'aiUnavailable' : '';
+    const title = help ? 'helpResult' : result?.action === 'clarify' ? 'clarifyResult'
+      : hasResults ? 'choose' : result?.failed ? 'findingFailed' : state.retryCount ? 'noNewResults' : 'noMatches';
+    const canRetry = !help && result?.action !== 'clarify' && state.retryCount < 2;
+    const hint = hasResults ? 'chooseHint' : !help && result?.action !== 'clarify' ? 'tryHint' : '';
+    const status = result?.retryFailed ? 'retryFailed' : result?.failed ? 'serverUnavailable'
+      : result?.assistance === 'offline' && state.sharing === 'allowed' ? 'aiUnavailable' : '';
     const message = result?.message && result.action !== 'fallback' ? `<p class="status-text">${escape(result.message)}</p>` : '';
     const answers = result?.answers?.length ? `<div class="actions">${result.answers.map((phrase, index) =>
       `<button class="secondary" type="button" data-action="clarify-answer" data-index="${index}">${escape(phrase)}</button>`).join('')}</div>` : '';
@@ -209,26 +230,25 @@
       <div class="results-heading">
         <h2 id="work-title" tabindex="-1">${t(title)}</h2>
         ${button('back', 'close', 'quiet', '', `aria-label="${t('close')}"`)}
-        <p id="work-hint" class="${hasResults ? 'sr-only' : ''}">${t(hasResults ? 'chooseHint' : 'noMatchesHint')}</p>
+        <p id="work-hint" ${hint ? '' : 'hidden'}>${hint ? t(hint) : ''}</p>
       </div>
       ${message}
       ${status && !help ? `<p class="status-text">${t(status)}</p>` : ''}
       ${emergency || answers}
+      ${transcriptPanel(review)}
       ${hasResults ? `<div id="candidate-list" class="candidates" role="group" aria-labelledby="work-title">
         ${state.candidates.map((_, index) => `<div class="candidate-slot" id="slot-${index}">${candidateCard(index)}</div>`).join('')}
       </div>` : ''}
       <div class="result-actions">
-        ${hasResults ? button('speak', 'speak-final', 'primary', 'speaker', 'id="speak-final"') : button('ownWords', 'manual', 'primary')}
-        ${hasResults ? button('ownWords', 'manual', 'primary', '', 'id="dismissed-manual" hidden') : ''}
-        ${button('retry', hasResults ? 'reject-all' : 'edit-words', 'secondary', '', 'id="retry" aria-describedby="retry-hint"')}
-        <span id="retry-hint" class="sr-only">${t('retryHint')}</span>
-        ${hasResults ? button('editSentence', 'edit-sentence', 'quiet', '', 'id="edit-sentence"') : ''}
-        ${state.transcript && state.words !== state.transcript.raw ? button('restoreTranscript', 'restore-transcript', 'quiet') : ''}
-        ${review ? `<button type="button" class="quiet" data-action="use-transcript-correction">
-          ${t('useTranscriptCorrection')} ${escape(review.word)}</button>` : ''}
+        ${canRetry ? button('retry', 'reject-all', hasResults ? 'secondary' : 'primary', '', 'id="retry"') : ''}
+        ${button('talkAgain', 'talk-again', 'secondary', 'mic')}
       </div>
-      ${transcriptPanel()}
-      <p id="final-status" class="status-text" hidden></p>
+      <div class="result-playback">
+        <p id="final-status" class="status-text"></p>
+        ${button('stop', 'stop-result', 'quiet stop-audio', 'stop', 'id="stop-result" data-reserved="true" disabled')}
+        ${hasResults ? button('editSentence', 'edit-sentence', 'quiet', '', 'id="edit-sentence" data-reserved="true" disabled') : ''}
+      </div>
+      ${hasResults && !canRetry ? `<p class="form-hint">${t('tryHint')}</p>` : ''}
       <div id="reason-region" ${state.feedback === null ? 'hidden' : ''}>${feedbackPanel()}</div>
     </div>`;
   }
@@ -260,7 +280,8 @@
   }
 
   function setMode(mode, focus = 'work-title') {
-    const enteringResults = state.mode === 'loading' && mode === 'results';
+    const enteringResults = ['loading', 'ai-permission'].includes(state.mode) && mode === 'results';
+    state.ripple = mode === 'idle' && state.mode !== 'idle';
     state.mode = mode;
     renderCommunication(focus);
     if (enteringResults) $('candidate-list')?.classList.add('candidates-enter');
@@ -289,26 +310,30 @@
 
   function startTalk() {
     if (state.mode === 'recording') {
-      setMode('voice-processing', 'talk');
       state.voice?.stop();
-    } else if (state.mode !== 'idle') {
-      cancelVoice();
-      setMode('idle', 'talk');
-    } else if (!voicePermission && speech.supported() && navigator.onLine) {
-      setMode('voice-permission');
-    } else {
-      listen();
+    } else if (state.mode === 'idle') {
+      startNewTalk();
     }
+  }
+
+  function startNewTalk() {
+    if (state.rejections.some(item => item?.pending)) return;
+    cancelSearch();
+    if (!voicePermission && speech.supported() && navigator.onLine) setMode('voice-permission');
+    else listen();
   }
 
   function listen() {
     stopAudio();
-    state.transcript = null;
+    stopCall();
+    dismissFeedback();
+    Object.assign(state, { words: '', transcript: null, result: null, final: null,
+      candidates: [], rejections: [], selected: -1, retryCount: 0 });
     const run = ++state.voiceRun;
-    setMode('voice-starting', 'talk');
+    setMode('voice-starting', 'talk-status');
     state.voice = speech.record(active => {
       if (run !== state.voiceRun) return;
-      setMode(active ? 'recording' : 'voice-processing', 'talk');
+      setMode(active ? 'recording' : 'voice-processing', active ? 'talk' : 'talk-status');
       announce(t(active ? 'recordingHint' : 'voiceProcessing'));
     }, (transcript, hint, versions) => {
       if (run !== state.voiceRun) return;
@@ -320,7 +345,7 @@
       }
       state.composerHint = hint;
       if (transcript && hint === 'transcribed') {
-        generate(false, focus ? 'work-title' : '');
+        generate({ focus: focus ? 'work-title' : '' });
       } else {
         setMode('compose', focus ? 'work-title' : '');
         announce(transcript ? `${t(hint)} ${transcript}` : t(hint));
@@ -346,7 +371,7 @@
   }
 
   function readWords(limit) {
-    const input = $('words');
+    const input = $('spoken-words')?.open === false ? null : $('words');
     const value = input ? text('words') : state.words;
     const problem = !value ? 'empty' : value.length > limit ? 'shortenWords' : '';
     if (!problem) return value;
@@ -360,10 +385,12 @@
     return '';
   }
 
-  async function generate(allow = false, focus = 'work-title') {
+  async function generate({ allow = false, focus = 'work-title', retry = false } = {}) {
     if (state.search || state.rejections.some(item => item?.pending)) return;
-    const value = readWords(300);
+    const value = retry ? state.words : readWords(300);
     if (!value) return;
+    if (value !== state.words) state.retryCount = 0;
+    const previous = retry ? { result: state.result, rejections: state.rejections, selected: state.selected } : null;
     dismissFeedback();
     state.words = value;
     state.selected = -1;
@@ -372,6 +399,7 @@
     const search = { controller: new AbortController(), turn: crypto.randomUUID() };
     state.search = search;
     setMode('loading', focus);
+    announce(t('finding'));
     try {
       if (allow) {
         try {
@@ -387,8 +415,23 @@
         state.sharing, search.turn, search.controller.signal);
       if (state.search !== search) return;
       state.result = result;
+      if (previous) {
+        state.candidates.forEach((candidate, index) => {
+          if (!previous.rejections[index]) rememberRejection(candidate);
+        });
+        state.retryCount++;
+      }
     } catch {
       if (state.search !== search) return;
+      if (previous) {
+        const restoreFocus = $('communication').contains(document.activeElement);
+        Object.assign(state, previous);
+        state.result = { ...previous.result, retryFailed: true };
+        state.search = null;
+        setMode('results', restoreFocus ? 'work-title' : '');
+        announce(t('retryFailed'));
+        return;
+      }
       state.result = { failed: true, candidates: [] };
     }
     state.search = null;
@@ -401,10 +444,14 @@
     showResults();
   }
 
+  function sentenceKey(text) {
+    return text.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ').replace(/[.。]+$/, '');
+  }
+
   function showResults() {
     const focus = $('communication').contains(document.activeElement);
-    const dismissed = transient.filter(item => item.input === state.words).map(item => item.text);
-    state.candidates = state.result.candidates.filter(item => !dismissed.includes(item.text));
+    const dismissed = new Set(transient.filter(item => item.input === state.words).map(item => sentenceKey(item.text)));
+    state.candidates = state.result.candidates.filter(item => !dismissed.has(sentenceKey(item.text)));
     setMode('results', focus ? 'work-title' : '');
     announce($('work-title').textContent);
   }
@@ -466,14 +513,13 @@
   }
 
   function updateResultSummary() {
-    const manual = $('dismissed-manual');
-    if (!manual) return;
+    if (!$('candidate-list')) return;
     const allDismissed = state.rejections.filter(Boolean).length === state.candidates.length;
     $('work-title').textContent = t(allDismissed ? 'allDismissed' : 'choose');
-    $('work-hint').textContent = t(allDismissed ? 'noMatchesHint' : 'chooseHint');
-    $('work-hint').classList.toggle('sr-only', !allDismissed);
-    $('speak-final').hidden = allDismissed;
-    manual.hidden = !allDismissed;
+    const hint = allDismissed ? ($('retry') ? 'noMatchesHint' : 'tryHint') : 'chooseHint';
+    $('work-hint').textContent = t(hint);
+    const retry = $('retry');
+    if (retry) retry.className = allDismissed ? 'primary' : 'secondary';
   }
 
   function updateReasonRegion(focus) {
@@ -564,11 +610,8 @@
   }
 
   function rejectAll() {
-    if (state.rejections.some(item => item?.pending)) return;
-    state.candidates.forEach((candidate, index) => {
-      if (!state.rejections[index]) rememberRejection(candidate);
-    });
-    compose('tryHint');
+    if (state.search || state.retryCount >= 2 || state.rejections.some(item => item?.pending)) return;
+    generate({ retry: true });
   }
 
   function renderQuickNeeds() {
@@ -620,22 +663,47 @@
       speak.setAttribute('aria-label', t(playing ? 'stop' : 'speak'));
       speak.innerHTML = icon(playing ? 'stop' : 'speaker') + t(playing ? 'stopShort' : 'speak');
     }
-    if ($('edit-sentence')) $('edit-sentence').disabled = !currentCandidate();
-    const finalStatus = $('final-status');
-    if (finalStatus && final) {
-      finalStatus.textContent = t(sound.status);
-      finalStatus.hidden = false;
-    } else if (finalStatus && finalStatus.dataset.audio) {
-      finalStatus.hidden = true;
+    const edit = $('edit-sentence');
+    if (edit) {
+      edit.disabled = !currentCandidate();
+      if ($('stop-result')) edit.dataset.reserved = String(edit.disabled);
     }
-    if (finalStatus) finalStatus.dataset.audio = final ? 'true' : '';
+    const finalStatus = $('final-status');
+    if (finalStatus) {
+      const status = final && $('stop-result') && sound.status === 'audioUnavailable' ? 'voiceUnavailable' : sound?.status;
+      finalStatus.textContent = final ? t(status) : '';
+      if (!$('stop-result')) finalStatus.hidden = !final;
+    }
+    for (const card of $('communication').querySelectorAll('.candidate')) {
+      const selected = Number(card.dataset.index) === state.selected;
+      const status = selected && final && currentCandidate()?.text === sound.text ? sound.status : '';
+      card.dataset.playback = status;
+      const control = card.querySelector('.candidate-option');
+      if (status) control.setAttribute('aria-describedby', 'final-status');
+      else control.removeAttribute('aria-describedby');
+    }
+    const resultStop = $('stop-result');
+    if (resultStop) {
+      const playing = final && sound.active;
+      const failed = final && sound.status === 'audioUnavailable';
+      if (!playing && !failed && document.activeElement === resultStop) {
+        ($(`candidate-${state.selected}`) || $('transcript-edit')).focus({ preventScroll: true });
+      }
+      resultStop.closest('.result-playback').dataset.active = String(playing || failed);
+      resultStop.disabled = !playing && !failed;
+      resultStop.dataset.reserved = String(resultStop.disabled);
+      const label = failed ? 'retryPlayback' : 'stop';
+      resultStop.innerHTML = icon(failed ? 'speaker' : 'stop') + t(label);
+    }
   }
 
   function playPhrase(origin, phrase) {
+    if (!phrase || (state.audio?.active && state.audio.origin === origin && state.audio.text === phrase.text)) return;
+    stopCall();
     const sound = { ...phrase, origin, status: 'audioPreparing', active: true };
     state.audio = sound;
     updateAudioUI();
-    if (origin === 'quick') announce(`${t(sound.status)} ${sound.text}`);
+    announce(origin === 'quick' ? `${t(sound.status)} ${sound.text}` : t(sound.status));
     localAudio.speak(sound.text, sound.language, status => {
       if (state.audio !== sound) return;
       sound.status = status;
@@ -661,28 +729,40 @@
   }
 
   function updateCall() {
+    const active = ['callStarting', 'calling'].includes(state.call);
+    const glyph = active ? 'stop' : state.call === 'callSent' ? 'check' : 'bell';
+    const label = active ? 'stopCall' : 'call';
+    const status = state.call ? ` <small>${t(state.call)}</small>` : '';
     const callButton = $('call');
-    callButton.dataset.active = String(Boolean(state.call));
-    callButton.setAttribute('aria-label', t('call'));
-    callButton.innerHTML = `${icon(state.call === 'callSent' ? 'check' : 'bell')}<span>${t(state.call || 'call')}</span>`;
+    callButton.dataset.active = String(active);
+    callButton.setAttribute('aria-label', t(label));
+    callButton.innerHTML = `${icon(glyph)}<span>${t(label)}${status}</span>`;
   }
 
-  async function call() {
+  function stopCall(report = false) {
+    if (!state.call) return;
+    state.callRun++;
+    localAudio.stopChime();
+    state.call = '';
+    updateCall();
+    if (report) announce(t('audioStopped'));
+  }
+
+  function call() {
+    if (['callStarting', 'calling'].includes(state.call)) { stopCall(true); return; }
     if (state.audio?.active) stopAudio(true);
     const run = ++state.callRun;
-    state.call = 'calling';
+    state.call = 'callStarting';
     updateCall();
-    announce(t('calling'));
-    const played = await localAudio.chime();
-    if (run !== state.callRun) return;
-    state.call = played ? 'callSent' : 'callFailed';
-    updateCall();
-    announce(t(state.call));
-    setTimeout(() => {
+    localAudio.chime(status => {
       if (run !== state.callRun) return;
-      state.call = '';
+      state.call = status;
       updateCall();
-    }, 1800);
+      announce(t(status));
+      if (status !== 'calling') setTimeout(() => {
+        if (run === state.callRun) stopCall();
+      }, 1800);
+    });
   }
 
   function choices(key, label, options) {
@@ -776,6 +856,7 @@
     if (state.route === next) return;
     state.route = next;
     if (next === 'settings') {
+      stopCall();
       if ($('compose-form') && state.mode === 'compose') state.words = $('words').value;
       dismissFeedback();
       stopAudio();
@@ -786,6 +867,7 @@
       loadSettings();
 
     } else {
+      state.ripple = state.mode === 'idle';
       if (state.mode !== 'editing') renderCommunication();
     }
     $('home').hidden = next !== 'home';
@@ -801,7 +883,12 @@
   const actions = {
     talk: startTalk,
     'allow-mic': () => { voicePermission = true; listen(); },
-    'allow-ai': () => generate(true),
+    'cancel-voice': () => {
+      cancelVoice();
+      setMode('idle', 'talk');
+    },
+    'allow-ai': () => generate({ allow: true }),
+    'talk-again': startNewTalk,
     'offline-only': () => {
       state.sharing = 'offline';
       showResults();
@@ -828,11 +915,11 @@
     },
     'restore-transcript': () => {
       if (!state.transcript || state.rejections.some(item => item?.pending)) return;
-      state.words = state.transcript.raw;
       const input = $('words');
-      if (input) input.value = state.words;
-      if (state.mode === 'results') generate();
-      else input?.focus();
+      if (!input) return;
+      input.value = state.transcript.raw;
+      input.focus();
+      input?.dispatchEvent(new Event('input', { bubbles: true }));
     },
     'use-transcript-correction': () => {
       const proposed = state.transcript?.review;
@@ -843,10 +930,24 @@
       generate();
     },
     'speak-candidate': control => {
-      stopAudio();
-      selectCandidate(Number(control.dataset.index));
+      const index = Number(control.dataset.index);
+      if (state.rejections[index]) return;
+      selectCandidate(index);
       state.quick = '';
       playPhrase('final', currentCandidate());
+    },
+    'speak-own': () => {
+      const value = readWords(500);
+      if (!value) return;
+      selectCandidate(-1);
+      state.quick = '';
+      playPhrase('final', { text: value, language: speech.speechLanguage(value, settings.language) });
+    },
+    'stop-result': () => {
+      const sound = state.audio;
+      if (sound?.origin !== 'final') return;
+      if (sound.active) stopAudio(true);
+      else if (sound.status === 'audioUnavailable') playPhrase('final', sound);
     },
     manual: useOwnWords,
     'edit-words': () => compose(),
@@ -968,16 +1069,27 @@
     }
   }
 
+  function stopTalkGuide() {
+    state.ripple = false;
+    $('talk')?.parentElement.setAttribute('data-guide', 'false');
+  }
+
+  $('communication').addEventListener('pointerdown', event => {
+    if (event.target.closest('#talk')) stopTalkGuide();
+  });
+  $('communication').addEventListener('keydown', event => {
+    if (event.target.id === 'talk' && ['Enter', ' '].includes(event.key)) stopTalkGuide();
+  });
+  $('communication').addEventListener('animationend', event => {
+    if (event.animationName === 'talk-guide') stopTalkGuide();
+  });
   $('main').addEventListener('click', event => {
     const action = event.target.closest('[data-action]');
     if (action) actions[action.dataset.action](action);
   });
   $('main').addEventListener('change', event => {
     const control = event.target;
-    if (control.name === 'candidate') {
-      stopAudio();
-      selectCandidate(Number(control.value));
-    } else if (Object.hasOwn(settings, control.name)) {
+    if (Object.hasOwn(settings, control.name)) {
       changeSetting(control);
     }
   });
@@ -1019,7 +1131,7 @@
   });
   window.addEventListener('hashchange', () => route());
   window.addEventListener('resize', placeQuickOutput);
-  window.addEventListener('pagehide', () => { cancelVoice(); cancelSearch(); localAudio.stopSpeech(); });
+  window.addEventListener('pagehide', () => { cancelVoice(); cancelSearch(); stopAudio(); stopCall(); });
   for (const node of document.querySelectorAll('[data-icon]')) node.innerHTML = icon(node.dataset.icon);
   applyPreferences();
   renderQuickNeeds();

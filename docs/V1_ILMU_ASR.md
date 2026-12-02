@@ -6,7 +6,7 @@ The requester approved replacing the V1 D10 browser recognizer with ILMU ASR on 
 
 1. Run `./run-v1.sh` from the integration checkout. A valid local ILMU `config.txt` enables Talk. The existing API credential serves both models. The launcher accepts `--offline` to run without either online service.
 2. Open [MyWords V1](http://127.0.0.1:18120/), choose **Talk**, read the voice notice and choose **Use microphone**. Allow the browser microphone prompt.
-3. Speak naturally, then tap **Stop recording**. Review the transcript and edit it if needed. V1 opens the suggestion screen after Talk when the input fits the existing limit. Use **Edit my words** for corrections or **Use my words** to show or speak your wording. See the [transcript refinement guide](V1_TRANSCRIPT_REFINEMENT.md).
+3. Speak naturally, then tap **Stop talking**. Review the transcript and edit it if needed. V1 opens the suggestion screen after Talk when the input fits the existing limit. Choose **Edit** beside the heard words to correct them. **Use my words** inside the editor speaks the exact text. See the [transcript refinement guide](V1_TRANSCRIPT_REFINEMENT.md).
 4. If speech is unavailable, type or use Quick Needs. Call for Attention remains a local chime.
 
 ## What changes in the request

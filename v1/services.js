@@ -141,6 +141,11 @@
     return recordingFormats.find(type => window.MediaRecorder.isTypeSupported(type)) || '';
   }
 
+  function withoutRecognitionMarkers(text) {
+    return text.replace(/(?:\[([^\[\]]+)\]|\(([^()]+)\))/g, (match, square, round) =>
+      /^(?:blank[ _]audio|no speech(?: detected)?|silence|inaudible|unintelligible|music)$/i.test(square || round) ? '' : match);
+  }
+
   function record(onAudio, onEnd) {
     const format = recordingFormat();
     if (!navigator.onLine) { onEnd('', 'voiceOffline'); return null; }
@@ -201,10 +206,16 @@
           signal: request.signal
         });
         if (response.status === 413 || response.status === 422) { finish('voiceTooLong'); return; }
-        if (!response.ok) { finish('voiceOffline'); return; }
+        if (!response.ok) { finish(navigator.onLine ? 'voiceFailed' : 'voiceOffline'); return; }
         const { text: raw, refinement } = await response.json();
         if (typeof raw !== 'string') { finish('voiceFailed'); return; }
         if (raw.length > 2000) { finish('voiceTooLong'); return; }
+        const recognized = withoutRecognitionMarkers(raw);
+        if (!/[\p{L}\p{N}]/u.test(recognized) || /^no speech detected[.!]?$/i.test(recognized.trim())) {
+          finish('voiceEmpty');
+          return;
+        }
+        if (recognized !== raw) { finish('voiceFailed', raw); return; }
         const edit = refinement?.corrections?.length === 1 ? refinement.corrections[0] : null;
         const matches = edit && Number.isInteger(edit.start) && Number.isInteger(edit.end)
           && edit.start >= 0 && edit.end > edit.start && edit.end <= raw.length
@@ -269,46 +280,63 @@
   }
 
   let context;
-  let chimeGain;
+  let activeChime;
   let speechSequence = 0;
   let speechDeadline;
   window.speechSynthesis?.getVoices();
 
-  async function chime() {
-    const Context = window.AudioContext || window.webkitAudioContext;
-    if (!Context) return false;
+  function stopChime() {
+    const job = activeChime;
+    activeChime = undefined;
+    if (!job) return;
+    clearTimeout(job.deadline);
+    job.channel?.disconnect();
+    for (const note of job.notes) {
+      note.onended = null;
+      note.stop();
+    }
+  }
+
+  async function chime(update) {
+    if (activeChime) return;
+    const job = { notes: [] };
+    activeChime = job;
+    const finish = status => {
+      if (activeChime !== job) return;
+      stopChime();
+      update(status);
+    };
+    job.deadline = setTimeout(() => finish('callFailed'), 4500);
     try {
+      const Context = window.AudioContext || window.webkitAudioContext;
       context ||= new Context();
       if (context.state !== 'running') await context.resume();
-      if (context.state !== 'running') return false;
+      if (activeChime !== job) return;
+      if (context.state !== 'running') { finish('callFailed'); return; }
       const now = context.currentTime;
-      if (chimeGain) {
-        chimeGain.gain.cancelScheduledValues(now);
-        chimeGain.gain.setTargetAtTime(0, now, .015);
-      }
-      const channel = context.createGain();
-      chimeGain = channel;
-      channel.connect(context.destination);
-      [659.25, 880, 1046.5].forEach((pitch, index, notes) => {
-        const start = now + index * .18;
+      job.channel = context.createGain();
+      job.channel.connect(context.destination);
+      // Two soft notes, then one repeat after a longer pause.
+      const pattern = [[523.25, 0, .29], [698.46, .34, .41], [523.25, 1.39, .29], [698.46, 1.73, .41]];
+      pattern.forEach(([pitch, offset, duration], index) => {
+        const start = now + offset;
         const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        oscillator.type = 'sine';
+        const envelope = context.createGain();
+        oscillator.type = 'triangle';
         oscillator.frequency.value = pitch;
-        gain.gain.setValueAtTime(.0001, start);
-        gain.gain.exponentialRampToValueAtTime(.38, start + .035);
-        gain.gain.exponentialRampToValueAtTime(.0001, start + .36);
-        oscillator.connect(gain).connect(channel);
+        envelope.gain.setValueAtTime(.0001, start);
+        envelope.gain.exponentialRampToValueAtTime(.32, start + .045);
+        envelope.gain.setValueAtTime(.32, start + .10);
+        envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+        oscillator.connect(envelope).connect(job.channel);
         oscillator.start(start);
-        oscillator.stop(start + .37);
-        if (index === notes.length - 1) oscillator.onended = () => {
-          channel.disconnect();
-          if (chimeGain === channel) chimeGain = undefined;
-        };
+        job.notes.push(oscillator);
+        oscillator.stop(start + duration + .01);
+        if (index === pattern.length - 1) oscillator.onended = () => finish('callSent');
       });
-      return true;
+      update('calling');
     } catch {
-      return false;
+      finish('callFailed');
     }
   }
 
@@ -335,19 +363,22 @@
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.rate = .88;
-    speechDeadline = setTimeout(() => {
+    const expire = () => {
       if (run !== speechSequence) return;
       stopSpeech();
       update('audioUnavailable');
-    }, 25000);
+    };
+    speechDeadline = setTimeout(expire, 25000);
     const done = status => {
       if (run !== speechSequence) return;
       clearTimeout(speechDeadline);
+      speechSequence++;
       update(status);
     };
     utterance.onstart = () => {
       if (run !== speechSequence) return;
       clearTimeout(speechDeadline);
+      speechDeadline = setTimeout(expire, Math.max(25000, text.length * 240));
       update('speaking');
     };
     utterance.onend = () => done('spoken');
@@ -362,7 +393,7 @@
   window.MyWordsServices = {
     backend: { suggest, consent, profile, feedback, review, post },
     speech: { record, speechLanguage, supported: () => Boolean(recordingFormat()) },
-    localAudio: { chime, speak, stopSpeech },
+    localAudio: { chime, stopChime, speak, stopSpeech },
     localData: { preferences, profileFields, write },
     quickPhrase: needPhrase
   };

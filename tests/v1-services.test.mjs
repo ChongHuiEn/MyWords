@@ -159,11 +159,34 @@ test('Speak passes exact edited wording to a matching local voice and ignores ol
   assert.equal(native.utterance.text, '请拿蓝色的杯子。');
   assert.equal(native.utterance.voice.lang, 'zh-CN');
   native.utterance.onstart();
-  assert.equal(timers.size, 0, 'the startup deadline cannot cut off active speech');
+  assert.equal(timers.size, 1, 'active speech retains a separate completion deadline');
   native.utterance.onend();
   assert.deepEqual(old, ['speaking']);
   assert.deepEqual(updated, ['speaking', 'spoken']);
   const unavailable = [];
   localAudio.speak('Please bring water.', 'en', value => unavailable.push(value));
   assert.deepEqual(unavailable, ['audioUnavailable']);
+});
+
+test('Talk discards known recognition markers but keeps short spoken words', async () => {
+  for (const [transcript, expected] of [
+    ['[BLANK_AUDIO]', ['', 'voiceEmpty']],
+    ['[Music] [Inaudible]', ['', 'voiceEmpty']],
+    ['…', ['', 'voiceEmpty']],
+    ['No speech detected.', ['', 'voiceEmpty']],
+    ['nak [Inaudible]', ['nak [Inaudible]', 'voiceFailed']],
+    ['Tak.', ['Tak.', 'transcribed']],
+    ['水', ['水', 'transcribed']]
+  ]) {
+    const { speech, native } = setup({ text: transcript });
+    const result = [];
+    const record = speech.record(() => {}, (text, hint) => result.push([text, hint]));
+    await flush();
+    native.recorder.onstart();
+    native.recorder.ondataavailable({ data: new Blob(['audio']) });
+    record.stop();
+    native.recorder.onstop();
+    await flush();
+    assert.deepEqual(result, [expected]);
+  }
 });

@@ -17,7 +17,7 @@ Open [MyWords V1](http://127.0.0.1:18120/). The optional last argument overrides
 
 V1 uses reviewed local phrases first. With a local ILMU configuration, it offers online assistance the first time the submitted words need it. Choose **Allow AI suggestions for this visit** to let later requests use ILMU automatically when needed, or **Use offline** to stay with local assistance. Reloading starts a fresh visit. Try a fictional input such as `printer, paper`. If the computer is offline, ILMU fails, or there is no configuration, the app keeps local phrases and the communicator’s own words available. The `--offline` option disables provider calls for the whole server. The existing `--ilmu` option explicitly requires a readable configuration file.
 
-For Talk, use a browser that supports microphone recording through MediaRecorder, such as the Chrome build used in the checks. Read the voice notice, allow the microphone, and tap **Stop recording** when ready. Review or edit the ILMU transcript from the suggestion screen. See [transcript refinement](V1_TRANSCRIPT_REFINEMENT.md) for the vocabulary bank, original words and rollback. Text-to-speech uses matching local browser voices. Install a matching system voice if your browser supports it. The **Use my words**, Quick Needs and on-screen sentence controls remain available when speech services fail.
+For Talk, use a browser that supports microphone recording through MediaRecorder, such as the Chrome build used in the checks. Read the voice notice, allow the microphone, and tap **Stop talking** when ready. MyWords finds sentences automatically after recognition. Tap a sentence to speak it, or choose **Edit** beside the heard words to correct them or speak your own words. See [transcript refinement](V1_TRANSCRIPT_REFINEMENT.md) for the vocabulary bank, original words and rollback. Text-to-speech uses matching local browser voices. Install a matching system voice if your browser supports it. The **Use my words**, Quick Needs and on-screen sentence controls remain available when speech services fail.
 
 ## ILMU configuration
 
@@ -32,24 +32,26 @@ Copy the checked-in [configuration example](../config.example.txt) to `config.tx
 | `READ_TIMEOUT_MS` | Use the template value. The hybrid adapter caps socket inactivity at 5,000 ms |
 | `MAX_RESPONSE_BYTES` | Use the template value. The hybrid adapter caps replies at 32 KiB |
 
-V1 sends submitted words and their resolved language to the provider only after consent. Talk has its own recording disclosure and sends the microphone clip through Java to ILMU ASR. MyWords keeps the clip and returned transcript in memory during the request. A reviewed transcript follows the same submission path as Type. Java stores display logs, optional local profile details and remembered feedback under the ignored `data/v1/` directory. V1 uses a single fictional local demo profile and is served on loopback. Use fictional inputs. The current model receives no separate profile fields, stored phrases or feedback.
+V1 sends submitted words and their resolved language to the provider only after consent. Talk has its own recording disclosure and sends the microphone clip through Java to ILMU ASR. MyWords keeps the clip and returned transcript in memory during the request. A usable transcript follows the same submission path as Type. Audio and online suggestions retain their separate consent prompts. Java stores display logs, optional local profile details and remembered feedback under the ignored `data/v1/` directory. V1 uses a single fictional local demo profile and is served on loopback. Use fictional inputs. The current model receives no separate profile fields, stored phrases or feedback.
 
 ## Communication flow
 
 ```mermaid
 flowchart TD
     Talk[Talk] --> Speech[Browser recording → Java → ILMU ASR]
-    Speech --> Review[Review or edit transcript]
-    Type[Type] --> Review
-    Review --> Java[Java V1 suggestion route]
+    Speech -->|Usable transcript| Java[Java V1 suggestion route]
+    Speech -->|Missing or unclear words| Edit[Edit words or Talk again]
+    Type[Type] --> Java
+    Edit --> Java
     Java --> Safety[Hybrid safety and clarification checks]
     Safety --> Local[Reviewed local phrases, saved phrases and offline phrasebook]
     Safety --> ILMU[ILMU with permission]
     ILMU --> Validate[Validate wording and log returned AI candidates]
     ILMU -->|Unavailable or unusable reply| Local
-    Local --> Choose[Choose, edit or use original words]
+    Local --> Choose[Tap a sentence to speak]
     Validate --> Choose
-    Choose --> Speak[Display or explicitly Speak]
+    Choose --> Speak[Stay on suggestions and repeat or stop]
+    Choose --> Edit
     Choose --> Feedback[Optional remembered rejection or correction]
     Feedback --> Local
     Quick[Quick Needs] --> Speak
@@ -82,4 +84,4 @@ V1 form endpoints use URL-encoded POSTs, the existing origin check and a same-or
 | `v1-undo` | Pass `partner` and the receipt. Removes the corresponding saved rejection and its personalization effect. Safe to retry. |
 | `v1-feedback` | Pass `partner` to count saved V1 feedback or add `clear=true` to remove it for that conversation. |
 
-[Verification results and current limitations](V1_TEST_REPORT.md)
+[UX refinement and verification](V1_UX_REFINEMENT.md) · [Earlier integration results](V1_TEST_REPORT.md)
