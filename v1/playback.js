@@ -28,7 +28,11 @@
     current = undefined;
     if (!job) return;
     clearTimeout(job.deadline);
-    job.request.abort();
+    job.request?.abort();
+    if (job.clip) {
+      job.clip.onplaying = job.clip.onended = job.clip.onerror = null;
+      job.clip.pause();
+    }
     if (job.source) {
       job.source.onended = null;
       job.source.stop();
@@ -39,6 +43,11 @@
 
   function finish(job, status) {
     if (current !== job) return;
+    if (job.clip) {
+      stop();
+      job.update(status, 'local');
+      return;
+    }
     current = undefined;
     clearTimeout(job.deadline);
     job.update(status, job.device ? 'device' : 'online');
@@ -105,6 +114,7 @@
   }
 
   function speak(phrase, online, update) {
+    if (current?.clip) return;
     if (current?.phrase.text === phrase.text && current.phrase.origin === phrase.origin
         && current.phrase.language === phrase.language
         && current.phrase.voice === phrase.voice
@@ -123,5 +133,33 @@
     useIlmu(job, Context);
   }
 
-  window.MyWordsPlayback = { available, speak, stop };
+  function urgent(phrase, update) {
+    if (current?.clip) return;
+    stop();
+    const language = ['en', 'ms', 'zh'].includes(phrase.language) ? phrase.language : 'en';
+    const voice = phrase.voice === 'female' ? 'female' : 'male';
+    const job = { update };
+    try {
+      const clip = new window.Audio(`/urgent-help-${language}-${voice}.wav`);
+      job.clip = clip;
+      current = job;
+      const failed = () => finish(job, 'audioUnavailable');
+      job.deadline = setTimeout(failed, 4500);
+      clip.onplaying = () => {
+        if (current !== job) return;
+        clip.onplaying = null;
+        clearTimeout(job.deadline);
+        job.deadline = setTimeout(failed, 9000);
+        update('urgentPlaying', 'local');
+      };
+      clip.onended = () => finish(job, 'urgentDone');
+      clip.onerror = failed;
+      clip.play().catch(failed);
+    } catch {
+      if (current === job) finish(job, 'audioUnavailable');
+      else update('audioUnavailable', 'local');
+    }
+  }
+
+  window.MyWordsPlayback = { available, speak, urgent, stop };
 })();

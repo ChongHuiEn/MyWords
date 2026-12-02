@@ -1,8 +1,10 @@
 (() => {
   const { locales, needPhrase } = window.MyWordsCopy;
   const defaults = { language: 'en', suggestionLanguage: 'match', size: 'regular', theme: 'light', speechVoice: 'male' };
-  const profileFields = ['name', 'people', 'routines', 'phrase', 'trigger', 'preferences'];
   const keyPrefix = 'mywords-v1:';
+  const demoPausedKey = 'demo-paused';
+  const aiConsentKey = 'ai-consent';
+  const speechConsentKey = 'online-speech-consent';
   const apiLanguages = { en: 'en-MY', ms: 'ms-MY', zh: 'zh-MY', mix: 'my-mix' };
   const recordingFormats = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];
   const maxAudioBytes = 3 * 1024 * 1024;
@@ -50,7 +52,24 @@
     };
   }
 
+  function savedConsent(key) {
+    const decision = read(key, null);
+    if (decision === 1) return true;
+    if (decision === 0) return false;
+    return null;
+  }
+
+  let demoPaused = read(demoPausedKey, false) === true;
+  let demoGeneration = 0;
+  let logoutPending = demoPaused;
+  let logoutJob;
+
+  function requireDemo(generation = demoGeneration) {
+    if (demoPaused || generation !== demoGeneration) throw new DOMException('Demo session ended', 'AbortError');
+  }
+
   async function post(action, fields = {}, signal) {
+    if (action !== 'logout') requireDemo();
     const request = new AbortController();
     const cancel = () => request.abort();
     const deadline = setTimeout(cancel, 11000);
@@ -60,7 +79,7 @@
       const response = await fetch('/api/' + action, {
         method: 'POST',
         credentials: 'same-origin',
-        keepalive: action === 'v1-cancel',
+        keepalive: action === 'v1-cancel' || action === 'logout',
         body: new URLSearchParams(fields),
         signal: request.signal
       });
@@ -74,28 +93,66 @@
 
   let sessionJob;
   async function session() {
+    const generation = demoGeneration;
+    requireDemo(generation);
+    if (logoutPending) await requestLogout().catch(() => {});
+    requireDemo(generation);
     if (!sessionJob) {
       sessionJob = post('session').then(async info => {
+        requireDemo(generation);
         const user = info.user ?? (await post('demo')).user;
+        requireDemo(generation);
         const partner = user?.members?.Others?.[0]?.id;
         if (!user?.hybridPreview || !partner) throw new Error('MyWords V1 session unavailable');
-        return { partner };
+        return { partner, aiSharing: user.aiSharing === true };
       }).finally(() => { sessionJob = undefined; });
     }
     return sessionJob;
   }
 
-  async function consent(enabled, signal) {
-    await session();
-    await post('consent', { enabled }, signal);
+  function pauseDemo() {
+    if (!demoPaused) demoGeneration++;
+    demoPaused = true;
+  }
+
+  function requestLogout() {
+    logoutJob ||= Promise.resolve(sessionJob).catch(() => {}).then(() => post('logout'))
+      .then(() => { logoutPending = false; })
+      .finally(() => { logoutJob = undefined; });
+    return logoutJob;
+  }
+
+  function logout() {
+    pauseDemo();
+    logoutPending = true;
+    return requestLogout();
+  }
+
+  let consentJob = Promise.resolve();
+  function consent(enabled, signal) {
+    const generation = demoGeneration;
+    const update = consentJob.catch(() => {}).then(async () => {
+      requireDemo(generation);
+      const guest = await session();
+      requireDemo(generation);
+      if (signal?.aborted) throw new DOMException('Canceled', 'AbortError');
+      // Complete any sent update before sending the next choice, including a withdrawal.
+      if (guest.aiSharing !== enabled) await post('consent', { enabled });
+      return guest;
+    });
+    consentJob = update;
+    return update;
   }
 
   async function suggest(keywords, settings, sharing, turn, signal) {
-    const { partner } = await session();
+    let online = sharing === 'allowed' && navigator.onLine;
+    const { partner } = await (online ? consent(true, signal).catch(() => {
+      online = false;
+      return session();
+    }) : session());
     if (signal.aborted) throw new DOMException('Suggestion canceled', 'AbortError');
     const fields = { partner, keywords, turn, interfaceLanguage: settings.language,
-      language: apiLanguages[settings.suggestionLanguage] || '', online: sharing === 'allowed' && navigator.onLine,
-      offerOnline: sharing === 'ask' && navigator.onLine };
+      language: apiLanguages[settings.suggestionLanguage] || '', online };
     let result;
     try {
       result = await post('v1-suggest', fields, signal);
@@ -104,7 +161,7 @@
       result = await post('v1-suggest', { ...fields, online: false }, signal);
     }
     if (result.version !== 1 || typeof result.request !== 'string' || !Array.isArray(result.suggestions)
-        || result.suggestions.length > 3 || !['suggest', 'clarify', 'urgent', 'check', 'fallback'].includes(result.action)) {
+        || result.suggestions.length > 3 || !['suggest', 'clarify', 'fallback'].includes(result.action)) {
       throw new Error('Invalid MyWords response');
     }
     const language = Object.keys(apiLanguages).find(key => apiLanguages[key] === result.language);
@@ -116,11 +173,8 @@
     return {
       request: result.request, candidates, action: result.action,
       message: typeof result.message === 'string' ? result.message.slice(0, 1000) : '',
-      emergency: Array.isArray(result.emergencyPhrases)
-        ? result.emergencyPhrases.filter(value => typeof value === 'string' && value.length <= 500).slice(0, 3) : [],
       answers: Array.isArray(result.answers)
         ? result.answers.filter(value => typeof value === 'string' && value.length <= 300).slice(0, 2) : [],
-      offerOnline: result.offerOnline === true,
       assistance: result.assistance === 'online' ? 'online' : 'offline',
       language
     };
@@ -131,9 +185,9 @@
     return post(action, { ...fields, partner });
   }
 
-  async function profile(fields) {
+  async function savedDetails(clear = false) {
     await session();
-    return post('v1-profile', fields);
+    return post('v1-profile', { clear });
   }
 
   async function feedback(clear = false) {
@@ -151,7 +205,7 @@
       /^(?:blank[ _]audio|no speech(?: detected)?|silence|inaudible|unintelligible|music)$/i.test(square || round) ? '' : match);
   }
 
-  function record(onAudio, onEnd) {
+  function record(onAudio, onEnd, authorize = session) {
     const format = recordingFormat();
     if (!navigator.onLine) { onEnd('', 'voiceOffline'); return null; }
     if (!format) { onEnd('', 'voiceUnsupported'); return null; }
@@ -201,7 +255,7 @@
       const audio = new Blob(chunks, { type: format });
       chunks.length = 0;
       try {
-        await session();
+        await authorize(request.signal);
         if (phase !== 'processing') return;
         const response = await fetch(voiceEndpoint, {
           method: 'POST',
@@ -404,10 +458,16 @@
   }
 
   window.MyWordsServices = {
-    backend: { session, suggest, consent, profile, feedback, review, post },
+    backend: { session, suggest, consent, savedDetails, feedback, review, post, pauseDemo, logout,
+      resumeDemo: () => { demoPaused = false; } },
     speech: { record, speechLanguage, supported: () => Boolean(recordingFormat()) },
     localAudio: { chime, stopChime, speak, stopSpeech },
-    localData: { preferences, profileFields, write },
+    localData: { preferences, write, demoPaused: () => read(demoPausedKey, false) === true,
+      setDemoPaused: paused => write(demoPausedKey, paused), demoPausedStorageKey: keyPrefix + demoPausedKey,
+      aiConsent: () => savedConsent(aiConsentKey), saveAiConsent: decision => write(aiConsentKey, Number(decision)),
+      aiConsentStorageKey: keyPrefix + aiConsentKey, speechConsent: () => savedConsent(speechConsentKey),
+      saveSpeechConsent: decision => write(speechConsentKey, Number(decision)),
+      speechConsentStorageKey: keyPrefix + speechConsentKey },
     quickPhrase: needPhrase
   };
 })();

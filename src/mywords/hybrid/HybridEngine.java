@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.function.UnaryOperator;
 
 public final class HybridEngine {
-    public enum Routing { LOCAL_FIRST, MODEL_FIRST }
+    public enum Routing { LOCAL_FIRST, MODEL_FIRST, COMMUNICATION }
 
     public static final int MAX_INPUT = Text.MAX_INPUT;
     public record Choices(String first, String second, String other, String back) {
@@ -82,6 +82,8 @@ public final class HybridEngine {
                     new String[]{"不要水","Don't want water","Tak nak air","Tak nak 水"})
     };
 
+    private static final EmergencyScreen.Result NO_SCREEN = new EmergencyScreen.Result(EmergencyScreen.Level.NONE,
+            EmergencyScreen.Timing.UNSTATED, EmergencyScreen.Subject.UNSTATED, "", "");
     private final EmergencyScreen screen = new EmergencyScreen();
     private final OutputParser parser = new OutputParser();
     private final PhraseLibrary library = new PhraseLibrary();
@@ -98,7 +100,7 @@ public final class HybridEngine {
 
     /** Snapshot to display immediately. An approved caller may dispatch a model only after rendering it. */
     public Turn begin(long revision, String input, Language language, boolean consent) {
-        EmergencyScreen.Result finding = screen.evaluate(input);
+        EmergencyScreen.Result finding = routing == Routing.COMMUNICATION ? NO_SCREEN : screen.evaluate(input);
         int mode = language.ordinal();
         String[] copy = GENERAL[mode];
         if (finding.level() != EmergencyScreen.Level.NONE) {
@@ -113,6 +115,11 @@ public final class HybridEngine {
         }
         String normalized = Text.normalize(input);
         if (filler(normalized)) return fallback(revision, language, finding);
+        if (routing == Routing.COMMUNICATION && Text.directHelp(normalized)) {
+            var original = new OutputParser.Candidate("REQUEST_ACTION", input.strip());
+            return new Turn(revision, language, finding, "suggest", false,
+                    new OutputParser.Output("suggest", new OutputParser.Candidate[]{original}, null), manual(language));
+        }
         boolean medication = mentionsMedication(normalized);
         String interruptedFocus = medication ? null : Text.interruptedFocus(input);
         if (interruptedFocus != null) {
@@ -196,19 +203,29 @@ public final class HybridEngine {
             boolean sourceMedication = mentionsMedication(source);
             boolean grounded = pending.language() == Language.MIX
                     || (pending.language() == Language.infer(source, "") && Text.statesOwnMessage(source));
+            boolean communication = routing == Routing.COMMUNICATION;
+            boolean sensitiveSource = communication && (Text.sensitiveWording(source)
+                    || screen.evaluate(sourceText).level() != EmergencyScreen.Level.NONE);
             candidateLoop:
             for (OutputParser.Candidate candidate : candidates) {
                 String candidateText = verifiedSpelling.apply(candidate.text());
                 String wording = Text.normalize(candidateText);
                 boolean medication = sourceMedication || mentionsMedication(wording);
-                if (screen.evaluate(candidateText).level() != EmergencyScreen.Level.NONE
+                boolean screenedCandidate = screen.evaluate(candidateText).level() != EmergencyScreen.Level.NONE;
+                // In V1 the cue check protects wording only. It does not select a route or show advice.
+                boolean protectedWording = communication && (sensitiveSource
+                        || screenedCandidate || Text.sensitiveWording(wording));
+                boolean faithful = protectedWording
+                        ? Text.preservesSensitiveWording(sourceText, candidateText, source, wording)
+                        : !grounded || Text.preservesWording(sourceText, candidateText, source, wording);
+                if ((!communication && screenedCandidate)
                         || (medication && !candidateText.equals(pending.source().strip()))
                         || Text.hasNegation(wording) != Text.hasNegation(source)
                         || !Text.preservesAnchors(source, active, wording)
                         || !Text.preservesTimingClause(pending.source(), candidateText)
                         || !Text.preservesExplicitActor(source, wording)
                         || !pending.language().preservesScriptAndMix(source, wording)
-                        || (grounded && !Text.preservesWording(sourceText, candidateText, source, wording))) {
+                        || !faithful) {
                     continue;
                 }
                 for (int i = 0; i < count; i++) {

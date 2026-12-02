@@ -8,7 +8,6 @@ import java.util.regex.Pattern;
 import mywords.ai.MalaysianVocabulary;
 import mywords.exception.InvalidInputException;
 import mywords.exception.StorageFullException;
-import mywords.hybrid.EmergencyScreen;
 import mywords.hybrid.HybridEngine;
 import mywords.hybrid.Language;
 import mywords.logic.FeedbackManager;
@@ -24,7 +23,6 @@ import static mywords.web.BrowserForm.quote;
 final class BrowserV1 {
     private static final String PROFILE = "V1_PROFILE";
     private static final String FEEDBACK_PREFIX = "FV";
-    private static final String[] PROFILE_FIELDS = {"name", "people", "routines", "phrase", "preferences", "trigger"};
     private static final Pattern MALAY_REQUEST = Pattern.compile("(?iu)^tolong(?:\\s|\\p{P})+");
     private static final Pattern MALAY_SPEAKER_ACTION = Pattern.compile(
             "(?iu)^(?:saya|aku)\\s+(?:nak|mahu|ingin|akan|boleh)\\s+(?!(?:awak|kamu|anda|you)\\b)");
@@ -67,35 +65,18 @@ final class BrowserV1 {
 
     static boolean accepts(String action) {
         return switch (action) {
-            case "session", "demo", "consent", "v1-suggest", "v1-profile",
+            case "session", "demo", "logout", "consent", "v1-suggest", "v1-profile",
                     "v1-reject", "v1-undo", "v1-feedback", "v1-cancel" -> true;
             default -> false;
         };
     }
 
-    String profile(String id, BrowserForm form) throws IOException, InvalidInputException, StorageFullException {
+    String profile(String id, BrowserForm form) throws IOException, InvalidInputException {
+        if (form.checked("save")) throw new InvalidInputException("Editing optional details is no longer available.");
         if (form.checked("clear")) {
             records.remove(PROFILE, id, id);
-        } else if (form.checked("save")) {
-            String[] row = new String[3 + PROFILE_FIELDS.length];
-            row[0] = PROFILE;
-            row[1] = id;
-            row[2] = id;
-            for (int i = 0; i < PROFILE_FIELDS.length; i++) {
-                row[i + 3] = form.text(PROFILE_FIELDS[i], 160, false);
-            }
-            if (row[6].isEmpty() != row[8].isEmpty()) {
-                throw new InvalidInputException("Enter both a familiar phrase and the words that match it.");
-            }
-            records.put(row);
         }
-        String[] row = records.get(PROFILE, id, id);
-        StringBuilder json = new StringBuilder("{");
-        for (int i = 0; i < PROFILE_FIELDS.length; i++) {
-            if (i > 0) json.append(',');
-            json.append(quote(PROFILE_FIELDS[i])).append(':').append(quote(row == null ? "" : row[i + 3]));
-        }
-        return json.append('}').toString();
+        return "{\"hasSavedDetails\":" + (records.get(PROFILE, id, id) != null) + "}";
     }
 
     static String token(BrowserForm form, String name) throws InvalidInputException {
@@ -104,25 +85,6 @@ final class BrowserV1 {
             throw new InvalidInputException("Check the " + name + " identifier.");
         }
         return value;
-    }
-
-    static HybridEngine.Turn prioritizeHelp(HybridEngine.Turn turn, String keywords) {
-        if (turn.screen().level() != EmergencyScreen.Level.NONE) return turn;
-        String exact = keywords.toLowerCase(Locale.ROOT).replaceFirst("[.!?。！？]+$", "").strip();
-        if (!exact.matches("help now|i need help now|please help me now|help me now|tolong sekarang|"
-                + "tolong saya sekarang|saya perlukan bantuan sekarang|马上帮我|請馬上幫我|请马上帮我|快来帮我")) {
-            return turn;
-        }
-        Language language = turn.language();
-        String message = switch (language) {
-            case MS -> "Minta bantuan orang berdekatan";
-            case ZH -> "请身边的人帮忙";
-            default -> "Ask someone nearby for help";
-        };
-        var screen = new EmergencyScreen.Result(EmergencyScreen.Level.SHOW_HELP, EmergencyScreen.Timing.CURRENT,
-                EmergencyScreen.Subject.UNSTATED, "DIRECT_HELP", keywords);
-        return new HybridEngine.Turn(turn.revision(), language, screen, "urgent", false, null,
-                new HybridEngine.Choices("", message, "", ""), null, false);
     }
 
     Suggestion[] suggestions(String requestId, ConversationPartner partner, String keywords, HybridEngine.Turn turn)

@@ -1,6 +1,7 @@
 # intent|board or library|ZH wording|ZH input aliases|EN wording|EN aliases|MS wording|MS aliases|MIX wording|MIX aliases
 EXPRESS_WISH|board|我想喝水。|想喝水;我要喝水;喝点水|I'd like to drink some water.|want drink water;want to drink water;i want water;i want to drink water;drink some water;drink water|Saya nak minum air.|nak minum air;saya nak minum air;mahu minum air|我要 drink 水。|要 drink 水;我要 drink 水;nak drink 水
 EXPRESS_WISH|board|我饿了，想吃东西。|肚子饿吃;饿了要吃;好饿想吃|I'm hungry. I'd like to eat.|hungry want eat;hungry want to eat;hungry need to eat;hungry eat|Saya lapar, nak makan.|lapar nak makan;saya lapar nak makan|我 lapar，想 makan。|lapar 要 makan;我 lapar 想 makan
+EXPRESS_WISH|library|||||||I'm hungry, 要吃 nasi lemak.|hungry 要吃 nasi lemak;hungry要吃nasi lemak;hungry 要吃nasi lemak;hungry要吃 nasi lemak;i'm hungry 要吃 nasi lemak
 EXPRESS_WISH|board|我想去厕所。|想去厕所;要去厕所;去厕所|I need to go to the toilet.|need go toilet;go to toilet;go to the toilet;want to go to the toilet;i need the toilet;need the toilet|Saya nak pergi tandas.|nak pergi tandas;saya nak pergi tandas;nak ke tandas|我要去 toilet。|要去 toilet;我要去 toilet;nak pergi toilet
 EXPRESS_WISH|board|我累了，想休息一下。|累想休息;累了想休息;好累要休息|I'm tired. I need to rest.|tired need rest;i'm tired need rest;tired want rest|Saya penat, nak rehat.|penat nak rehat;saya penat nak rehat|我 penat，想 rest 一下。|penat 要 rest;我 penat 想 rest
 EXPRESS_FEELING|library|我头痛。|头痛;我头痛;头疼|My head hurts.|head hurts;i have a headache;headache|Kepala saya sakit.|kepala sakit;sakit kepala;kepala saya sakit|我头 sakit。|头 sakit;我头 sakit;sakit 头

@@ -38,6 +38,34 @@ final class Text {
             "(?iu)(?:\\b(?:no|not|never|without|cannot|[a-z]+n['’]t|tak|tidak|bukan|jangan|belum|tiada|tanpa)\\b"
             + "|[不没沒别別勿])\\s*[,.;:!?…，。；：！？]");
 
+    private static final Pattern DIRECT_HELP = Pattern.compile(
+            "help now|i need help now|please help me now|help me now|tolong sekarang|"
+            + "tolong saya sekarang|tolong bantu saya sekarang|saya perlukan bantuan sekarang|"
+            + "马上帮我|馬上幫我|請馬上幫我|请马上帮我|快来帮我|请现在帮帮我");
+    private static final Pattern SENSITIVE_WORDING = Pattern.compile(
+            "\\b(?:pain|aches?|headache|hurts?|dizz\\w*|symptoms?|sick|breath\\w*|bleed\\w*|faint\\w*|"
+            + "emergenc\\w*|urgen\\w*|immediate\\w*|ambulance|stroke|heart attack|diagnos\\w*|hospital|"
+            + "sakit|pening|sesak|nafas|bernafas|kecemasan|segera|ambulans|strok|pengsan)\\b"
+            + "|[痛晕暈昏]|呼吸|頭疼|头疼|緊急|紧急|急救|救護車|救护车|中風|中风|危險|危险");
+
+    static boolean directHelp(String normalized) {
+        return DIRECT_HELP.matcher(normalized).matches();
+    }
+
+    static boolean sensitiveWording(String normalized) {
+        return SENSITIVE_WORDING.matcher(normalized).find();
+    }
+
+    static boolean preservesSensitiveWording(String source, String candidate, String normalizedSource,
+                                              String normalizedCandidate) {
+        if (preservesWording(source, candidate, normalizedSource, normalizedCandidate)) return true;
+        // These helpers add a speaker's possessive or feeling without changing the reported symptom.
+        String wording = normalizedCandidate.replaceFirst(
+                "^(kepala|dada|perut|tekak|belakang|kaki|tangan) saya (?=sakit\\b)", "$1 ")
+                .replaceFirst("^我(?:觉得|覺得)(?=有)", "我");
+        return !wording.equals(normalizedCandidate) && preservesWording(source, candidate, normalizedSource, wording);
+    }
+
     static boolean statesOwnMessage(String normalized) {
         return STATED_MESSAGE.matcher(normalized).find();
     }
