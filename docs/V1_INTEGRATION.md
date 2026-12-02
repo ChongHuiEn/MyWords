@@ -1,5 +1,7 @@
 # MyWords V1 integration
 
+The [final release handoff](V1_FINAL_RELEASE.md) records the approved UX, ILMU speech integration, and latest combined-build evidence.
+
 The V1 integration starts from GitHub `main` at `793ebdf`, which includes the team's browser speech, offline phrasebook, personalization and Hybrid + ILMU work. The V1 screens come from the original local prototype. The integrated copy retains its styling, pictograms, layout and motion. Changes to the interaction panels reflect microphone state, online permission, clarification, and saved feedback.
 
 The requester approved these additive changes for the isolated `feature/v1-full-stack-integration` branch on 1 December 2026. Approval from the affected teammates is pending. The follow-up removes the V1 Settings switch and moves the communicator’s decision into the first request that needs online help.
@@ -66,7 +68,7 @@ Feedback is scoped to the current fictional profile and conversation partner. An
 
 | Area | Reused implementation and V1 change |
 |---|---|
-| UI and speech | `v1/` copies the original V1 HTML, CSS and controls. V1 Talk uses browser MediaRecorder and the Java ILMU ASR route. V1 keeps its local-voice synthesis and Web Audio chime. The earlier browser recognizer remains in the teammate GUI and in the V1 Git history. |
+| UI and speech | `v1/` copies the original V1 HTML, CSS and controls. V1 Talk uses browser MediaRecorder and the Java ILMU ASR route. Playback uses the consented ILMU voice or matching device speech. The Web Audio chime remains local. The earlier browser recognizer remains in the teammate GUI and in the V1 Git history. |
 | Role B and Hybrid | Existing `AIHelper.forHybrid`, provider model, transport, validation, and display-log format. V1 filters a detected Malay request that becomes a first-person action before logging. `HybridEngine.answerChoices` exposes reviewed either-or replies without changing routing. |
 | Role C and offline | Existing Hybrid exact library, urgency checks, saved phrases and D11 `OfflineSuggestions`. V1 adds a reviewed subset of whole-input phrasebook matches and an exact direct-help path. `CommunicationRules` now recognizes the shared `OTHERS` code for feedback. |
 | Roles A and D web bridge | The Java server adds an opt-in loopback mode. `BrowserV1` reuses `FeedbackManager`, `BrowserRecords` and `FileManager`. Other launch modes and existing endpoint shapes remain available. |
