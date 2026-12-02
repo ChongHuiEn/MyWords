@@ -4,6 +4,8 @@
 
 **Release decision:** Ready to begin internal UAT. Feature freeze and submission sign-off remain open. Mixed-language recognition lost or changed words in the live trials, the urgent mixed-language audio needs a listener review, physical phones still need testing, and the team needs to review the release candidate before integration into shared `main`.
 
+The [speech safety follow-up](V1_SPEECH_SAFETY.md) traces the reproduced urgent readback issue and defines the remaining listening gate. MyWords must never replace emergency assistance. The [manual Urgent help follow-up](V1_MANUAL_URGENT_HELP.md) records the latest V1 routing and local alert preview.
+
 ## Build and provenance
 
 - Local branch `feature/v1-final-integration` in the sibling worktree `MyWords V1 Final`.

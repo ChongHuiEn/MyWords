@@ -8,19 +8,22 @@
     settings: '<circle cx="12" cy="12" r="3"/><path d="m9.3 3-.5 2.4-2 .9-2.1-1.1-2.1 3.7L4.3 11v2l-1.7 2.1 2.1 3.7 2.1-1.1 2 .9.5 2.4h5.4l.5-2.4 2-.9 2.1 1.1 2.1-3.7-1.7-2.1v-2l1.7-2.1-2.1-3.7-2.1 1.1-2-.9-.5-2.4Z"/>',
     home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
     mic: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/>',
-    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8m-8 11a2 2 0 0 0 4 0M2 8a10 10 0 0 1 2-5m18 5a10 10 0 0 0-2-5"/>',
+    bell: '<path class="call-bell-body" d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8m-8 11a2 2 0 0 0 4 0"/>'
+      + '<path class="call-bell-lines" stroke-width="1.35" d="M3.9 4.1A8 8 0 0 0 2.5 8M2.4 2.4A11 11 0 0 0 .4 8M20.1 4.1A8 8 0 0 1 21.5 8M21.6 2.4A11 11 0 0 1 23.6 8"/>',
     keyboard: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M6 9.5h.01m4 0h.01m4 0h.01m4 0h.01m-12 4h.01m4 0h4m4 0h.01"/>',
     water: '<path d="M5 4h14l-1.6 15a1 1 0 0 1-1 .9H7.6a1 1 0 0 1-1-.9Z"/><path d="M6 10c2-1.6 4-1.6 6 0s4 1.6 6 0"/>',
     hungry: '<path d="M3 12h18a9 9 0 0 1-18 0zm5 9h8M9 4c-2 2 2 3 0 5m6-5c-2 2 2 3 0 5"/>',
     toilet: '<path d="M3.5 3.5h7v9h-7zm7 7h9a1 1 0 0 1 0 2h-9m9 0A6 6 0 0 1 14 18.5h-1v2.5H7l1.3-4.3a6 6 0 0 1-4.8-4.2M6 6h2"/>',
     help: '<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7h-.5a6 6 0 0 1-4.4-2l-4.5-5a1.6 1.6 0 0 1 2.3-2.2L8 15"/>',
+    urgentHelp: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3.5h.01"/>',
     pain: '<circle cx="9" cy="5" r="3"/><path d="M2.5 21v-3.5a6.5 6.5 0 0 1 11.6-4M6 21v-4m5 4v-3m8-8-2.5 4.5h4L18 19"/>',
-    rest: '<path d="M3 19V6m0 9h18v4m0-4v-3a2 2 0 0 0-2-2h-8v5M3 15h8"/><circle cx="7" cy="11" r="2"/>',
     yes: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
     no: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>',
     check: '<path d="m5 12 4.5 4.5L19 7"/>',
     close: '<path d="m6 6 12 12m0-12L6 18"/>',
     lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
+    logout: '<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m7-12 4 4-4 4m4-4H8"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
     speaker: '<path d="M11 4 6 8H3v8h3l5 4zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>'
   };
@@ -30,23 +33,24 @@
   const warmNeeds = new Set(['hungry', 'help', 'pain']);
   const bars = [18, 31, 51, 72, 42, 65, 112, 88, 52, 77, 48, 24, 36, 16];
   const settings = localData.preferences();
-  let profile = {};
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let callNoticeTimer;
+  let hasSavedDetails = false;
+  let demoPaused = localData.demoPaused();
   let remembered = 0;
-  let voicePermission = false;
-  let onlineSpeechAvailable = false;
-  let onlineSpeechAllowed = false;
-  let profileLoaded = false;
+  let aiConsent = localData.aiConsent();
+  let onlineSpeechConsent = localData.speechConsent();
   const transient = [];
   const state = {
     route: '', mode: 'idle', words: '', composerHint: '', candidates: [], rejections: [], selected: -1, final: null,
     feedback: null, quick: '', audio: null, call: '', callRun: 0, voice: null, voiceRun: 0,
-    search: null, result: null, sharing: 'ask', transcript: null, retryCount: 0, ripple: false
+    search: null, result: null, sharing: aiConsent === true ? 'allowed' : 'offline', transcript: null, retryCount: 0, talkGuide: false
   };
   const t = key => copy.translate(key, settings.language);
   const lang = language => copy.locales[language] || copy.locales.en;
   const text = id => $(id)?.value.trim() || '';
   const button = (key, action, style = 'secondary', glyph = '', extra = '') =>
-    `<button type="button" class="${style}" data-action="${action}" ${extra}>${glyph ? icon(glyph) : ''}<span>${t(key)}</span></button>`;
+    `<button type="button" class="${style}" data-action="${action}" ${extra}>${glyph ? icon(glyph) : ''}<span data-copy="${key}">${t(key)}</span></button>`;
 
   function announce(message) {
     $('notice').textContent = message;
@@ -91,7 +95,7 @@
     const control = pending ? 'id="talk-status" tabindex="-1" role="group"'
       : 'id="talk" type="button" data-action="talk" aria-describedby="talk-description"';
     const wave = bars.map((height, index) => `<i style="--bar:${height}px;--delay:${index * -95}ms"></i>`).join('');
-    return `<div class="talk-wrap" data-guide="${state.mode === 'idle' && state.ripple}">
+    return `<div class="talk-wrap" data-guide="${state.mode === 'idle' && state.talkGuide}">
       <${tag} class="talk-button" ${control} data-recording="${listening}" aria-labelledby="talk-label">
         <span class="talk-glyph">${icon(listening ? 'stop' : 'mic')}</span>
         <span class="talk-text"><strong id="talk-label">${t(label)}</strong>
@@ -123,24 +127,6 @@
           ? button('restoreTranscript', 'restore-transcript', 'quiet') : ''}
       </div>
     </form>`;
-  }
-
-  function voicePermissionPanel() {
-    return `<div class="work-panel">
-      ${panelHeading('talk', 'voiceNotice')}
-      <div class="actions">${button('startMic', 'allow-mic', 'primary', 'mic')}
-      ${button('typed', 'type', 'secondary', 'keyboard')}</div>
-    </div>`;
-  }
-
-  function aiPermissionPanel() {
-    return `<div class="work-panel">
-      ${panelHeading('onlineAi', 'sharingNote', 'back', 'edit-words')}
-      <div class="actions">
-        ${button('aiEnable', 'allow-ai', 'primary')}
-        ${button('useOffline', 'offline-only')}
-      </div>
-    </div>`;
   }
 
   function loadingPanel() {
@@ -216,20 +202,17 @@
   function resultPanel() {
     const hasResults = state.candidates.length > 0;
     const result = state.result;
-    const help = result?.action === 'urgent' || result?.action === 'check';
-    const review = !help && state.transcript?.raw === state.words && state.transcript.review;
-    const title = help ? 'helpResult' : result?.action === 'clarify' ? 'clarifyResult'
+    const review = state.transcript?.raw === state.words && state.transcript.review;
+    const title = result?.action === 'clarify' ? 'clarifyResult'
       : hasResults ? 'choose' : result?.failed ? 'findingFailed' : state.retryCount ? 'noNewResults' : 'noMatches';
     const offlineExhausted = result?.assistance === 'offline' && !hasResults;
-    const canRetry = !help && result?.action !== 'clarify' && !offlineExhausted && state.retryCount < 2;
-    const hint = hasResults ? 'chooseHint' : !help && result?.action !== 'clarify' ? 'tryHint' : '';
+    const canRetry = result?.action !== 'clarify' && !offlineExhausted && state.retryCount < 2;
+    const hint = hasResults ? 'chooseHint' : result?.action !== 'clarify' ? 'tryHint' : '';
     const status = result?.retryFailed ? 'retryFailed' : result?.failed ? 'serverUnavailable'
       : result?.assistance === 'offline' && state.sharing === 'allowed' ? 'aiUnavailable' : '';
     const message = result?.message && result.action !== 'fallback' ? `<p class="status-text">${escape(result.message)}</p>` : '';
     const answers = result?.answers?.length ? `<div class="actions">${result.answers.map((phrase, index) =>
       `<button class="secondary" type="button" data-action="clarify-answer" data-index="${index}">${escape(phrase)}</button>`).join('')}</div>` : '';
-    const emergency = result?.emergency?.length ? `<div class="actions">${result.emergency.map((phrase, index) =>
-      `<button class="secondary" type="button" data-action="show-preset" data-index="${index}">${escape(phrase)}</button>`).join('')}</div>` : '';
     return `<div class="work-panel results-panel">
       <div class="results-heading">
         <h2 id="work-title" tabindex="-1">${t(title)}</h2>
@@ -237,8 +220,8 @@
         <p id="work-hint" ${hint ? '' : 'hidden'}>${hint ? t(hint) : ''}</p>
       </div>
       ${message}
-      ${status && !help ? `<p class="status-text">${t(status)}</p>` : ''}
-      ${emergency || answers}
+      ${status ? `<p class="status-text">${t(status)}</p>` : ''}
+      ${answers}
       ${transcriptPanel(review)}
       ${hasResults ? `<div id="candidate-list" class="candidates" role="group" aria-labelledby="work-title">
         ${state.candidates.map((_, index) => `<div class="candidate-slot" id="slot-${index}">${candidateCard(index)}</div>`).join('')}
@@ -273,7 +256,7 @@
   function renderCommunication(focus) {
     const markup = {
       idle: idlePanel, recording: idlePanel, 'voice-starting': idlePanel, 'voice-processing': idlePanel,
-      'voice-permission': voicePermissionPanel, 'ai-permission': aiPermissionPanel, compose: () => composePanel(false), editing: () => composePanel(true),
+      compose: () => composePanel(false), editing: () => composePanel(true),
       loading: loadingPanel, results: resultPanel, ready: readyPanel
     };
     $('home-title').classList.toggle('sr-only', !['idle', 'recording', 'voice-starting', 'voice-processing'].includes(state.mode));
@@ -284,8 +267,9 @@
   }
 
   function setMode(mode, focus = 'work-title') {
-    const enteringResults = ['loading', 'ai-permission'].includes(state.mode) && mode === 'results';
-    state.ripple = mode === 'idle' && state.mode !== 'idle';
+    const enteringResults = state.mode === 'loading' && mode === 'results';
+    state.talkGuide = mode === 'idle' && state.mode !== 'idle' && state.route === 'home'
+      && !reducedMotion.matches && !state.audio?.active;
     state.mode = mode;
     renderCommunication(focus);
     if (enteringResults) $('candidate-list')?.classList.add('candidates-enter');
@@ -321,10 +305,15 @@
   }
 
   function startNewTalk() {
-    if (state.rejections.some(item => item?.pending)) return;
+    if (urgentActive() || state.rejections.some(item => item?.pending)) return;
     cancelSearch();
-    if (!voicePermission && speech.supported() && navigator.onLine) setMode('voice-permission');
-    else listen();
+    if (aiConsent !== true) {
+      if (state.transcript) state.words = '';
+      state.transcript = null;
+      compose('aiConsentRequired', 'work-title');
+      return;
+    }
+    listen();
   }
 
   function listen() {
@@ -354,7 +343,7 @@
         setMode('compose', focus ? 'work-title' : '');
         announce(transcript ? `${t(hint)} ${transcript}` : t(hint));
       }
-    });
+    }, signal => backend.consent(true, signal));
   }
 
   function cancelSearch() {
@@ -389,7 +378,7 @@
     return '';
   }
 
-  async function generate({ allow = false, focus = 'work-title', retry = false } = {}) {
+  async function generate({ focus = 'work-title', retry = false } = {}) {
     if (state.search || state.rejections.some(item => item?.pending)) return;
     const value = retry ? state.words : readWords(300);
     if (!value) return;
@@ -405,16 +394,6 @@
     setMode('loading', focus);
     announce(t('finding'));
     try {
-      if (allow) {
-        try {
-          await backend.consent(true, search.controller.signal);
-          if (state.search !== search) return;
-          state.sharing = 'allowed';
-        } catch {
-          if (state.search !== search) return;
-          state.sharing = 'offline';
-        }
-      }
       const result = await backend.suggest(value.replace(/[\r\n\t]+/g, ' '), settings,
         state.sharing, search.turn, search.controller.signal);
       if (state.search !== search) return;
@@ -439,12 +418,6 @@
       state.result = { failed: true, candidates: [] };
     }
     state.search = null;
-    if (state.result.offerOnline && state.sharing === 'ask') {
-      const focus = $('communication').contains(document.activeElement);
-      setMode('ai-permission', focus ? 'work-title' : '');
-      announce(t('onlineAi'));
-      return;
-    }
     showResults();
   }
 
@@ -558,7 +531,7 @@
         });
         if (!result.remembered) throw new Error('Feedback not retained');
         rejection.remembered = true;
-        remembered++;
+        if (state.rejections[index] === rejection) remembered++;
         message = 'feedbackSaved';
       } catch {
         message = 'feedbackFailed';
@@ -588,7 +561,7 @@
       refreshCandidate(index);
       try {
         await backend.review('v1-undo', { receipt: rejection.receipt });
-        if (saved) remembered = Math.max(0, remembered - 1);
+        if (saved && state.rejections[index] === rejection) remembered = Math.max(0, remembered - 1);
       } catch {
         rejection.notice = 'undoFailed';
         return;
@@ -621,9 +594,15 @@
   function renderQuickNeeds() {
     const grid = $('quick-grid');
     const output = $('quick-output');
-    grid.innerHTML = copy.needs.map(key => `<button class="quick-button" type="button" data-action="quick" data-need="${key}" data-tone="${warmNeeds.has(key) ? 'warm' : 'green'}" aria-pressed="false">
-      <span class="quick-icon">${icon(key)}</span><span class="quick-label">${t(key)}</span><span class="quick-check" aria-hidden="true">${icon('check')}</span>
-    </button>`).join('');
+    grid.innerHTML = copy.needs.map(key => {
+      const urgent = key === 'urgentHelp';
+      const tone = urgent ? 'urgent' : warmNeeds.has(key) ? 'warm' : 'green';
+      const detail = urgent ? `<small class="urgent-tile-hint" aria-hidden="true">${t('tapToStop')}</small>` : '';
+      return `<button class="quick-button" type="button" data-action="quick" data-need="${key}" data-tone="${tone}" aria-pressed="false">
+        <span class="quick-icon">${icon(key)}</span><span class="quick-label">${t(key)}${detail}</span>
+        <span class="quick-check" aria-hidden="true">${icon('check')}</span>
+      </button>`;
+    }).join('');
     grid.append(output);
   }
 
@@ -661,7 +640,12 @@
     const final = sound?.origin === 'final';
     for (const control of $('quick-grid').querySelectorAll('.quick-button')) {
       const selected = state.quick === control.dataset.need;
-      control.setAttribute('aria-pressed', String(selected));
+      const urgent = control.dataset.need === 'urgentHelp';
+      const pressed = selected && (!urgent || sound?.active);
+      control.setAttribute('aria-pressed', String(pressed));
+      if (urgent) {
+        control.setAttribute('aria-label', pressed ? `${t('urgentHelp')} · ${t('tapToStop')}` : t('urgentHelp'));
+      }
       if (selected && quick) control.setAttribute('aria-describedby', 'quick-phrase quick-status');
       else control.removeAttribute('aria-describedby');
     }
@@ -671,11 +655,14 @@
       placeQuickOutput();
       $('quick-phrase').lang = lang(sound.language);
       $('quick-phrase').textContent = sound.text;
-      $('quick-status').textContent = t(sound.status === 'audioUnavailable' ? 'voiceUnavailable' : playbackStatus(sound));
+      const status = sound.status === 'audioUnavailable'
+        ? (sound.need === 'urgentHelp' ? 'urgentUnavailable' : 'voiceUnavailable') : playbackStatus(sound);
+      $('quick-status').textContent = t(status);
     }
     const stop = $('quick-stop');
-    const returnFocus = document.activeElement === stop && !(quick && sound.active);
-    stop.hidden = !(quick && sound.active);
+    const canStopHere = quick && sound.active && sound.need !== 'urgentHelp';
+    const returnFocus = document.activeElement === stop && !canStopHere;
+    stop.hidden = !canStopHere;
     if (returnFocus) $('quick-grid').querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
     const speak = $('speak-final');
     if (speak) {
@@ -720,26 +707,59 @@
     updateVoicePreview();
   }
 
+  function urgentActive() {
+    return state.audio?.need === 'urgentHelp' && state.audio.active;
+  }
+
+  function updateAiConsent(decision) {
+    aiConsent = decision;
+    state.sharing = decision === true ? 'allowed' : 'offline';
+    const control = $('ai-consent-control');
+    if (control) control.checked = decision === true;
+    if (decision !== true && (state.search || state.voice)) compose('aiConsentRequired', 'work-title');
+    if (decision !== null) backend.consent(decision).catch(() => {});
+  }
+
+  function updateSpeechConsent(decision) {
+    onlineSpeechConsent = decision;
+    const control = $('tts-control')?.querySelector('input');
+    if (control) control.checked = decision === true;
+    const sound = state.audio;
+    if (decision !== true && sound?.active && sound.online && sound.engine !== 'device') stopAudio(true);
+  }
+
+  function reportConsentSave(saved) {
+    if (state.route === 'settings') settingsNotice(saved ? 'preferenceSaved' : 'localUnavailable');
+    else if (!saved) announce(t('localUnavailable'));
+  }
+
   function playPhrase(origin, phrase) {
-    if (!phrase || (state.audio?.active && state.audio.origin === origin && state.audio.text === phrase.text)) return;
+    if (!phrase || urgentActive()
+        || (state.audio?.active && state.audio.origin === origin && state.audio.text === phrase.text)) return;
+    const urgent = phrase.need === 'urgentHelp';
+    stopTalkGuide();
     stopCall();
-    const sound = { ...phrase, origin, voice: settings.speechVoice, status: 'audioPreparing', active: true };
+    const sound = { ...phrase, origin, voice: settings.speechVoice, status: 'audioPreparing', active: true,
+      online: !urgent && onlineSpeechConsent === true && navigator.onLine };
+    state.quick = phrase.need || '';
     state.audio = sound;
     updateAudioUI();
     announce(origin === 'quick' ? `${t(sound.status)} ${sound.text}` : t(sound.status));
-    playback.speak(sound, onlineSpeechAvailable && onlineSpeechAllowed, (status, engine) => {
+    const update = (status, engine) => {
       if (state.audio !== sound) return;
       sound.status = status;
       sound.engine = engine;
-      sound.active = status === 'speaking' || status === 'audioUsingDevice';
+      sound.active = status === 'speaking' || status === 'audioUsingDevice' || status === 'urgentPlaying';
       updateAudioUI();
       const statusText = t(playbackStatus(sound));
       announce(origin === 'quick' ? `${statusText} ${sound.text}` : statusText);
-    });
+    };
+    if (urgent) playback.urgent(sound, update);
+    else playback.speak(sound, sound.online, update);
   }
 
-  function stopAudio(report = false) {
-    if (!state.audio) return;
+  function stopAudio(report = false, cancelUrgent = false) {
+    if (!state.audio || (urgentActive() && !cancelUrgent)) return;
     playback.stop();
     const sound = state.audio;
     if (report) {
@@ -754,17 +774,21 @@
   }
 
   function updateCall() {
-    const active = ['callStarting', 'calling'].includes(state.call);
-    const glyph = active ? 'stop' : state.call === 'callSent' ? 'check' : 'bell';
-    const label = active ? 'stopCall' : 'call';
-    const status = state.call ? ` <small>${t(state.call)}</small>` : '';
+    const ringing = state.call === 'calling';
+    const active = ringing || state.call === 'callStarting';
+    const label = t(active ? 'calling' : 'call');
+    const detail = active ? t('tapToStop') : state.call === 'callFailed' ? t('callFailed') : '';
     const callButton = $('call');
     callButton.dataset.active = String(active);
-    callButton.setAttribute('aria-label', t(label));
-    callButton.innerHTML = `${icon(glyph)}<span>${t(label)}${status}</span>`;
+    callButton.dataset.ringing = String(ringing);
+    callButton.setAttribute('aria-label', active ? `${label} ${detail}` : label);
+    $('call-label').textContent = label;
+    $('call-detail').textContent = detail;
+    $('call-detail').hidden = !detail;
   }
 
   function stopCall(report = false) {
+    clearTimeout(callNoticeTimer);
     if (!state.call) return;
     state.callRun++;
     localAudio.stopChime();
@@ -774,78 +798,85 @@
   }
 
   function call() {
+    if (urgentActive()) return;
     if (['callStarting', 'calling'].includes(state.call)) { stopCall(true); return; }
+    clearTimeout(callNoticeTimer);
+    stopTalkGuide();
     if (state.audio?.active) stopAudio(true);
     const run = ++state.callRun;
     state.call = 'callStarting';
     updateCall();
     localAudio.chime(status => {
       if (run !== state.callRun) return;
-      state.call = status;
+      state.call = status === 'callSent' ? '' : status;
       updateCall();
       announce(t(status));
-      if (status !== 'calling') setTimeout(() => {
-        if (run === state.callRun) stopCall();
-      }, 1800);
+      if (status === 'callFailed') callNoticeTimer = setTimeout(stopCall, 1800);
     });
   }
 
   function choices(key, label, options) {
-    return `<fieldset class="choice"><legend>${t(label)}</legend><div class="choice-items">
-      ${options.map(([value, name]) => `<label><input class="sr-only" type="radio" id="${key}-${value}" name="${key}" value="${value}" ${settings[key] === value ? 'checked' : ''}>${icon('check')}<span>${name}</span></label>`).join('')}
-    </div></fieldset>`;
+    return `<fieldset class="choice"><legend data-copy="${label}">${t(label)}</legend>
+      <div class="segment-track" style="--segments:${options.length}">
+        ${options.map(([value, name, copyKey]) => `<label><input class="sr-only" type="radio" id="${key}-${value}" name="${key}" value="${value}" ${settings[key] === value ? 'checked' : ''}>${icon('check')}<span ${copyKey ? `data-copy="${copyKey}"` : ''}>${name}</span></label>`).join('')}
+      </div>
+    </fieldset>`;
   }
 
-  function renderSettings(draft = profile, open = false) {
-    const named = keys => keys.map(key => [key, t(key)]);
-    const profileInputs = localData.profileFields.map(key => `<label class="field">${t(key)}<input type="text" name="${key}" maxlength="160" value="${escape(draft[key] || '')}"></label>`).join('');
+  function renderSettings() {
+    const named = keys => keys.map(key => [key, t(key), key]);
     $('settings').innerHTML = `
-      <div class="settings-intro"><h1 id="settings-title" tabindex="-1">${t('settings')}</h1><p>${t('settingsIntro')}</p><p id="settings-status" class="status-text" hidden></p></div>
+      <div class="settings-intro"><h1 id="settings-title" tabindex="-1" data-copy="settings">${t('settings')}</h1><p data-copy="settingsIntro">${t('settingsIntro')}</p><p id="settings-status" class="status-text" hidden></p></div>
       <div class="settings-grid">
         <section class="settings-panel" aria-labelledby="appearance-title">
-          <h2 id="appearance-title">${t('appearance')}</h2>
+          <h2 id="appearance-title" data-copy="appearance">${t('appearance')}</h2>
           <div class="settings-columns">
             ${choices('size', 'size', named(['regular', 'large', 'largest']))}
             ${choices('theme', 'theme', named(['light', 'dark']))}
           </div>
         </section>
         <section class="settings-panel" aria-labelledby="language-title">
-          <h2 id="language-title">${t('language')}</h2>
+          <h2 id="language-title" data-copy="language">${t('language')}</h2>
           <div class="settings-columns">
-            ${choices('language', 'interfaceLanguage', languages)}
-            <label class="field">${t('suggestionLanguage')}<select name="suggestionLanguage">
-              ${[['match', t('match')], ...languages, ['mix', t('rojak')]].map(([key, label]) => `<option value="${key}" ${settings.suggestionLanguage === key ? 'selected' : ''}>${label}</option>`).join('')}
+            ${choices('language', 'interfaceLanguage', [['en', 'English'], ['ms', 'Melayu'], ['zh', '中文']])}
+            <label class="field"><span data-copy="suggestionLanguage">${t('suggestionLanguage')}</span><select name="suggestionLanguage">
+              ${[['match', t('match'), 'match'], ...languages, ['mix', t('rojak'), 'rojak']].map(([key, label, copyKey]) => `<option value="${key}" ${copyKey ? `data-copy="${copyKey}"` : ''} ${settings.suggestionLanguage === key ? 'selected' : ''}>${label}</option>`).join('')}
             </select></label>
           </div>
         </section>
         <section class="settings-panel" aria-labelledby="profile-title">
-          <h2 id="profile-title">${t('personalization')}</h2>
+          <h2 id="profile-title" tabindex="-1" data-copy="personalization">${t('personalization')}</h2>
           ${choices('speechVoice', 'voicePreference', named(['male', 'female']))}
-          <div id="tts-control" ${onlineSpeechAvailable ? '' : 'hidden'}>
-            <p id="tts-note" class="form-hint">${t('ttsSharing')}</p>
+          <div>
+            <p id="ai-consent-note" class="form-hint" data-copy="aiConsentNote">${t('aiConsentNote')}</p>
+            <label class="checkbox-label"><input type="checkbox" name="aiAssistance" id="ai-consent-control" aria-describedby="ai-consent-note"
+              ${aiConsent === true ? 'checked' : ''}><span data-copy="aiAssistance">${t('aiAssistance')}</span></label>
+          </div>
+          <div id="tts-control">
+            <p id="tts-note" class="form-hint" data-copy="ttsSharing">${t('ttsSharing')}</p>
             <label class="checkbox-label"><input type="checkbox" name="onlineSpeech" aria-describedby="tts-note"
-              ${onlineSpeechAllowed ? 'checked' : ''}>${t('ttsAllow')}</label>
+              ${onlineSpeechConsent === true ? 'checked' : ''}><span data-copy="ttsAllow">${t('ttsAllow')}</span></label>
           </div>
           <div class="actions">${button('previewVoice', 'preview-voice', 'secondary', 'speaker', 'id="preview-voice"')}</div>
           <p id="preview-status" class="status-text" hidden></p>
-          <details id="profile-details" ${open ? 'open' : ''}><summary>${t('optionalProfile')}</summary>
-            <form id="profile-form">
-              <p class="form-hint">${t('profileHint')}</p>
-              <div class="settings-columns">${profileInputs}</div>
-              <div class="actions">
-                <button type="submit" class="primary" id="profile-save">${t('profileSave')}</button>
-                ${button('profileClear', 'confirm-profile', 'secondary', '', 'id="confirm-profile"')}
-              </div>
-              <div id="profile-confirmation" class="feedback-panel" hidden></div>
-              <p id="profile-status" class="status-text" hidden></p>
-            </form>
-          </details>
-           ${remembered ? `<div class="actions">${button('feedbackClear', 'confirm-clear-feedback', 'quiet', '', 'id="confirm-clear-feedback"')}</div>
-          <div id="feedback-confirmation" class="feedback-panel" hidden></div>` : ''}
-          <p id="feedback-status" class="status-text" hidden></p>
+          <div id="settings-data-actions" class="actions" hidden>
+            ${button('profileClear', 'confirm-profile', 'quiet', '', 'id="confirm-profile" hidden')}
+            ${button('feedbackClear', 'confirm-clear-feedback', 'quiet', '', 'id="confirm-clear-feedback" hidden')}
+          </div>
+          <div id="profile-confirmation" class="feedback-panel" hidden></div>
+          <div id="feedback-confirmation" class="feedback-panel" hidden></div>
+          <p id="settings-data-status" class="status-text" hidden></p>
         </section>
-      </div>`;
+      </div>
+      <div class="settings-session">${button('logOut', 'log-out', 'secondary log-out', 'logout', 'id="log-out"')}</div>`;
     updateVoicePreview();
+    updateDataControls();
+  }
+
+  function updateDataControls() {
+    $('confirm-profile').hidden = !hasSavedDetails;
+    $('confirm-clear-feedback').hidden = !remembered;
+    $('settings-data-actions').hidden = !hasSavedDetails && !remembered;
   }
 
   function settingsNotice(key, id = 'settings-status') {
@@ -860,7 +891,7 @@
     box.hidden = !open;
     if (open) {
       const heading = `${kind}-confirm-heading`;
-      box.innerHTML = `<h3 id="${heading}" tabindex="-1">${t(kind === 'profile' ? 'confirmClear' : 'confirmFeedbackClear')}</h3>
+      box.innerHTML = `<h3 id="${heading}" tabindex="-1" data-copy="${kind === 'profile' ? 'confirmClear' : 'confirmFeedbackClear'}">${t(kind === 'profile' ? 'confirmClear' : 'confirmFeedbackClear')}</h3>
       <div class="actions">${button('clearYes', `clear-${kind}`, 'primary')}${button('cancel', `cancel-clear-${kind}`, 'secondary')}</div>`;
       $(heading).focus();
     } else {
@@ -870,14 +901,12 @@
 
   function changeSetting(control) {
     const field = control.name;
-    const open = $('profile-details').open;
-    const draft = Object.fromEntries(new FormData($('profile-form')));
     if (field === 'speechVoice' && state.audio?.active) stopAudio(true);
     settings[field] = control.value;
     const saved = localData.write('preferences', settings);
     applyPreferences();
     if (field === 'language') {
-      renderSettings(draft, open);
+      updateVoicePreview();
       renderQuickNeeds();
       renderCommunication();
       updateCall();
@@ -886,32 +915,89 @@
     settingsNotice(saved ? 'preferenceSaved' : 'localUnavailable');
   }
 
+  function resetDemo() {
+    cancelSearch();
+    cancelVoice();
+    stopAudio(false, true);
+    stopCall();
+    stopTalkGuide();
+    demoPaused = true;
+    backend.pauseDemo();
+    localData.setDemoPaused(true);
+    hasSavedDetails = false;
+    remembered = 0;
+    transient.length = 0;
+    Object.assign(state, { words: '', composerHint: '', transcript: null, candidates: [], rejections: [],
+      selected: -1, result: null, final: null, feedback: null, quick: '', retryCount: 0, editFrom: undefined });
+    setMode('idle', '');
+    $('settings').replaceChildren();
+    announce('');
+    location.hash = 'welcome';
+    route();
+  }
+
+  const resetSetup = window.MyWordsOnboarding.panel({
+    choices: () => ({ ai: aiConsent, voice: onlineSpeechConsent }),
+    save: (ai, voice) => {
+      const aiSaved = localData.saveAiConsent(ai);
+      const voiceSaved = localData.saveSpeechConsent(voice);
+      updateAiConsent(ai);
+      updateSpeechConsent(voice);
+      reportConsentSave(aiSaved && voiceSaved);
+    },
+    open: routeName => {
+      if (demoPaused && routeName !== 'welcome') {
+        demoPaused = false;
+        backend.resumeDemo();
+        localData.setDemoPaused(false);
+      }
+      location.hash = routeName;
+      route();
+    }
+  });
+
   function route(initial = false) {
-    const next = location.hash === '#settings' ? 'settings' : 'home';
+    const requested = location.hash.slice(1);
+    const complete = aiConsent !== null && onlineSpeechConsent !== null;
+    let next = requested === 'settings' ? 'settings' : 'home';
+    if (requested === 'welcome' || !complete) next = !complete && requested === 'setup' ? 'setup' : 'welcome';
+    if (demoPaused) next = 'welcome';
     if (state.route === next) return;
+    const previous = state.route;
     state.route = next;
+    const entering = next === 'welcome' || next === 'setup';
+    if (entering) {
+      stopTalkGuide();
+      stopAudio(false, true);
+      stopCall();
+      cancelVoice();
+      cancelSearch();
+      if (state.mode.startsWith('voice-') || state.mode === 'recording') setMode('idle', '');
+      if (state.mode === 'loading') compose('', '');
+      if (next === 'setup') resetSetup();
+    } else if (previous !== 'home' && previous !== 'settings' && previous !== 'setup') {
+      backend.consent(aiConsent === true).catch(() => {});
+    }
     if (next === 'settings') {
+      stopTalkGuide();
       stopCall();
       if ($('compose-form') && state.mode === 'compose') state.words = $('words').value;
       dismissFeedback();
-      stopAudio();
+      stopAudio(false, true);
       cancelVoice();
       if (state.mode.startsWith('voice-') || state.mode === 'recording') setMode('idle', '');
       if (state.mode === 'loading') compose('', '');
       renderSettings();
       loadSettings();
-      playback.available().then(available => {
-        onlineSpeechAvailable = available;
-        if ($('tts-control')) $('tts-control').hidden = !available;
-      });
-
-    } else {
+    } else if (next === 'home') {
       if (state.audio?.origin === 'preview') stopAudio();
-      state.ripple = state.mode === 'idle';
+      state.talkGuide = state.mode === 'idle' && !reducedMotion.matches && !state.audio?.active;
       if (state.mode !== 'editing') renderCommunication();
+      $('home').classList.toggle('setup-arrival', previous === 'setup');
     }
-    $('home').hidden = next !== 'home';
-    $('settings').hidden = next !== 'settings';
+    for (const page of ['home', 'settings', 'welcome', 'setup']) $(page).hidden = page !== next;
+    document.querySelector('.site-header').hidden = entering;
+    document.querySelector('.site-footer').hidden = entering;
     updateNav();
     if (!initial) {
       window.scrollTo(0, 0);
@@ -922,17 +1008,11 @@
 
   const actions = {
     talk: startTalk,
-    'allow-mic': () => { voicePermission = true; listen(); },
     'cancel-voice': () => {
       cancelVoice();
       setMode('idle', 'talk');
     },
-    'allow-ai': () => generate({ allow: true }),
     'talk-again': startNewTalk,
-    'offline-only': () => {
-      state.sharing = 'offline';
-      showResults();
-    },
     type: () => {
       state.transcript = null;
       compose();
@@ -973,14 +1053,12 @@
       const index = Number(control.dataset.index);
       if (state.rejections[index]) return;
       selectCandidate(index);
-      state.quick = '';
       playPhrase('final', currentCandidate());
     },
     'speak-own': () => {
       const value = readWords(500);
       if (!value) return;
       selectCandidate(-1);
-      state.quick = '';
       playPhrase('final', { text: value, language: speech.speechLanguage(value, settings.language) });
     },
     'stop-result': () => {
@@ -1005,7 +1083,6 @@
     'speak-final': () => {
       if (state.audio?.origin === 'final' && state.audio.active) stopAudio(true);
       else if (currentCandidate()) {
-        state.quick = '';
         playPhrase('final', currentCandidate());
       }
     },
@@ -1017,34 +1094,36 @@
       state.words = state.result.answers[Number(control.dataset.index)];
       compose();
     },
-    'show-preset': control => {
-      const phrase = state.result.emergency[Number(control.dataset.index)];
-      if (!phrase) return;
-      stopAudio();
-      state.final = { text: phrase, language: speech.speechLanguage(phrase, state.result.language) };
-      setMode('ready');
-    },
     quick: control => {
+      const need = control.dataset.need;
+      if (urgentActive()) {
+        if (need === 'urgentHelp') stopAudio(true, true);
+        return;
+      }
       if (state.voice) {
         cancelVoice();
         setMode('idle', '');
       }
-      const need = control.dataset.need;
-      state.quick = need;
-      playPhrase('quick', { text: quickPhrase(need, settings.language), language: settings.language });
+      playPhrase('quick', { need, text: quickPhrase(need, settings.language), language: settings.language });
+    },
+    'log-out': () => {
+      resetDemo();
+      backend.logout().catch(() => {});
     },
     'confirm-profile': () => clearConfirmation('profile', true),
     'cancel-clear-profile': () => clearConfirmation('profile', false),
     'clear-profile': async control => {
       control.disabled = true;
       try {
-        profile = await backend.profile({ clear: true });
-        if (state.route !== 'settings') return;
-        renderSettings(profile, true);
-        $('profile-save').focus();
-        settingsNotice('profileCleared', 'profile-status');
+        await backend.savedDetails(true);
+        if (!control.isConnected || state.route !== 'settings') return;
+        hasSavedDetails = false;
+        $('profile-confirmation').hidden = true;
+        updateDataControls();
+        $('profile-title').focus();
+        settingsNotice('profileCleared', 'settings-data-status');
       } catch {
-        if (state.route === 'settings') settingsNotice('serverUnavailable', 'profile-status');
+        if (control.isConnected && state.route === 'settings') settingsNotice('serverUnavailable', 'settings-data-status');
       } finally {
         control.disabled = false;
       }
@@ -1055,18 +1134,18 @@
       control.disabled = true;
       try {
         await backend.feedback(true);
+        if (!control.isConnected || state.route !== 'settings') return;
         remembered = 0;
         transient.length = 0;
         for (const rejection of state.rejections) {
           if (rejection) rejection.remembered = rejection.maybeSaved = false;
         }
-        if (state.route !== 'settings') return;
-        const draft = Object.fromEntries(new FormData($('profile-form')));
-        renderSettings(draft, $('profile-details').open);
-        $('profile-details').querySelector('summary').focus();
-        settingsNotice('feedbackCleared', 'feedback-status');
+        $('feedback-confirmation').hidden = true;
+        updateDataControls();
+        $('profile-title').focus();
+        settingsNotice('feedbackCleared', 'settings-data-status');
       } catch {
-        if (state.route === 'settings') settingsNotice('serverUnavailable', 'feedback-status');
+        if (control.isConnected && state.route === 'settings') settingsNotice('serverUnavailable', 'settings-data-status');
       } finally {
         control.disabled = false;
       }
@@ -1074,47 +1153,20 @@
   };
 
   async function loadSettings() {
-    const form = $('profile-form');
-    const before = new FormData(form);
+    const panel = $('profile-title');
     try {
-      const [saved, history] = await Promise.all([backend.profile(), backend.feedback()]);
-      if (form !== $('profile-form') || state.route !== 'settings') return;
-      profile = saved;
-      profileLoaded = true;
+      const [details, history] = await Promise.all([backend.savedDetails(), backend.feedback()]);
+      if (!panel.isConnected || state.route !== 'settings') return;
+      hasSavedDetails = details.hasSavedDetails;
       remembered = history.count;
-      const draft = new FormData(form);
-      for (const [key, value] of before) {
-        if (value === draft.get(key)) form.elements[key].value = saved[key] || '';
-      }
-      if (Boolean(remembered) !== Boolean($('confirm-clear-feedback')) && !form.contains(document.activeElement)) {
-        renderSettings(Object.fromEntries(new FormData(form)), $('profile-details').open);
-      }
+      updateDataControls();
     } catch {
-      if (form === $('profile-form') && !profileLoaded) settingsNotice('serverUnavailable', 'profile-status');
-    }
-  }
-
-  async function saveProfile(form) {
-    const fields = Object.fromEntries(new FormData(form));
-    const save = form.querySelector('[type="submit"]');
-    save.disabled = true;
-    try {
-      if (Boolean(fields.phrase.trim()) !== Boolean(fields.trigger.trim())) {
-        settingsNotice('phraseTriggerRequired', 'profile-status');
-        return;
-      }
-      profile = await backend.profile({ ...fields, save: true });
-      profileLoaded = true;
-      if (form === $('profile-form')) settingsNotice('profileSaved', 'profile-status');
-    } catch {
-      if (form === $('profile-form')) settingsNotice('serverUnavailable', 'profile-status');
-    } finally {
-      save.disabled = false;
+      if (panel.isConnected && state.route === 'settings') settingsNotice('serverUnavailable', 'settings-data-status');
     }
   }
 
   function stopTalkGuide() {
-    state.ripple = false;
+    state.talkGuide = false;
     $('talk')?.parentElement.setAttribute('data-guide', 'false');
   }
 
@@ -1125,7 +1177,7 @@
     if (event.target.id === 'talk' && ['Enter', ' '].includes(event.key)) stopTalkGuide();
   });
   $('communication').addEventListener('animationend', event => {
-    if (event.animationName === 'talk-guide') stopTalkGuide();
+    if (event.animationName === 'talk-invitation') stopTalkGuide();
   });
   $('main').addEventListener('click', event => {
     const action = event.target.closest('[data-action]');
@@ -1134,8 +1186,11 @@
   $('main').addEventListener('change', event => {
     const control = event.target;
     if (control.name === 'onlineSpeech') {
-      onlineSpeechAllowed = control.checked && onlineSpeechAvailable;
-      if (!onlineSpeechAllowed && state.audio?.active) stopAudio(true);
+      updateSpeechConsent(control.checked);
+      reportConsentSave(localData.saveSpeechConsent(control.checked));
+    } else if (control.name === 'aiAssistance') {
+      updateAiConsent(control.checked);
+      reportConsentSave(localData.saveAiConsent(control.checked));
     } else if (Object.hasOwn(settings, control.name)) {
       changeSetting(control);
     }
@@ -1157,8 +1212,6 @@
       generate();
     } else if (form.id === 'feedback-form') {
       finishFeedback(form);
-    } else if (form.id === 'profile-form') {
-      saveProfile(form);
     }
   });
   $('call').addEventListener('click', call);
@@ -1177,11 +1230,38 @@
     $('main').focus();
   });
   window.addEventListener('hashchange', () => route());
+  window.addEventListener('online', () => {
+    if (demoPaused) backend.logout().catch(() => {});
+    else if (aiConsent !== null && ['home', 'settings'].includes(state.route)) backend.consent(aiConsent).catch(() => {});
+  });
+  window.addEventListener('storage', event => {
+    if (event.storageArea !== localStorage) return;
+    if (event.key === localData.demoPausedStorageKey && localData.demoPaused() && !demoPaused) {
+      resetDemo();
+      return;
+    }
+    if (event.key === localData.speechConsentStorageKey || event.key === null) updateSpeechConsent(localData.speechConsent());
+    if (event.key === localData.aiConsentStorageKey || event.key === null) {
+      const decision = localData.aiConsent();
+      updateAiConsent(decision);
+      if (decision === null && ['home', 'settings'].includes(state.route)) backend.consent(false).catch(() => {});
+    }
+  });
   window.addEventListener('resize', placeQuickOutput);
-  window.addEventListener('pagehide', () => { cancelVoice(); cancelSearch(); stopAudio(); stopCall(); });
+  reducedMotion.addEventListener('change', event => {
+    if (event.matches) stopTalkGuide();
+  });
+  window.addEventListener('pagehide', () => {
+    stopTalkGuide();
+    cancelVoice();
+    cancelSearch();
+    stopAudio(false, true);
+    stopCall();
+  });
   for (const node of document.querySelectorAll('[data-icon]')) node.innerHTML = icon(node.dataset.icon);
   applyPreferences();
   renderQuickNeeds();
   updateCall();
   route(true);
+  if (demoPaused && navigator.onLine) backend.logout().catch(() => {});
 })();

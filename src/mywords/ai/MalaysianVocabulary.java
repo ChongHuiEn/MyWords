@@ -20,7 +20,7 @@ public final class MalaysianVocabulary {
     private static final Pattern VENUE_AFTER = Pattern.compile("(?iu)\\h+" + VENUE_LABEL + "\\b");
 
     private record Entry(String canonical, String category, Pattern protectedTerms, Pattern aliases, Pattern context,
-                         Pattern verifiedAlias, Pattern verifiedDish) {}
+                         Pattern verifiedAlias, Pattern foodName) {}
     record Match(int start, int end, String original, String replacement, String category, boolean verified) {}
 
     private final Entry[] entries = new Entry[MAX_ENTRIES];
@@ -45,7 +45,7 @@ public final class MalaysianVocabulary {
                 }
                 String protectedWords = fields[6].equals("yes") ? fields[0] + "," + fields[3] : "";
                 entries[count++] = new Entry(fields[0], fields[1], terms(protectedWords), aliases, terms(fields[5]),
-                        terms(verified), verified.isEmpty() ? null : terms(fields[0]));
+                        terms(verified), "food".equals(fields[1]) ? terms(fields[0]) : null);
             }
         }
     }
@@ -65,13 +65,23 @@ public final class MalaysianVocabulary {
         String verifiedInput = inputMatch != null && inputMatch.verified() ? inputMatch.replacement() : "";
         for (int i = 0; i < count; i++) {
             Entry entry = entries[i];
-            Pattern dish = entry.verifiedDish();
-            if (dish == null || (!dish.matcher(verifiedInput).matches() && !mentionsDish(input, dish))) continue;
+            Pattern dish = entry.foodName();
+            if (entry.verifiedAlias() == null || (!dish.matcher(verifiedInput).matches() && !mentionsDish(input, dish))) continue;
             String candidate = suggestion;
             suggestion = entry.verifiedAlias().matcher(candidate).replaceAll(match -> Matcher.quoteReplacement(
                     hasVenueLabel(candidate, match) ? match.group() : preserveCase(match.group(), entry.canonical())));
         }
         return suggestion;
+    }
+
+    boolean startsWithFood(String text) {
+        for (int i = 0; i < count; i++) {
+            Pattern name = entries[i].foodName();
+            if (name == null) continue;
+            var match = name.matcher(text);
+            if (match.lookingAt() && !hasVenueLabel(text, match)) return true;
+        }
+        return false;
     }
 
     private static boolean mentionsDish(String text, Pattern dish) {

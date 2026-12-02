@@ -46,6 +46,8 @@ public final class V1SpeechChecks {
             cookie = login.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
             expect(403, upload("audio/wav", audio, origin, false), "permission");
             expect(403, upload("audio/wav", audio, "http://example.invalid", true), "local server");
+            expect(403, upload("audio/wav", audio, origin, true), "AI sentence assistance");
+            setConsent(true);
             expect(415, upload("text/plain", audio, origin, true), "format");
             expect(400, upload("audio/wav", new byte[0], origin, true), "empty");
             expect(400, upload("audio/wav", new byte[48], origin, true), "format");
@@ -54,9 +56,19 @@ public final class V1SpeechChecks {
             expect(200, upload("audio/wav", audio, origin, true), "Tak sakit lah, just tired. 我不要 makan.");
             expect(200, upload("audio/wav", audio, origin, true), "\"text\":\"\"");
             expect(503, upload("audio/wav", audio, origin, true), "Voice service");
+            setConsent(false);
+            expect(403, upload("audio/wav", audio, origin, true), "AI sentence assistance");
+            if (calls.get() != 3) throw new AssertionError("Withdrawal did not stop new ASR requests");
             if (Files.exists(directory.resolve("ai_log.txt"))) throw new AssertionError("ASR created a display log");
         }
         System.out.println("V1 speech HTTP checks passed");
+    }
+
+    private static void setConsent(boolean enabled) throws Exception {
+        expect(200, HTTP.send(HttpRequest.newBuilder(URI.create(origin + "/api/consent"))
+                .header("Origin", origin).header("Cookie", cookie).header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("enabled=" + enabled)).build(),
+                HttpResponse.BodyHandlers.ofString()), "\"aiSharing\":" + enabled);
     }
 
     private static HttpResponse<String> upload(String type, byte[] bytes, String from, boolean permission) throws Exception {

@@ -63,7 +63,6 @@ final class BrowserHybridResponse {
         var choices = turn.choices();
         boolean help = screen.level() != EmergencyScreen.Level.NONE;
         String[] emergency = help ? engine.emergencyBoard(turn.language()) : new String[0];
-        if ("DIRECT_HELP".equals(screen.cue())) emergency = new String[]{screen.quotedInput()};
         return ",\"version\":1,\"action\":" + quote(turn.action())
                 + ",\"language\":" + quote(turn.language().code)
                 + ",\"screen\":{\"level\":" + quote(screen.level().name())

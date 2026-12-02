@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function setup({ online = true } = {}) {
-  const requests = [], plays = [], deviceCalls = [], sources = [], timers = new Map();
+  const requests = [], plays = [], deviceCalls = [], sources = [], clips = [], timers = new Map();
   let timer = 0;
   const window = {
     MyWordsServices: {
@@ -15,6 +15,11 @@ function setup({ online = true } = {}) {
         speak(text, language, update, voice) { deviceCalls.push({ text, language, voice }); update('speaking'); },
         stopSpeech() {}
       }
+    },
+    Audio: class {
+      constructor(url) { this.url = url; clips.push(this); }
+      play() { this.started = true; return Promise.resolve(); }
+      pause() { this.stopped = true; }
     },
     AudioContext: class {
       state = 'running';
@@ -41,7 +46,7 @@ function setup({ online = true } = {}) {
     clearTimeout(id) { timers.delete(id); },
     fetch(path, options) { return new Promise(resolve => requests.push({ path, options, resolve })); }
   });
-  return { playback: window.MyWordsPlayback, requests, plays, deviceCalls, sources, timers };
+  return { playback: window.MyWordsPlayback, requests, plays, deviceCalls, sources, clips, timers };
 }
 
 function audio(ok = true, length = 1) {
@@ -159,4 +164,41 @@ test('a busy provider falls back only for the latest selection in a three-tap bu
   assert.deepEqual(deviceCalls, [{ text: latest.text, language: 'en', voice: latest.voice }]);
   assert.deepEqual(plays, []);
   assert.deepEqual(statuses, [['audioUsingDevice', 'device'], ['speaking', 'device']]);
+});
+
+test('manual urgent help cancels pending cloud speech and plays a local language and voice clip', async () => {
+  const { playback, requests, plays, clips, deviceCalls } = setup();
+  playback.speak({ text: 'Some water, please.' }, true, assert.fail);
+  await flush();
+  const updates = [];
+  playback.urgent({ language: 'ms', voice: 'female' }, status => updates.push(status));
+  assert.equal(requests[0].options.signal.aborted, true);
+  assert.equal(clips[0].url, '/urgent-help-ms-female.wav');
+  assert.equal(clips[0].started, true);
+  clips[0].onplaying();
+  playback.speak({ text: 'Wait a minute.' }, false, assert.fail);
+  requests[0].resolve(audio());
+  await flush();
+  assert.deepEqual(plays, []);
+  assert.deepEqual(deviceCalls, []);
+  assert.deepEqual(updates, ['urgentPlaying']);
+  const stale = clips[0].onended;
+  playback.stop();
+  assert.equal(clips[0].stopped, true);
+  stale();
+  assert.deepEqual(updates, ['urgentPlaying']);
+});
+
+test('a finished or failed urgent clip releases playback without requesting online speech', () => {
+  const { playback, requests, clips, timers } = setup({ online: false });
+  const updates = [];
+  const phrase = { language: 'zh', voice: 'male' };
+  playback.urgent(phrase, status => updates.push(status));
+  clips[0].onplaying();
+  clips[0].onended();
+  playback.urgent(phrase, status => updates.push(status));
+  clips[1].onerror();
+  assert.deepEqual(updates, ['urgentPlaying', 'urgentDone', 'audioUnavailable']);
+  assert.equal(timers.size, 0);
+  assert.deepEqual(requests, []);
 });

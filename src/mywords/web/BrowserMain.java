@@ -116,7 +116,7 @@ public final class BrowserMain implements AutoCloseable {
                                      TranscriptRefinement refinement, BrowserTts tts)
             throws IOException, InvalidInputException, StorageFullException {
         Files.readAllBytes(html); // fail at start-up, not on the first visit, if the page is missing
-        BrowserApp app = new BrowserApp(files, ai, hybrid, v1 ? html.resolveSibling("malaysian-vocabulary.psv") : null);
+        BrowserApp app = new BrowserApp(files, ai, hybrid, v1, v1 ? html.resolveSibling("malaysian-vocabulary.psv") : null);
         BrowserSpeech speech = new BrowserSpeech(transcriber, refinement);
         HttpServer server = HttpServer.create(new InetSocketAddress(online ? "0.0.0.0" : "127.0.0.1", port), 16);
         ExecutorService executor = hybrid == null ? null : Executors.newFixedThreadPool(4);
@@ -178,7 +178,7 @@ public final class BrowserMain implements AutoCloseable {
             } else if (path.startsWith("/api/") && "POST".equals(method)) {
                 String action = path.substring(5);
                 if (v1 ? BrowserV1.accepts(action) : !action.startsWith("v1-")) {
-                    api(exchange, origin, action, app);
+                    api(exchange, origin, action, app, v1);
                 } else {
                     error(exchange, 404, "Page not found.");
                 }
@@ -189,10 +189,16 @@ public final class BrowserMain implements AutoCloseable {
     }
 
     private static void serveV1(HttpExchange exchange, Path html, String path) throws IOException {
+        if (path.matches("/urgent-help-(en|ms|zh)-(male|female)\\.wav")) {
+            Path audio = html.resolveSibling(path.substring(1));
+            if (Files.isRegularFile(audio)) send(exchange, 200, "audio/wav", Files.readAllBytes(audio));
+            else error(exchange, 404, "Local audio unavailable.");
+            return;
+        }
         String type = switch (path) {
             case "/", "/index.html" -> "text/html";
-            case "/styles.css" -> "text/css";
-            case "/copy.js", "/services.js", "/playback.js", "/app.js" -> "text/javascript";
+            case "/styles.css", "/onboarding.css" -> "text/css";
+            case "/copy.js", "/services.js", "/playback.js", "/onboarding.js", "/app.js" -> "text/javascript";
             default -> null;
         };
         if (type == null) {
@@ -223,7 +229,7 @@ public final class BrowserMain implements AutoCloseable {
         return host.toLowerCase(Locale.ROOT);
     }
 
-    private static void api(HttpExchange exchange, String expectedOrigin, String action, BrowserApp app)
+    private static void api(HttpExchange exchange, String expectedOrigin, String action, BrowserApp app, boolean v1)
             throws IOException {
         String type = exchange.getRequestHeaders().getFirst("Content-Type");
         String origin = exchange.getRequestHeaders().getFirst("Origin");
@@ -242,11 +248,12 @@ public final class BrowserMain implements AutoCloseable {
         }
         try {
             BrowserForm form = new BrowserForm(new String(body, StandardCharsets.UTF_8));
-            BrowserApp.Reply result = app.run(action, form, cookie(exchange));
+            String cookieName = v1 ? v1CookieName(exchange) : "mywords";
+            BrowserApp.Reply result = app.run(action, form, cookie(exchange, cookieName));
             if (result.cookie() != null) {
-                exchange.getResponseHeaders().set("Set-Cookie", "mywords=" + result.cookie()
+                exchange.getResponseHeaders().set("Set-Cookie", cookieName + "=" + result.cookie()
                         + "; Path=/; HttpOnly; SameSite=Strict" + (expectedOrigin.startsWith("https://") ? "; Secure" : "")
-                        + (result.cookie().isEmpty() ? "; Max-Age=0" : ""));
+                        + (result.cookie().isEmpty() ? "; Max-Age=0" : v1 ? "; Max-Age=31536000" : ""));
             }
             send(exchange, result.status(), "application/json; charset=UTF-8", result.json().getBytes(StandardCharsets.UTF_8));
         } catch (InvalidInputException | StorageFullException e) {
@@ -263,10 +270,12 @@ public final class BrowserMain implements AutoCloseable {
         var headers = exchange.getRequestHeaders();
         if (!expectedOrigin.equalsIgnoreCase(headers.getFirst("Origin"))) {
             error(exchange, 403, "Open MyWords from its local server.");
-        } else if (!app.hasSession(cookie(exchange))) {
+        } else if (!app.hasSession(cookie(exchange, v1CookieName(exchange)))) {
             error(exchange, 401, "Sign in to MyWords first.");
         } else if (!"yes".equals(headers.getFirst("X-MyWords-Audio-Consent"))) {
             error(exchange, 403, "Microphone sharing permission is required.");
+        } else if (!app.allowsTranscription(cookie(exchange, v1CookieName(exchange)))) {
+            error(exchange, 403, "AI sentence assistance permission is required.");
         } else {
             var reply = speech.transcribe(headers.getFirst("Content-Type"), exchange.getRequestBody());
             send(exchange, reply.status(), "application/json; charset=UTF-8",
@@ -279,7 +288,7 @@ public final class BrowserMain implements AutoCloseable {
         var headers = exchange.getRequestHeaders();
         if (!expectedOrigin.equalsIgnoreCase(headers.getFirst("Origin"))) {
             error(exchange, 403, "Open MyWords from its local server.");
-        } else if (!app.hasSession(cookie(exchange))) {
+        } else if (!app.hasSession(cookie(exchange, v1CookieName(exchange)))) {
             error(exchange, 401, "Sign in to MyWords first.");
         } else if (!"yes".equals(headers.getFirst("X-MyWords-TTS-Consent"))) {
             error(exchange, 403, "Online speech permission is required.");
@@ -290,12 +299,17 @@ public final class BrowserMain implements AutoCloseable {
         }
     }
 
-    private static String cookie(HttpExchange exchange) {
+    private static String v1CookieName(HttpExchange exchange) {
+        return "mywords-v1-" + exchange.getLocalAddress().getPort();
+    }
+
+    private static String cookie(HttpExchange exchange, String name) {
+        String prefix = name + "=";
         String value = exchange.getRequestHeaders().getFirst("Cookie");
         if (value != null) {
             for (String part : value.split(";")) {
                 String field = part.strip();
-                if (field.startsWith("mywords=")) return field.substring("mywords=".length());
+                if (field.startsWith(prefix)) return field.substring(prefix.length());
             }
         }
         return "";

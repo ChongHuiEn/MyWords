@@ -253,7 +253,9 @@ public class AIHelper
                       an item. Use WHICH_TIME? for a date or time the speaker needs to specify. Use WHAT_ACTION?
                       when the words do not support any useful interpretation. A clear correction uses the replacement.
                     - fallback: the text has no recoverable message. A clear ordinary request with quoted or past
-                      events may still be expressed. The app handles emergency help independently.
+                      events may still be expressed.
+                    Preserve what the speaker says about symptoms, severity, or a need for immediate help.
+                    Keep negation, uncertainty, and time. Never infer or add urgency, a symptom, or medical advice.
 
                     Build each suggestion around the speaker's original content words. Keep their chosen names,
                     nouns, actions, descriptive words, and local expressions in the same language and script.

@@ -1,6 +1,7 @@
 package mywords.web;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -38,6 +39,32 @@ final class BrowserRecords {
             if ("ACCOUNT".equals(record[0]) && record[3].equals(email)) return record.clone();
         }
         return null;
+    }
+
+    String demoProfile(String token, boolean paused) {
+        if (token == null || token.length() != 32) return null;
+        String key = demoKey(token);
+        for (int i = 0; i < count; i++) {
+            String[] record = records[i];
+            if ("V1_GUEST".equals(record[0]) && paused == "paused".equals(record[4])
+                    && key.equals(record[3].isEmpty() ? record[2] : record[3])) return record[1];
+        }
+        return null;
+    }
+
+    void saveDemoSession(String profile, String token, boolean paused) throws IOException, StorageFullException {
+        String[][] previous = list("V1_GUEST", profile, 1);
+        String id = previous.length == 0 ? profile : previous[0][2];
+        put("V1_GUEST", profile, id, demoKey(token), paused ? "paused" : "");
+    }
+
+    static String demoKey(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
     }
 
     String[][] needs(String profileId) {

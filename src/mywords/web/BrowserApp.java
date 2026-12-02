@@ -41,6 +41,7 @@ final class BrowserApp {
     private final FileManager files;
     private final BrowserRecords records;
     private final BrowserV1 v1;
+    private final boolean v1Mode;
     private final HybridEngine hybrid;
     private final HybridProvider provider;
     private final Semaphore providerSlot = new Semaphore(1);
@@ -63,7 +64,7 @@ final class BrowserApp {
                                  String id, HybridEngine.Turn turn, boolean v1) {}
 
     private static final class Session {
-        final String token = BrowserRecords.token();
+        final String token;
         final String profile;
         String requestId = "";
         String partnerId = "";
@@ -75,16 +76,19 @@ final class BrowserApp {
         int nextCanceledV1Turn;
         boolean[] rejected = new boolean[0]; // a rejected suggestion cannot be chosen again, the others stay available
 
-        Session(String profile) {
+        Session(String profile, String token) {
             this.profile = profile;
+            this.token = token;
         }
     }
 
-    BrowserApp(FileManager files, AIHelper ai, HybridProvider provider, Path vocabularyPath)
+    BrowserApp(FileManager files, AIHelper ai, HybridProvider provider, boolean communicationOnly, Path vocabularyPath)
             throws IOException, InvalidInputException, StorageFullException {
         this.files = files;
         this.provider = provider;
-        hybrid = provider == null ? null : new HybridEngine();
+        v1Mode = communicationOnly;
+        hybrid = provider == null ? null : new HybridEngine(communicationOnly
+                ? HybridEngine.Routing.COMMUNICATION : HybridEngine.Routing.LOCAL_FIRST);
         records = new BrowserRecords(files);
         v1 = new BrowserV1(files, records, vocabularyPath);
         controller = new AppController(files, ai, new MemoryManager(), new SuggestionService());
@@ -102,10 +106,17 @@ final class BrowserApp {
         Session session = findSession(token);
         switch (action) {
             case "session": return new Reply(session == null ? "{\"user\":null}" : userReply(session.profile));
-            case "demo": return demo(session);
+            case "demo": return v1Mode ? demoV1(session, token) : demo(session);
             case "login": return signIn(form, session, false);
             case "signup": return signIn(form, session, true);
             case "logout":
+                if (v1Mode) {
+                    if (session == null) return new Reply("{\"user\":null}");
+                    String paused = BrowserRecords.token();
+                    records.saveDemoSession(session.profile, paused, true);
+                    revoke(session);
+                    return new Reply("{\"user\":null}", paused);
+                }
                 revoke(session);
                 return new Reply("{\"user\":null}", "");
             default:
@@ -118,9 +129,27 @@ final class BrowserApp {
         return findSession(token) != null;
     }
 
+    synchronized boolean allowsTranscription(String token) {
+        Session session = findSession(token);
+        if (session == null) return false;
+        try {
+            return files.getProfile(session.profile).isAiSharingEnabled();
+        } catch (InvalidInputException e) {
+            return false;
+        }
+    }
+
     private Session findSession(String token) {
         for (int i = 0; i < sessionCount; i++) {
             if (sessions[i].token.equals(token)) return sessions[i];
+        }
+        if (v1Mode && sessionCount < sessions.length) {
+            String profile = records.demoProfile(token, false);
+            if (profile != null) {
+                Session session = new Session(profile, token);
+                sessions[sessionCount++] = session;
+                return session;
+            }
         }
         return null;
     }
@@ -137,14 +166,38 @@ final class BrowserApp {
     }
 
     private Reply enter(String profile, Session previous) throws InvalidInputException {
+        return enter(profile, previous, BrowserRecords.token());
+    }
+
+    private Reply enter(String profile, Session previous, String token) throws InvalidInputException {
         String user = userReply(profile);
         revoke(previous);
         if (sessionCount == sessions.length) {
             throw new InvalidInputException("Too many sessions are open. Sign out of another session first.");
         }
-        Session session = new Session(profile);
+        Session session = new Session(profile, token);
         sessions[sessionCount++] = session;
         return new Reply(user, session.token);
+    }
+
+    private Reply demoV1(Session previous, String previousToken) throws InvalidInputException, IOException, StorageFullException {
+        if (previous != null) return new Reply(userReply(previous.profile), previous.token);
+        String paused = records.demoProfile(previousToken, true);
+        if (paused != null) {
+            String token = BrowserRecords.token();
+            records.saveDemoSession(paused, token, false);
+            return enter(paused, null, token);
+        }
+        CommunicationProfile profile = controller.createProfile("Mei (demo)", "Casual rojak", "Friendly");
+        String id = profile.getProfileId();
+        User speaker = owner(profile);
+        controller.createPartner(speaker, id, "FAMILY", "Ah Ma", "Warm");
+        controller.createPartner(speaker, id, "FRIENDS", "Fictional friend", "Friendly");
+        controller.createPartner(speaker, id, "OTHERS", "Kak Siti (demo)", "Polite");
+        records.put("ACCOUNT", id, id, "", "", "Male", "en", "light", "normal");
+        String token = BrowserRecords.token();
+        records.saveDemoSession(id, token, false);
+        return enter(id, null, token);
     }
 
     private Reply demo(Session previous) throws InvalidInputException, IOException, StorageFullException {
@@ -531,7 +584,6 @@ final class BrowserApp {
             boolean checkOffer = useV1 && !share && provider != LOCAL_ONLY && form.checked("offerOnline");
             String modelKeywords = useV1 ? v1.foodInput(keywords) : keywords;
             var turn = hybrid.begin(revision, modelKeywords, language, share);
-            if (useV1) turn = BrowserV1.prioritizeHelp(turn, keywords);
             boolean offerOnline = checkOffer && "fallback".equals(turn.action())
                     && hybrid.begin(revision, modelKeywords, language, true).modelNeeded();
             request = new HybridRequest(session, partner, keywords, BrowserRecords.token(), turn, useV1);

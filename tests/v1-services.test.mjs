@@ -170,6 +170,25 @@ test('Talk preserves raw words, validates the edit and keeps uncertain wording f
   }
 });
 
+test('Talk uses the checked Mandarin span and retains the original pinyin for editing', async () => {
+  const raw = 'hungry yao chi nasi lemak';
+  const corrected = 'hungry 要吃 nasi lemak';
+  const refinement = { changed: true, text: corrected, requiresReview: false,
+    corrections: [{ start: 7, end: 14, original: 'yao chi', replacement: '要吃' }] };
+  const { speech, native } = setup({ text: raw, refinement });
+  const events = [];
+  const record = speech.record(() => {}, (text, hint, variants) => events.push({ text, hint, variants }));
+  await flush();
+  native.recorder.onstart();
+  native.recorder.ondataavailable({ data: new Blob(['audio']) });
+  record.stop();
+  native.recorder.onstop();
+  await flush();
+  assert.deepEqual(JSON.parse(JSON.stringify(events)), [
+    { text: corrected, hint: 'transcribed', variants: { raw, refined: corrected, review: null } }
+  ]);
+});
+
 test('Speak passes exact edited wording to a matching local voice and ignores old audio callbacks', () => {
   const { localAudio, native, timers } = setup();
   native.voices = [
