@@ -25,6 +25,7 @@ public class RoleCLogicChecks
         checkMemoryRankingAndConsent();
         checkFamilyHealthcareIsolation();
         checkFallbackUsesWholeWordsAndKeepsText();
+        checkFallbackRanksFullOverlapThenRecency();
         System.out.println("Role C logic checks passed: " + passed);
     }
 
@@ -113,6 +114,24 @@ public class RoleCLogicChecks
                 "fallback preserves slang and spacing in saved text");
         require(partialWord.length == 0,
                 "fallback does not match a partial word such as tap inside tapau");
+        passed++;
+    }
+
+    private static void checkFallbackRanksFullOverlapThenRecency()
+    {
+        Phrase weakRecent = phrase("PH-weak-new", "FAMILY", "porridge", "Porridge later.", false, 400L);
+        Phrase weakOld = phrase("PH-weak-old", "FAMILY", "porridge", "Some porridge.", false, 300L);
+        Phrase weakFirst = phrase("PH-weak-first", "FAMILY", "porridge", "Porridge, please.", false, 200L);
+        Phrase older = phrase("PH-old", "FAMILY", "warm porridge", "Could I have warm porridge?", false, 10L);
+        Phrase newer = phrase("PH-new", "FAMILY", "warm porridge", "Warm porridge, please.", false, 20L);
+
+        Suggestion[] results = new SuggestionService().savedPhraseFallback("REQ-ranking", "warm warm porridge",
+                new Phrase[] { weakFirst, weakOld, weakRecent, older, newer });
+
+        require(results.length == 3, "offline ranking keeps the three-choice limit");
+        require("PH-new".equals(results[0].getSuggestionId()), "newer exact match ranks first");
+        require("PH-old".equals(results[1].getSuggestionId()), "more distinct matching words beat newer partial matches");
+        require("PH-weak-new".equals(results[2].getSuggestionId()), "recency breaks the partial-match tie");
         passed++;
     }
 

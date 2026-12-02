@@ -10,6 +10,10 @@ const profile = await mkdtemp(join(tmpdir(), 'mywords-ux-chrome-'));
 const evidence = process.env.MYWORDS_UX_EVIDENCE || profile;
 const livePath = process.env.MYWORDS_UX_RECORDING;
 const liveTts = process.env.MYWORDS_UX_LIVE_TTS === '1';
+const journeyCase = process.env.MYWORDS_UX_JOURNEY_CASE;
+const voice = process.env.MYWORDS_UX_VOICE || 'female';
+assert.ok(!journeyCase || liveTts, 'a journey case requires live TTS');
+assert.ok(['male', 'female'].includes(voice), 'unknown test voice');
 assert.ok(!liveTts || livePath, 'live TTS requires the synthetic recording fixture');
 const liveAudio = livePath ? (await readFile(livePath)).toString('base64') : '';
 await mkdir(evidence, { recursive: true });
@@ -103,13 +107,14 @@ try {
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: '(' + function (live, measureAudio) {
     const requests = [];
     const synth = { starts: 0, stops: 0, current: null, history: [] };
-    window.fixture = { requests, synth, transcript: 'nak minum air', responses: [], transcriptions: [], wavReplies: [], audio: [] };
+    window.fixture = { requests, synth, transcript: 'nak minum air', responses: [], transcriptions: [], asrStatuses: [], wavReplies: [], audio: [] };
     const realFetch = window.fetch;
     window.fetch = async (url, options = {}) => {
       const action = String(url).split('/').at(-1);
       const method = options.method || 'GET';
       requests.push({ action, method, bytes: options.body?.size, words: options.body?.get?.('keywords'),
         online: options.body?.get?.('online'), voice: options.body?.get?.('voicePreference'),
+        language: options.body?.get?.('language'),
         speechText: options.body?.get?.('text') });
       if (!live && action === 'v1-transcribe') {
         if (method === 'POST') await new Promise(resolve => setTimeout(resolve, 250));
@@ -117,8 +122,9 @@ try {
       }
       if (action === 'v1-suggest' && window.fixture.failSuggest) throw Error('Fixture service outage');
       const response = await realFetch(url, options);
-      if (action === 'v1-transcribe' && method === 'POST' && response.ok) {
-        window.fixture.transcriptions.push(await response.clone().json());
+      if (action === 'v1-transcribe' && method === 'POST') {
+        window.fixture.asrStatuses.push(response.status);
+        if (response.ok) window.fixture.transcriptions.push(await response.clone().json());
       }
       if (action === 'v1-speak' && method === 'POST') {
         window.fixture.wavReplies.push({ status: response.status, type: response.headers.get('Content-Type') });
@@ -211,7 +217,9 @@ try {
   }
   if (liveTts) {
     await click('#nav-action');
-    await click('#speechVoice-female + svg + span');
+    await wait('#speechVoice-male + svg + span');
+    assert.equal(await js('document.querySelector("#speechVoice-male").checked'), true);
+    if (voice === 'female') await click('#speechVoice-female + svg + span');
     await click('input[name="onlineSpeech"]');
     assert.equal(await js('document.querySelector("[name=onlineSpeech]").checked'), true);
     await click('#nav-action');
@@ -234,7 +242,8 @@ try {
   }
   await until(async () => await exists('.results-panel') || await exists('[data-action="allow-ai"]')
     || await exists('#compose-form'), 'transcript and suggestions', 65000);
-  assert.equal(await exists('#compose-form'), false, 'usable speech skips the composer: ' + await text('#work-hint'));
+  assert.equal(await exists('#compose-form'), false, 'usable speech skips the composer: '
+    + await text('#work-hint') + ' (ASR status: ' + await js('fixture.asrStatuses.at(-1)') + ')');
   assert.equal(await js('fixture.requests.filter(r => r.action === "v1-transcribe" && r.method === "POST" && r.bytes > 0).length'), 1);
   if (await exists('[data-action="allow-ai"]')) {
     assert.equal(await js('fixture.requests.filter(r => r.action === "v1-suggest" && r.online === "true").length'), 0);
@@ -243,7 +252,7 @@ try {
   }
   const count = await js('document.querySelectorAll(".candidate-option").length');
   assert.ok(count <= 3);
-  assert.ok(count > 0, await text('#communication'));
+  if (!journeyCase) assert.ok(count > 0, await text('#communication'));
   assert.equal(await js('fixture.synth.starts'), 0);
   assert.match(await text('#transcript-edit'), /Heard/);
   report(liveAudio ? 'Chrome MediaRecorder → live ILMU ASR → Java suggestions' : 'Chrome MediaRecorder → stub ASR reply → real Java suggestions');
@@ -253,13 +262,42 @@ try {
     assert.equal(typeof transcript.refinement?.changed, 'boolean');
     assert.equal(suggestionWords, transcript.refinement.changed ? transcript.refinement.text : transcript.text);
     const expectedRefinement = process.env.MYWORDS_UX_EXPECT_REFINEMENT;
+    if (journeyCase || expectedRefinement) {
+      console.log('Synthetic ASR and refinement:', JSON.stringify({ transcript, suggestionWords }));
+    }
     if (expectedRefinement) {
       assert.equal(transcript.refinement.changed, true);
       assert.equal(transcript.refinement.text.toLowerCase().replace(/[.!?]+$/, ''), expectedRefinement.toLowerCase());
     }
     console.log('Transcript refinement changed wording:', transcript.refinement.changed);
     console.log('Java assistance after ASR:', await js('fixture.responses.at(-1).assistance'));
-    if (liveTts) {
+    if (journeyCase) {
+      const candidate = '#candidate-0';
+      const result = await js('fixture.responses.at(-1)');
+      const offered = await exists(candidate);
+      const phrase = offered ? await text(candidate + ' .candidate-text') : suggestionWords;
+      if (offered) await click(candidate);
+      else {
+        await click('#transcript-edit');
+        await click('[data-action="speak-own"]');
+      }
+      await until(() => js('fixture.requests.some(r => r.action === "v1-speak" && r.method === "POST")'),
+        'selection starts a real online TTS request');
+      await until(() => js('fixture.audio[0]?.ended'), 'real output audio ended');
+      const [audio] = await js('fixture.audio');
+      assert.ok(audio.duration > 0 && audio.nonSilent && audio.running && !audio.stopped);
+      assert.deepEqual(await js('fixture.wavReplies'), [{ status: 200, type: 'audio/wav' }]);
+      const [speech, ...more] = await js('fixture.requests.filter(r => r.action === "v1-speak" && r.method === "POST")');
+      assert.deepEqual(more, []);
+      assert.equal(speech.speechText, phrase);
+      assert.equal(speech.voice, voice);
+      assert.deepEqual(errors, []);
+      console.log('JOURNEY ' + JSON.stringify({
+        id: journeyCase, assistance: result.assistance, action: result.action,
+        candidates: result.suggestions.map(item => item.text), played: phrase, voice,
+        speechLanguage: speech.language, audioSeconds: audio.duration
+      }));
+    } else if (liveTts) {
       const candidate = '#candidate-0';
       const phrase = await text(candidate + ' .candidate-text');
       const speechRequests = () => js('fixture.requests.filter(r => r.action === "v1-speak" && r.method === "POST")');
@@ -278,7 +316,7 @@ try {
       for (const play of audio) assert.ok(play.duration > 0 && play.nonSilent && play.running, JSON.stringify(play));
       assert.equal(audio[0].stopped, false);
       assert.deepEqual(await js('fixture.wavReplies'), Array.from({ length: 2 }, () => ({ status: 200, type: 'audio/wav' })));
-      assert.deepEqual((await speechRequests()).map(r => [r.speechText, r.voice]), [[phrase, 'female'], [phrase, 'female']]);
+      assert.deepEqual((await speechRequests()).map(r => [r.speechText, r.voice]), [[phrase, voice], [phrase, voice]]);
       await click('[data-action="reject"]');
       await wait('#undo-0');
       assert.equal((await speechRequests()).length, 2);
@@ -295,20 +333,51 @@ try {
       await wait('#compose-form');
       report('real ILMU WAV playback and repeat on Chrome output, Stop, rejection, Undo, Try again and Talk again');
     }
-    if (!(await exists('#compose-form'))) {
-      await click('[data-action="close"]');
-      await click('#type');
-    }
-    await fill('#words', 'printer, paper');
-    await click('#compose-form [type="submit"]');
-    if (!(await js('fixture.requests.some(r => r.online === "true")'))) {
-      await click('[data-action="allow-ai"]');
-    }
-    await wait('.results-panel');
-    assert.equal(await js('fixture.responses.at(-1).assistance'), 'online', 'ILMU live sentence generation');
-    assert.ok(await exists('.candidate-option[data-action="speak-candidate"]'));
-    report('live ILMU sentence generation with explicit consent');
+    if (!journeyCase) {
+      if (!(await exists('#compose-form'))) {
+        await click('[data-action="close"]');
+        await click('#type');
+      }
+      await fill('#words', 'printer, paper');
+      await click('#compose-form [type="submit"]');
+      if (!(await js('fixture.requests.some(r => r.online === "true")'))) {
+        await click('[data-action="allow-ai"]');
+      }
+      await wait('.results-panel');
+      assert.equal(await js('fixture.responses.at(-1).assistance'), 'online', 'ILMU live sentence generation');
+      assert.ok(await exists('.candidate-option[data-action="speak-candidate"]'));
+      report('live ILMU sentence generation with explicit consent');
 
+      if (liveTts) {
+        const otherVoice = voice === 'male' ? 'female' : 'male';
+        const selectedVoice = name => js(query('#speechVoice-' + name) + '.checked');
+        const speechRequests = () => js('fixture.requests.filter(r => r.action === "v1-speak" && r.method === "POST")');
+        await click('#nav-action');
+        await wait('#speechVoice-' + otherVoice + ' + svg + span');
+        assert.equal(await selectedVoice(voice), true);
+        await click('#speechVoice-' + otherVoice + ' + svg + span');
+        const priorAudio = await js('fixture.audio.length');
+        await click('#preview-voice');
+        await until(() => js(`fixture.audio[${priorAudio}]?.ended`), 'live voice preview ends');
+        assert.equal((await speechRequests()).at(-1).voice, otherVoice);
+        assert.match(await text('#preview-status'), /online/i);
+
+        await load();
+        await click('#nav-action');
+        await wait('input[name="onlineSpeech"]');
+        assert.equal(await selectedVoice(otherVoice), true);
+        assert.equal(await js('document.querySelector("[name=onlineSpeech]").checked'), false);
+        await click('input[name="onlineSpeech"]');
+        await click('#nav-action');
+        await click('[data-need="water"]');
+        await wait('#quick-output');
+        await until(() => js('fixture.audio[0]?.ended'), 'live Quick Needs audio ends');
+        assert.deepEqual((await speechRequests()).map(r => [r.speechText, r.voice, r.language]),
+          [[await text('#quick-phrase'), otherVoice, 'en']]);
+        assert.match(await text('#quick-status'), /online/i);
+        report('male/female switching, real voice preview, preference persistence, fresh consent and exact Quick Needs playback');
+      }
+    }
     assert.deepEqual(errors, []);
   } else {
     const candidate = '#candidate-0';

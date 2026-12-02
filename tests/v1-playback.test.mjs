@@ -136,3 +136,27 @@ test('Quick Needs forwards the fixed language and changing voice replaces an ide
   assert.equal(plays.length, 1);
   assert.deepEqual(statuses, [['speaking', 'online']]);
 });
+
+test('a busy provider falls back only for the latest selection in a three-tap burst', async () => {
+  const { playback, requests, plays, deviceCalls } = setup();
+  playback.speak({ text: 'Some water, please.', origin: 'final' }, true, assert.fail);
+  await flush();
+  playback.speak({ text: 'Can I rest?', origin: 'final' }, true, assert.fail);
+  await flush();
+  const latest = { text: 'I need help now.', origin: 'final', voice: 'female' };
+  const statuses = [];
+  playback.speak(latest, true, (...status) => statuses.push(status));
+  await flush();
+
+  assert.equal(requests.length, 3);
+  assert.ok(requests.slice(0, 2).every(request => request.options.signal.aborted));
+  requests[2].resolve({ status: 429, ok: false });
+  await flush();
+  requests[1].resolve(audio());
+  requests[0].resolve(audio());
+  await flush();
+
+  assert.deepEqual(deviceCalls, [{ text: latest.text, language: 'en', voice: latest.voice }]);
+  assert.deepEqual(plays, []);
+  assert.deepEqual(statuses, [['audioUsingDevice', 'device'], ['speaking', 'device']]);
+});

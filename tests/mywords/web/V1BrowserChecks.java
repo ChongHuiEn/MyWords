@@ -227,6 +227,17 @@ public final class V1BrowserChecks {
             check(post("v1-reject", pick + "&remember=true&correction=Please+bring+my+porridge."),
                     "\"remembered\":true");
             if (files.getFeedback("P001", partner).length != 1) throw new AssertionError("Feedback count");
+            String formal = suggest("porridge", "en-MY", false);
+            check(formal, "Please bring my porridge.");
+            if (formal.contains("Can I have some porridge")) {
+                throw new AssertionError("Remembered wording and rejection did not change the exact-trigger result");
+            }
+            String samePartner = partner;
+            partner = files.getPartners("P001")[0].getPartnerId();
+            if (suggest("porridge", "en-MY", false).contains("Please bring my porridge.")) {
+                throw new AssertionError("A correction crossed conversation partners");
+            }
+            partner = samePartner;
             suggest("something in another tab", "", false);
             check(post("v1-undo", receipt), "\"ok\":true");
             check(post("v1-undo", receipt), "\"ok\":true");
