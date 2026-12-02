@@ -7,8 +7,10 @@ import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.UUID;
 import mywords.exception.AIServiceException;
 import mywords.exception.InvalidInputException;
@@ -23,6 +25,9 @@ import mywords.storage.FileManager;
 public class AIHelper
 {
     private static final int MAX_STYLE_LENGTH = 120;
+    private static final int MAX_SPEECH_BYTES = 3 * 1024 * 1024;
+    private static final String ILMU_CHAT = "https://api.ilmu.ai/v1/chat/completions";
+    private static final URI ILMU_SPEECH = URI.create("https://api.ilmu.ai/v1/audio/speech");
     private final FileManager fileManager;
     private final boolean hybrid;
     private final PromptBuilder promptBuilder = new PromptBuilder();
@@ -104,6 +109,70 @@ public class AIHelper
         // No language or prompt hints: the recording may contain several languages.
         return send(config, "https://api.ilmu.ai/v1/audio/transcriptions", "multipart/form-data; boundary=" + boundary,
                 "text/plain", 35_000, 16_384, first.getBytes(StandardCharsets.US_ASCII), audio, last);
+    }
+
+    public static boolean hasIlmuSpeechConfig() {
+        try {
+            return ILMU_CHAT.equals(AIConfig.load("config.txt").getEndpoint());
+        } catch (AIServiceException e) {
+            return false;
+        }
+    }
+
+    /** Send one selected sentence to the speech endpoint and return bounded WAV bytes without storing them. */
+    public byte[] synthesizeSpeech(String text, String language, String voice) throws AIServiceException {
+        AIConfig config = AIConfig.load("config.txt");
+        if (!ILMU_CHAT.equals(config.getEndpoint())) {
+            throw new AIServiceException("The local configuration does not use ILMU.");
+        }
+        byte[] body = speechRequest(text, language, voice, Path.of("v1/tts-pronunciations.psv"))
+                .getBytes(StandardCharsets.UTF_8);
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) ILMU_SPEECH.toURL().openConnection();
+            connection.setRequestMethod("POST");
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(Math.min(1800, config.getConnectTimeoutMs()));
+            connection.setReadTimeout(Math.min(5000, config.getReadTimeoutMs()));
+            connection.setRequestProperty("Authorization", "Bearer " + config.getApiKey());
+            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            connection.setRequestProperty("Accept", "audio/wav");
+            connection.setDoOutput(true);
+            connection.setFixedLengthStreamingMode(body.length);
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(body);
+            }
+            checkStatus(connection.getResponseCode());
+            String type = connection.getContentType();
+            if (type == null || !type.split(";", 2)[0].strip().matches("(?i)audio/(wav|x-wav)")) {
+                throw new AIServiceException("ILMU returned an unexpected audio format.");
+            }
+            try (InputStream stream = connection.getInputStream()) {
+                byte[] audio = stream.readNBytes(MAX_SPEECH_BYTES + 1);
+                if (!validSpeechAudio(audio)) throw new AIServiceException("ILMU returned invalid speech audio.");
+                return audio;
+            }
+        } catch (IOException | SecurityException e) {
+            throw new AIServiceException("The online voice is unavailable.");
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    static String speechRequest(String text, String language, String voice, Path lexicon) {
+        String dictionary = TtsPronunciations.forSentence(lexicon, text);
+        return "{\"model\":\"ilmu-tts-v2.1\",\"input\":" + AIResponseParser.quote(text)
+                + ",\"language\":" + AIResponseParser.quote(language)
+                + ",\"voice\":" + AIResponseParser.quote(voice)
+                + ",\"speed\":0.85,\"response_format\":\"wav\""
+                + (dictionary.isEmpty() ? "" : ",\"pronunciation_dictionary\":" + dictionary) + "}";
+    }
+
+    static boolean validSpeechAudio(byte[] audio) {
+        if (audio.length < 44 || audio.length > MAX_SPEECH_BYTES) return false;
+        ByteBuffer header = ByteBuffer.wrap(audio).order(ByteOrder.LITTLE_ENDIAN);
+        return header.getInt(0) == 0x46464952 && header.getInt(8) == 0x45564157
+                && header.getInt(4) == audio.length - 8; // RIFF, WAVE and a complete buffered response
     }
 
     private String send(AIConfig config, String endpoint, String contentType, String accept,

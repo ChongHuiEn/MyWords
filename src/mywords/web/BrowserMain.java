@@ -47,9 +47,12 @@ public final class BrowserMain implements AutoCloseable {
                         ? AIHelper.forHybrid(files)::generateHybridContent : BrowserApp.LOCAL_ONLY)
                 : null;
         AIHelper ai = new AIHelper(files);
-        BrowserSpeech.Transcriber asr = v1 && hybrid != BrowserApp.LOCAL_ONLY ? ai::ask : null;
+        boolean ilmuAvailableInV1 = v1 && hybrid != BrowserApp.LOCAL_ONLY;
+        BrowserSpeech.Transcriber asr = ilmuAvailableInV1 ? ai::ask : null;
+        BrowserTts tts = new BrowserTts(ilmuAvailableInV1 && AIHelper.hasIlmuSpeechConfig()
+                ? ai::synthesizeSpeech : null);
         BrowserMain browser = start(Path.of(v1 ? "v1/index.html" : "MyWords.html"),
-                files, ai, port, online, hybrid, v1, asr, asr == null ? null : refinement(files));
+                files, ai, port, online, hybrid, v1, asr, asr == null ? null : refinement(files), tts);
         Runtime.getRuntime().addShutdownHook(new Thread(browser::close));
         String address = online ? "port " + browser.port() + " (online mode)" : "http://127.0.0.1:" + browser.port() + "/";
         System.out.println("MyWords is ready at " + address);
@@ -87,7 +90,7 @@ public final class BrowserMain implements AutoCloseable {
 
     static BrowserMain start(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
             throws IOException, InvalidInputException, StorageFullException {
-        return start(html, files, ai, port, false, hybrid, false, null, null);
+        return start(html, files, ai, port, false, hybrid, false, null, null, new BrowserTts(null));
     }
 
     static BrowserMain startV1(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
@@ -98,13 +101,19 @@ public final class BrowserMain implements AutoCloseable {
     static BrowserMain startV1(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid,
                                BrowserSpeech.Transcriber speech)
             throws IOException, InvalidInputException, StorageFullException {
-        return start(html, files, ai, port, false, hybrid, true, speech, null);
+        return startV1(html, files, ai, port, hybrid, speech, new BrowserTts(null));
+    }
+
+    static BrowserMain startV1(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid,
+                               BrowserSpeech.Transcriber speech, BrowserTts tts)
+            throws IOException, InvalidInputException, StorageFullException {
+        return start(html, files, ai, port, false, hybrid, true, speech, null, tts);
     }
 
     /** Hosted mode listens on all addresses and uses the public HTTPS origin. */
     private static BrowserMain start(Path html, FileManager files, AIHelper ai, int port,
                                      boolean online, BrowserApp.HybridProvider hybrid, boolean v1, BrowserSpeech.Transcriber transcriber,
-                                     TranscriptRefinement refinement)
+                                     TranscriptRefinement refinement, BrowserTts tts)
             throws IOException, InvalidInputException, StorageFullException {
         Files.readAllBytes(html); // fail at start-up, not on the first visit, if the page is missing
         BrowserApp app = new BrowserApp(files, ai, hybrid, v1 ? html.resolveSibling("malaysian-vocabulary.psv") : null);
@@ -113,7 +122,7 @@ public final class BrowserMain implements AutoCloseable {
         ExecutorService executor = hybrid == null ? null : Executors.newFixedThreadPool(4);
         if (executor != null) server.setExecutor(executor);
         int boundPort = server.getAddress().getPort();
-        server.createContext("/", exchange -> serve(exchange, boundPort, online, html, app, v1, speech));
+        server.createContext("/", exchange -> serve(exchange, boundPort, online, html, app, v1, speech, tts));
         server.start();
         return new BrowserMain(server, executor);
     }
@@ -128,7 +137,7 @@ public final class BrowserMain implements AutoCloseable {
     }
 
     private static void serve(HttpExchange exchange, int port, boolean online, Path html, BrowserApp app, boolean v1,
-                              BrowserSpeech speech)
+                              BrowserSpeech speech, BrowserTts tts)
             throws IOException {
         try (exchange) {
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
@@ -153,6 +162,11 @@ public final class BrowserMain implements AutoCloseable {
                 send(exchange, 200, "application/json; charset=UTF-8", speech.capability().getBytes(StandardCharsets.UTF_8));
             } else if (v1 && "/api/v1-transcribe".equals(path) && "POST".equals(method)) {
                 transcribe(exchange, origin, app, speech);
+            } else if (v1 && "/api/v1-speak".equals(path) && "GET".equals(method)) {
+                send(exchange, 200, "application/json; charset=UTF-8",
+                        ("{\"available\":" + tts.available() + "}").getBytes(StandardCharsets.UTF_8));
+            } else if (v1 && "/api/v1-speak".equals(path) && "POST".equals(method)) {
+                synthesize(exchange, origin, app, tts);
             } else if (v1 && "GET".equals(method)) {
                 serveV1(exchange, html, path);
             } else if (!v1 && "GET".equals(method) && ("/".equals(path) || "/MyWords.html".equals(path))) {
@@ -178,7 +192,7 @@ public final class BrowserMain implements AutoCloseable {
         String type = switch (path) {
             case "/", "/index.html" -> "text/html";
             case "/styles.css" -> "text/css";
-            case "/copy.js", "/services.js", "/app.js" -> "text/javascript";
+            case "/copy.js", "/services.js", "/playback.js", "/app.js" -> "text/javascript";
             default -> null;
         };
         if (type == null) {
@@ -257,6 +271,22 @@ public final class BrowserMain implements AutoCloseable {
             var reply = speech.transcribe(headers.getFirst("Content-Type"), exchange.getRequestBody());
             send(exchange, reply.status(), "application/json; charset=UTF-8",
                     reply.json().getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private static void synthesize(HttpExchange exchange, String expectedOrigin, BrowserApp app, BrowserTts tts)
+            throws IOException {
+        var headers = exchange.getRequestHeaders();
+        if (!expectedOrigin.equalsIgnoreCase(headers.getFirst("Origin"))) {
+            error(exchange, 403, "Open MyWords from its local server.");
+        } else if (!app.hasSession(cookie(exchange))) {
+            error(exchange, 401, "Sign in to MyWords first.");
+        } else if (!"yes".equals(headers.getFirst("X-MyWords-TTS-Consent"))) {
+            error(exchange, 403, "Online speech permission is required.");
+        } else {
+            var reply = tts.synthesize(headers.getFirst("Content-Type"), exchange.getRequestBody());
+            if (reply.audio() != null) send(exchange, 200, "audio/wav", reply.audio());
+            else error(exchange, reply.status(), reply.message());
         }
     }
 

@@ -1,12 +1,16 @@
 (() => {
   const { locales, needPhrase } = window.MyWordsCopy;
-  const defaults = { language: 'en', suggestionLanguage: 'match', size: 'regular', theme: 'light' };
+  const defaults = { language: 'en', suggestionLanguage: 'match', size: 'regular', theme: 'light', speechVoice: 'male' };
   const profileFields = ['name', 'people', 'routines', 'phrase', 'trigger', 'preferences'];
   const keyPrefix = 'mywords-v1:';
   const apiLanguages = { en: 'en-MY', ms: 'ms-MY', zh: 'zh-MY', mix: 'my-mix' };
   const recordingFormats = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];
   const maxAudioBytes = 3 * 1024 * 1024;
   const voiceEndpoint = '/api/v1-transcribe';
+  const deviceVoiceNames = {
+    male: /^(Daniel|Eddy)(?:$| \()/i,
+    female: /^(Amira|Samantha|Meijia|Tingting|Flo)(?:$| \()/i
+  };
 
   function speechLanguage(value, fallback = 'en') {
     const han = /\p{Script=Han}/u.test(value);
@@ -41,7 +45,8 @@
       language: Object.hasOwn(locales, saved.language) ? saved.language : defaults.language,
       suggestionLanguage: ['match', 'en', 'ms', 'zh', 'mix'].includes(saved.suggestionLanguage) ? saved.suggestionLanguage : defaults.suggestionLanguage,
       size: ['regular', 'large', 'largest'].includes(saved.size) ? saved.size : defaults.size,
-      theme: saved.theme === 'dark' ? 'dark' : defaults.theme
+      theme: saved.theme === 'dark' ? 'dark' : defaults.theme,
+      speechVoice: saved.speechVoice === 'female' ? 'female' : defaults.speechVoice
     };
   }
 
@@ -346,14 +351,22 @@
     window.speechSynthesis?.cancel();
   }
 
-  function speak(text, language, update) {
+  function speak(text, language, update, preference) {
     stopSpeech();
     const synth = window.speechSynthesis;
     const primary = language === 'mix' ? (/\p{Script=Han}/u.test(text) ? 'zh' : 'en') : language;
-    const requested = locales[primary] || locales.en;
+    const requested = (locales[primary] || locales.en).toLowerCase();
     const voices = synth?.getVoices().filter(voice => voice.localService) || [];
-    const voice = voices.find(entry => entry.lang.toLowerCase() === requested.toLowerCase())
-      || voices.find(entry => entry.lang.split(/[-_]/)[0].toLowerCase() === requested.split('-')[0]);
+    const locale = entry => entry.lang.replaceAll('_', '-').toLowerCase();
+    const compatible = voices.filter(entry => primary === 'zh'
+      ? /^(?:zh(?:-(?:my|cn|tw|sg|hans(?:-(?:cn|sg|my))?|hant(?:-tw)?))?|cmn(?:-.+)?)$/.test(locale(entry))
+      : locale(entry).split('-')[0] === requested.split('-')[0]);
+    // Browser voice objects provide no gender field. Match known device voices only within the correct language.
+    const matchesPreference = entry => deviceVoiceNames[preference]?.test(entry.name);
+    const voice = compatible.find(entry => locale(entry) === requested && matchesPreference(entry))
+      || compatible.find(matchesPreference)
+      || compatible.find(entry => locale(entry) === requested)
+      || compatible[0];
     if (!voice || typeof SpeechSynthesisUtterance !== 'function') {
       update('audioUnavailable');
       return;
@@ -391,7 +404,7 @@
   }
 
   window.MyWordsServices = {
-    backend: { suggest, consent, profile, feedback, review, post },
+    backend: { session, suggest, consent, profile, feedback, review, post },
     speech: { record, speechLanguage, supported: () => Boolean(recordingFormat()) },
     localAudio: { chime, stopChime, speak, stopSpeech },
     localData: { preferences, profileFields, write },

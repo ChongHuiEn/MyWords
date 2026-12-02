@@ -1,6 +1,7 @@
 (() => {
   const copy = window.MyWordsCopy;
   const { backend, speech, localAudio, localData, quickPhrase } = window.MyWordsServices;
+  const playback = window.MyWordsPlayback;
   const $ = id => document.getElementById(id);
   const paths = {
     brand: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M8 10h8m-8 3h5"/>',
@@ -32,6 +33,8 @@
   let profile = {};
   let remembered = 0;
   let voicePermission = false;
+  let onlineSpeechAvailable = false;
+  let onlineSpeechAllowed = false;
   let profileLoaded = false;
   const transient = [];
   const state = {
@@ -634,6 +637,24 @@
     if (anchor.nextElementSibling !== output) anchor.after(output);
   }
 
+  function playbackStatus(sound) {
+    if (sound.engine === 'device' && sound.status === 'speaking') return 'speakingDevice';
+    if (sound.engine === 'device' && sound.status === 'spoken') return 'spokenDevice';
+    if (sound.engine === 'online' && sound.status === 'spoken') return 'spokenOnline';
+    return sound.status;
+  }
+
+  function updateVoicePreview() {
+    const control = $('preview-voice');
+    if (!control) return;
+    const sound = state.audio?.origin === 'preview' ? state.audio : null;
+    control.innerHTML = icon(sound?.active ? 'stop' : 'speaker')
+      + t(sound?.active ? 'stopPreview' : 'previewVoice');
+    const status = $('preview-status');
+    status.hidden = !sound;
+    status.textContent = sound ? t(playbackStatus(sound)) : '';
+  }
+
   function updateAudioUI() {
     const sound = state.audio;
     const quick = sound?.origin === 'quick';
@@ -650,7 +671,7 @@
       placeQuickOutput();
       $('quick-phrase').lang = lang(sound.language);
       $('quick-phrase').textContent = sound.text;
-      $('quick-status').textContent = t(sound.status === 'audioUnavailable' ? 'voiceUnavailable' : sound.status);
+      $('quick-status').textContent = t(sound.status === 'audioUnavailable' ? 'voiceUnavailable' : playbackStatus(sound));
     }
     const stop = $('quick-stop');
     const returnFocus = document.activeElement === stop && !(quick && sound.active);
@@ -671,7 +692,7 @@
     }
     const finalStatus = $('final-status');
     if (finalStatus) {
-      const status = final && $('stop-result') && sound.status === 'audioUnavailable' ? 'voiceUnavailable' : sound?.status;
+      const status = final && $('stop-result') && sound.status === 'audioUnavailable' ? 'voiceUnavailable' : final ? playbackStatus(sound) : '';
       finalStatus.textContent = final ? t(status) : '';
       if (!$('stop-result')) finalStatus.hidden = !final;
     }
@@ -696,27 +717,30 @@
       const label = failed ? 'retryPlayback' : 'stop';
       resultStop.innerHTML = icon(failed ? 'speaker' : 'stop') + t(label);
     }
+    updateVoicePreview();
   }
 
   function playPhrase(origin, phrase) {
     if (!phrase || (state.audio?.active && state.audio.origin === origin && state.audio.text === phrase.text)) return;
     stopCall();
-    const sound = { ...phrase, origin, status: 'audioPreparing', active: true };
+    const sound = { ...phrase, origin, voice: settings.speechVoice, status: 'audioPreparing', active: true };
     state.audio = sound;
     updateAudioUI();
     announce(origin === 'quick' ? `${t(sound.status)} ${sound.text}` : t(sound.status));
-    localAudio.speak(sound.text, sound.language, status => {
+    playback.speak(sound, onlineSpeechAvailable && onlineSpeechAllowed, (status, engine) => {
       if (state.audio !== sound) return;
       sound.status = status;
-      sound.active = status === 'speaking';
+      sound.engine = engine;
+      sound.active = status === 'speaking' || status === 'audioUsingDevice';
       updateAudioUI();
-      announce(origin === 'quick' ? `${t(status)} ${sound.text}` : t(status));
+      const statusText = t(playbackStatus(sound));
+      announce(origin === 'quick' ? `${statusText} ${sound.text}` : statusText);
     });
   }
 
   function stopAudio(report = false) {
     if (!state.audio) return;
-    localAudio.stopSpeech();
+    playback.stop();
     const sound = state.audio;
     if (report) {
       sound.status = 'audioStopped';
@@ -795,7 +819,15 @@
           </div>
         </section>
         <section class="settings-panel" aria-labelledby="profile-title">
-          <h2 id="profile-title">${t('profile')}</h2>
+          <h2 id="profile-title">${t('personalization')}</h2>
+          ${choices('speechVoice', 'voicePreference', named(['male', 'female']))}
+          <div id="tts-control" ${onlineSpeechAvailable ? '' : 'hidden'}>
+            <p id="tts-note" class="form-hint">${t('ttsSharing')}</p>
+            <label class="checkbox-label"><input type="checkbox" name="onlineSpeech" aria-describedby="tts-note"
+              ${onlineSpeechAllowed ? 'checked' : ''}>${t('ttsAllow')}</label>
+          </div>
+          <div class="actions">${button('previewVoice', 'preview-voice', 'secondary', 'speaker', 'id="preview-voice"')}</div>
+          <p id="preview-status" class="status-text" hidden></p>
           <details id="profile-details" ${open ? 'open' : ''}><summary>${t('optionalProfile')}</summary>
             <form id="profile-form">
               <p class="form-hint">${t('profileHint')}</p>
@@ -813,6 +845,7 @@
           <p id="feedback-status" class="status-text" hidden></p>
         </section>
       </div>`;
+    updateVoicePreview();
   }
 
   function settingsNotice(key, id = 'settings-status') {
@@ -839,6 +872,7 @@
     const field = control.name;
     const open = $('profile-details').open;
     const draft = Object.fromEntries(new FormData($('profile-form')));
+    if (field === 'speechVoice' && state.audio?.active) stopAudio(true);
     settings[field] = control.value;
     const saved = localData.write('preferences', settings);
     applyPreferences();
@@ -866,8 +900,13 @@
       if (state.mode === 'loading') compose('', '');
       renderSettings();
       loadSettings();
+      playback.available().then(available => {
+        onlineSpeechAvailable = available;
+        if ($('tts-control')) $('tts-control').hidden = !available;
+      });
 
     } else {
+      if (state.audio?.origin === 'preview') stopAudio();
       state.ripple = state.mode === 'idle';
       if (state.mode !== 'editing') renderCommunication();
     }
@@ -969,6 +1008,10 @@
         state.quick = '';
         playPhrase('final', currentCandidate());
       }
+    },
+    'preview-voice': () => {
+      if (state.audio?.origin === 'preview' && state.audio.active) stopAudio(true);
+      else playPhrase('preview', { text: quickPhrase('water', settings.language), language: settings.language });
     },
     'clarify-answer': control => {
       state.words = state.result.answers[Number(control.dataset.index)];
@@ -1090,7 +1133,10 @@
   });
   $('main').addEventListener('change', event => {
     const control = event.target;
-    if (Object.hasOwn(settings, control.name)) {
+    if (control.name === 'onlineSpeech') {
+      onlineSpeechAllowed = control.checked && onlineSpeechAvailable;
+      if (!onlineSpeechAllowed && state.audio?.active) stopAudio(true);
+    } else if (Object.hasOwn(settings, control.name)) {
       changeSetting(control);
     }
   });
