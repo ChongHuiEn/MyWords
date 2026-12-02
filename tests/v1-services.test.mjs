@@ -5,7 +5,8 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../v1/services.js', import.meta.url), 'utf8');
 
-function setup({ available = true, online = true, denied = false, service = true, text = 'Tak sakit lah, just tired.', refinement } = {}) {
+function setup({ available = true, online = true, denied = false, service = true, text = 'Tak sakit lah, just tired.',
+  refinement, storage = new Map() } = {}) {
   const native = { voices: [], canceled: 0, tracksStopped: 0, requests: [] };
   const window = {
     MyWordsCopy: { locales: { en: 'en-MY', ms: 'ms-MY', zh: 'zh-MY' } },
@@ -40,6 +41,7 @@ function setup({ available = true, online = true, denied = false, service = true
   let sequence = 0;
   vm.runInNewContext(source, {
     window, navigator, SpeechSynthesisUtterance, AbortController, Blob, DOMException, URLSearchParams,
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     fetch: async (url, request) => {
       native.requests.push({ url, request });
       const payload = url === '/api/session' ? { user: { hybridPreview: true, members: { Others: [{ id: 'fictional' }] } } }
@@ -75,6 +77,32 @@ test('Talk starts visually at the recording event and uploads one clip after Sto
   assert.equal(await uploads[0].request.body.text(), 'firstsecond');
   assert.equal(uploads[0].request.headers['X-MyWords-Audio-Consent'], 'yes');
   assert.deepEqual(events, [true, false, ['Tak sakit lah, just tired.', 'transcribed']]);
+});
+
+test('voice preference defaults safely and survives a fresh preferences load', () => {
+  const storage = new Map();
+  const { localData } = setup({ storage });
+  assert.equal(localData.preferences().speechVoice, 'male');
+  const updated = { ...localData.preferences(), speechVoice: 'female' };
+  assert.equal(localData.write('preferences', updated), true);
+  assert.equal(setup({ storage }).localData.preferences().speechVoice, 'female');
+  localData.write('preferences', { ...updated, speechVoice: 'voice_5' });
+  assert.equal(setup({ storage }).localData.preferences().speechVoice, 'male');
+});
+
+test('installed matching-language voices respect the preference where they can', () => {
+  const { localAudio, native } = setup();
+  native.voices = [
+    { name: 'Daniel', lang: 'en-GB', localService: true },
+    { name: 'Samantha', lang: 'en-US', localService: true },
+    { name: 'Amira', lang: 'ms-MY', localService: true }
+  ];
+  localAudio.speak('No chest pain.', 'en', assert.fail, 'female');
+  assert.equal(native.utterance.voice.name, 'Samantha');
+  localAudio.speak('No chest pain.', 'en', assert.fail, 'male');
+  assert.equal(native.utterance.voice.name, 'Daniel');
+  localAudio.speak('Tak sakit.', 'ms', assert.fail, 'male');
+  assert.equal(native.utterance.voice.name, 'Amira');
 });
 
 test('Talk handles permission denial, unavailable service and cancellation without uploading', async () => {
@@ -189,4 +217,19 @@ test('Talk discards known recognition markers but keeps short spoken words', asy
     await flush();
     assert.deepEqual(result, [expected]);
   }
+});
+
+test('Device speech selects an installed Mandarin voice even when Cantonese is listed first', () => {
+  const { localAudio, native } = setup();
+  native.voices = [
+    { lang: 'zh-HK', localService: true },
+    { lang: 'en-MY', localService: true },
+    { lang: 'zh_CN', localService: true }
+  ];
+  localAudio.speak('我的头不痛。', 'zh', assert.fail);
+  assert.equal(native.utterance.lang, 'zh_CN');
+  native.voices.pop();
+  const statuses = [];
+  localAudio.speak('我的头不痛。', 'zh', status => statuses.push(status));
+  assert.deepEqual(statuses, ['audioUnavailable']);
 });
