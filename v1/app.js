@@ -217,7 +217,8 @@
     const review = !help && state.transcript?.raw === state.words && state.transcript.review;
     const title = help ? 'helpResult' : result?.action === 'clarify' ? 'clarifyResult'
       : hasResults ? 'choose' : result?.failed ? 'findingFailed' : state.retryCount ? 'noNewResults' : 'noMatches';
-    const canRetry = !help && result?.action !== 'clarify' && state.retryCount < 2;
+    const offlineExhausted = result?.assistance === 'offline' && !hasResults;
+    const canRetry = !help && result?.action !== 'clarify' && !offlineExhausted && state.retryCount < 2;
     const hint = hasResults ? 'chooseHint' : !help && result?.action !== 'clarify' ? 'tryHint' : '';
     const status = result?.retryFailed ? 'retryFailed' : result?.failed ? 'serverUnavailable'
       : result?.assistance === 'offline' && state.sharing === 'allowed' ? 'aiUnavailable' : '';
