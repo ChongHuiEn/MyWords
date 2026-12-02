@@ -25,7 +25,7 @@ First-use microphone disclosure and browser permission still apply. Online sente
 | Completed or failed | The chosen card stays visible. Tap it again to repeat. A failed playback leaves the words available on screen and offers Retry audio. |
 | Rejected | Not right is separate from playback. Undo restores the card and reverses its remembered effect when applicable. Optional feedback still needs explicit permission to be remembered. |
 
-Try again sends the same submitted words through the existing pipeline. It hides dismissed matches for those words during the visit, including differences in case, spacing and terminal full stops. The offline phrasebook can return the same match each time. After two successful retries, the screen points to editing or recording again. A failed retry keeps the prior cards and Undo. Talk again starts a fresh recording.
+Try again sends the same submitted words through the existing pipeline. It hides dismissed matches for those words during the visit, including differences in case, spacing and terminal full stops. When the offline phrasebook has no distinct match, the screen points to editing or recording again immediately. Online retries remain bounded at two. A failed retry keeps the prior cards and Undo. Talk again starts a fresh recording.
 
 ## Call for attention
 
@@ -43,4 +43,4 @@ The local Web Audio pattern plays a softly ramped pair of tones around 523 and 6
 
 Run `./run-v1.sh --offline 18163`, then use `node tests/v1-ux-browser.mjs http://127.0.0.1:18163` with Node 22+ and Chrome. Set `CHROME` if Chrome is installed at a different location. `node --test tests/v1-services.test.mjs` runs the service unit tests. For a live provider check, start V1 with `--ilmu` and set `MYWORDS_UX_RECORDING` to a short synthetic Malay WAV of “Saya nak minum air” with trailing silence.
 
-The change is in the V1 browser UI and local audio service. Java API signatures, provider configuration, Hybrid + ILMU, Offline Intelligence, Check the Rejection, personalization storage, and saved phrases use the existing implementation. The separate online TTS preview depends on the pending TTS changes in the original checkout. A temporary combined copy passed the Chrome interaction suite, two TTS-specific Java suites and 13 JavaScript tests. The original checkout retains its pending work.
+The change is in the V1 browser UI and local audio service. Java API signatures, provider configuration, Hybrid + ILMU, Offline Intelligence, Check the Rejection, personalization storage, and saved phrases use the existing implementation. The separate online TTS preview depends on the pending TTS changes in the original checkout. A temporary combined copy passed the Chrome interaction suite, two TTS-specific Java suites and 13 JavaScript tests. The original checkout retains its pending work. The follow-up [integration handoff](V1_STABILITY_HANDOFF.md) records live TTS, offline recovery and the phone checklist.

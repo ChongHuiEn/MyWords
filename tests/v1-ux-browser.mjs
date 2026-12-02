@@ -9,6 +9,8 @@ const origin = process.argv[2] || 'http://127.0.0.1:18163';
 const profile = await mkdtemp(join(tmpdir(), 'mywords-ux-chrome-'));
 const evidence = process.env.MYWORDS_UX_EVIDENCE || profile;
 const livePath = process.env.MYWORDS_UX_RECORDING;
+const liveTts = process.env.MYWORDS_UX_LIVE_TTS === '1';
+assert.ok(!liveTts || livePath, 'live TTS requires the synthetic recording fixture');
 const liveAudio = livePath ? (await readFile(livePath)).toString('base64') : '';
 await mkdir(evidence, { recursive: true });
 const binary = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -98,22 +100,29 @@ try {
   const report = message => console.log('PASS ' + message);
   await cdp('Page.enable');
   await cdp('Runtime.enable');
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: '(' + function (live) {
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: '(' + function (live, measureAudio) {
     const requests = [];
     const synth = { starts: 0, stops: 0, current: null, history: [] };
-    window.fixture = { requests, synth, transcript: 'nak minum air', responses: [] };
+    window.fixture = { requests, synth, transcript: 'nak minum air', responses: [], transcriptions: [], wavReplies: [], audio: [] };
     const realFetch = window.fetch;
     window.fetch = async (url, options = {}) => {
       const action = String(url).split('/').at(-1);
       const method = options.method || 'GET';
       requests.push({ action, method, bytes: options.body?.size, words: options.body?.get?.('keywords'),
-        online: options.body?.get?.('online') });
+        online: options.body?.get?.('online'), voice: options.body?.get?.('voicePreference'),
+        speechText: options.body?.get?.('text') });
       if (!live && action === 'v1-transcribe') {
         if (method === 'POST') await new Promise(resolve => setTimeout(resolve, 250));
         return Response.json(method === 'GET' ? { available: true } : { text: window.fixture.transcript });
       }
       if (action === 'v1-suggest' && window.fixture.failSuggest) throw Error('Fixture service outage');
       const response = await realFetch(url, options);
+      if (action === 'v1-transcribe' && method === 'POST' && response.ok) {
+        window.fixture.transcriptions.push(await response.clone().json());
+      }
+      if (action === 'v1-speak' && method === 'POST') {
+        window.fixture.wavReplies.push({ status: response.status, type: response.headers.get('Content-Type') });
+      }
       if (action === 'v1-suggest') {
         const result = await response.clone().json();
         window.fixture.responses.push(result);
@@ -123,6 +132,40 @@ try {
       }
       return response;
     };
+    if (measureAudio) {
+      // Observe native Web Audio at the output destination. Leave decoding, playback and callbacks intact.
+      const outputs = new WeakMap();
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (destination, ...parameters) {
+        const connected = connect.call(this, destination, ...parameters);
+        if (this instanceof AudioBufferSourceNode && destination === this.context.destination) {
+          outputs.set(this, null);
+        }
+        return connected;
+      };
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...parameters) {
+        const result = start.apply(this, parameters);
+        if (outputs.has(this)) {
+          const audio = {
+            duration: this.buffer.duration, running: this.context.state === 'running',
+            nonSilent: this.buffer.getChannelData(0).some(sample => Math.abs(sample) > .002),
+            ended: false, stopped: false
+          };
+          outputs.set(this, audio);
+          window.fixture.audio.push(audio);
+          this.addEventListener('ended', () => { audio.ended = true; }, { once: true });
+        }
+        return result;
+      };
+      const stop = AudioBufferSourceNode.prototype.stop;
+      AudioBufferSourceNode.prototype.stop = function (...parameters) {
+        const result = stop.apply(this, parameters);
+        const audio = outputs.get(this);
+        if (audio) audio.stopped = true;
+        return result;
+      };
+    }
     if (live) {
       navigator.mediaDevices.getUserMedia = async () => {
         const context = new AudioContext();
@@ -154,7 +197,7 @@ try {
         });
       }
     } });
-  }.toString() + ')(' + JSON.stringify(liveAudio) + ')' });
+  }.toString() + ')(' + JSON.stringify(liveAudio) + ',' + liveTts + ')' });
   await viewport(390, 844);
   await load();
   assert.equal(await js('getComputedStyle(document.querySelector(".talk-wrap"), "::before").animationIterationCount'), '2');
@@ -165,6 +208,13 @@ try {
       await screenshot('ripple-' + String(i).padStart(2, '0'), size);
       await delay(130);
     }
+  }
+  if (liveTts) {
+    await click('#nav-action');
+    await click('#speechVoice-female + svg + span');
+    await click('input[name="onlineSpeech"]');
+    assert.equal(await js('document.querySelector("[name=onlineSpeech]").checked'), true);
+    await click('#nav-action');
   }
   await click('#talk');
   assert.equal(await exists('.talk-wrap[data-guide="true"]'), false);
@@ -198,9 +248,57 @@ try {
   assert.match(await text('#transcript-edit'), /Heard/);
   report(liveAudio ? 'Chrome MediaRecorder → live ILMU ASR → Java suggestions' : 'Chrome MediaRecorder → stub ASR reply → real Java suggestions');
   if (liveAudio) {
+    const transcript = await js('fixture.transcriptions.at(-1)');
+    const suggestionWords = await js('fixture.requests.find(r => r.action === "v1-suggest").words');
+    assert.equal(typeof transcript.refinement?.changed, 'boolean');
+    assert.equal(suggestionWords, transcript.refinement.changed ? transcript.refinement.text : transcript.text);
+    const expectedRefinement = process.env.MYWORDS_UX_EXPECT_REFINEMENT;
+    if (expectedRefinement) {
+      assert.equal(transcript.refinement.changed, true);
+      assert.equal(transcript.refinement.text.toLowerCase().replace(/[.!?]+$/, ''), expectedRefinement.toLowerCase());
+    }
+    console.log('Transcript refinement changed wording:', transcript.refinement.changed);
     console.log('Java assistance after ASR:', await js('fixture.responses.at(-1).assistance'));
-    await click('[data-action="close"]');
-    await click('#type');
+    if (liveTts) {
+      const candidate = '#candidate-0';
+      const phrase = await text(candidate + ' .candidate-text');
+      const speechRequests = () => js('fixture.requests.filter(r => r.action === "v1-speak" && r.method === "POST")');
+      assert.deepEqual(await speechRequests(), []);
+      await click(candidate);
+      await until(() => js('fixture.audio[0]?.ended'), 'real output audio ended');
+      assert.match(await text('#final-status'), /online/i);
+      assert.equal(await exists('.results-panel'), true);
+      assert.equal(await js(query(candidate) + '.getAttribute("aria-pressed")'), 'true');
+      await click(candidate);
+      await until(() => js('fixture.audio.length === 2'), 'repeat real output audio starts');
+      await click('#stop-result');
+      await until(() => js('fixture.audio[1]?.stopped && fixture.audio[1].ended'), 'real output audio stopped');
+      assert.match(await text('#final-status'), /stopped/i);
+      const audio = await js('fixture.audio');
+      for (const play of audio) assert.ok(play.duration > 0 && play.nonSilent && play.running, JSON.stringify(play));
+      assert.equal(audio[0].stopped, false);
+      assert.deepEqual(await js('fixture.wavReplies'), Array.from({ length: 2 }, () => ({ status: 200, type: 'audio/wav' })));
+      assert.deepEqual((await speechRequests()).map(r => [r.speechText, r.voice]), [[phrase, 'female'], [phrase, 'female']]);
+      await click('[data-action="reject"]');
+      await wait('#undo-0');
+      assert.equal((await speechRequests()).length, 2);
+      await click('#undo-0');
+      assert.equal(await text(candidate + ' .candidate-text'), phrase);
+      const countRequests = () => js('fixture.requests.filter(r => r.action === "v1-suggest").length');
+      const previous = await countRequests();
+      await click('#retry');
+      await until(async () => (await countRequests()) > previous && await exists('.results-panel'), 'real retry result');
+      assert.equal((await speechRequests()).length, 2);
+      await click('[data-action="talk-again"]');
+      await wait(stopRecording);
+      await click('#type');
+      await wait('#compose-form');
+      report('real ILMU WAV playback and repeat on Chrome output, Stop, rejection, Undo, Try again and Talk again');
+    }
+    if (!(await exists('#compose-form'))) {
+      await click('[data-action="close"]');
+      await click('#type');
+    }
     await fill('#words', 'printer, paper');
     await click('#compose-form [type="submit"]');
     if (!(await js('fixture.requests.some(r => r.online === "true")'))) {
@@ -259,9 +357,10 @@ try {
     await until(async () => (await getSuggestions()).length === before + 1 && await exists('.results-panel'), 'first regeneration');
     assert.equal((await getSuggestions()).at(-1), 'porridge');
     assert.equal(await exists('.candidate-option'), false, 'previous local result is filtered');
-    await click('#retry');
-    await until(async () => (await getSuggestions()).length === before + 2 && await exists('.results-panel'), 'second regeneration');
-    assert.equal(await exists('#retry'), false);
+    assert.equal(await exists('#retry'), false, 'no repeat request once the offline phrasebook is exhausted');
+    assert.match(await text('#work-hint'), /Edit your words or talk again/);
+    assert.equal(await visible('#transcript-edit'), true);
+    assert.equal(await visible('[data-action="talk-again"]'), true);
     await click('[data-action="talk-again"]');
     await wait(stopRecording);
     await js('fixture.transcript = "[BLANK_AUDIO]"');
@@ -269,7 +368,7 @@ try {
     await click(stopRecording);
     await wait('#compose-form');
     assert.match(await text('#work-hint'), /No words/i);
-    assert.equal((await getSuggestions()).length, before + 2);
+    assert.equal((await getSuggestions()).length, before + 1);
     assert.equal(await js(query('#words') + '.value'), '');
     report('edit, original playback, regeneration cap, new recording and unusable transcript recovery');
 
