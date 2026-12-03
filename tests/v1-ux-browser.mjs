@@ -120,7 +120,19 @@ try {
         language: options.body?.get?.('language'),
         speechText: options.body?.get?.('text') });
       if (!live && action === 'v1-transcribe') {
-        if (method === 'POST') await new Promise(resolve => setTimeout(resolve, 250));
+        if (method === 'POST') {
+          const wave = new DataView(await options.body.arrayBuffer());
+          window.fixture.capture = {
+            mime: options.headers['Content-Type'],
+            consent: options.headers['X-MyWords-Audio-Consent'],
+            riff: wave.getUint32(0),
+            size: wave.getUint32(4, true),
+            channels: wave.getUint16(22, true),
+            rate: wave.getUint32(24, true),
+            bits: wave.getUint16(34, true)
+          };
+          await new Promise(resolve => setTimeout(resolve, 250));
+        }
         return Response.json(method === 'GET' ? { available: true } : { text: window.fixture.transcript });
       }
       if (action === 'v1-suggest' && window.fixture.failSuggest) throw Error('Fixture service outage');
@@ -299,7 +311,7 @@ try {
   await wait('#setup');
   assert.equal(await exists('#setup input:checked'), false);
   assert.equal(await exists('#get-started:disabled'), true);
-  assert.match(await text('#setup-ai-note'), /ILMU.*recognise.*transcript.*suggest sentences/);
+  assert.match(await text('#setup-ai-note'), /Google Gemini.*fictional.*free API data.*ILMU.*spoken or typed words/);
   assert.match(await text('#setup-voice-note'), /ILMU receives the text you choose to speak/);
   assert.deepEqual(await js(`Array.from(document.querySelectorAll('#setup .setup-options, #setup .setup-options label'),
     control => getComputedStyle(control).animationName)`),
@@ -472,13 +484,19 @@ try {
   assert.equal(await exists('#compose-form'), false, 'usable speech skips the composer: '
     + await text('#work-hint') + ' (ASR status: ' + await js('fixture.asrStatuses.at(-1)') + ')');
   assert.equal(await js('fixture.requests.filter(r => r.action === "v1-transcribe" && r.method === "POST" && r.bytes > 0).length'), 1);
+  if (!liveAudio) {
+    const capture = await js('fixture.capture');
+    const bytes = await js('fixture.requests.find(r => r.action === "v1-transcribe" && r.method === "POST").bytes');
+    assert.deepEqual(capture, { mime: 'audio/wav', consent: 'gemini-fictional-v1', riff: 0x52494646,
+      size: bytes - 8, channels: 1, rate: 16000, bits: 16 });
+  }
   assert.equal(await exists('[data-action="allow-ai"], [data-action="allow-mic"], #speech-consent'), false);
   const count = await js('document.querySelectorAll(".candidate-option").length');
   assert.ok(count <= 3);
   if (!journeyCase) assert.ok(count > 0, await text('#communication'));
   assert.equal(await js('fixture.synth.starts'), 0);
   assert.match(await text('#transcript-edit'), /Heard/);
-  report(liveAudio ? 'Chrome MediaRecorder → live ILMU ASR → Java suggestions' : 'Chrome MediaRecorder → stub ASR reply → real Java suggestions');
+  report(liveAudio ? 'Chrome PCM WAV → live Gemini ASR → Java suggestions' : 'Chrome PCM WAV → stub ASR reply → real Java suggestions');
   if (liveAudio) {
     const transcript = await js('fixture.transcriptions.at(-1)');
     const suggestionWords = await js('fixture.requests.find(r => r.action === "v1-suggest").words');

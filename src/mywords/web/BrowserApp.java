@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.Semaphore;
 import mywords.ai.AIHelper;
+import mywords.ai.V1Trace;
 import mywords.app.AppController;
 import mywords.app.RequestSnapshot;
 import mywords.exception.AIServiceException;
@@ -593,7 +594,10 @@ final class BrowserApp {
                     && (!useV1 || (provider != LOCAL_ONLY && form.checked("online")));
             boolean checkOffer = useV1 && !share && provider != LOCAL_ONLY && form.checked("offerOnline");
             String modelKeywords = useV1 ? v1.foodInput(keywords) : keywords;
+            V1Trace.record("vocabulary-normalized-input", modelKeywords);
+            V1Trace.record("language-routing", language.code);
             var turn = hybrid.begin(revision, modelKeywords, language, share);
+            V1Trace.record("initial-route", turn.action());
             boolean offerOnline = checkOffer && "fallback".equals(turn.action())
                     && hybrid.begin(revision, modelKeywords, language, true).modelNeeded();
             request = new HybridRequest(session, partner, keywords, BrowserRecords.token(), turn, useV1);
@@ -611,6 +615,7 @@ final class BrowserApp {
                     if (!current(request)) return staleSuggestion();
                 }
                 response = provider.ask(request.turn().source(), request.turn().language());
+                V1Trace.record("ilmu-generation-output", response);
                 if (request.v1()) {
                     verifiedTurn = hybrid.complete(request.turn(), request.turn().revision(), true, response,
                             sentence -> v1.suggestionSpelling(request.keywords(), sentence),
@@ -618,9 +623,12 @@ final class BrowserApp {
                 }
             } catch (AIServiceException e) {
                 // All provider problems use the same local fallback and keep provider details private.
+                V1Trace.record("ilmu-generation", "unavailable");
             } finally {
                 providerSlot.release();
             }
+        } else {
+            V1Trace.record("ilmu-generation", "busy");
         }
 
         synchronized (this) {
@@ -709,8 +717,10 @@ final class BrowserApp {
                 turn = hybrid.complete(request.turn(), request.session().revision, true, null);
                 results = v1.suggestions(request.id(), request.partner(), request.keywords(), turn);
                 count = 0;
+                V1Trace.record("display-log", "unavailable; using local assistance");
             }
         }
+        V1Trace.record("final-route", turn.action());
         return new Reply(publishSuggestions(request.session(), request.partner(), request.keywords(), request.id(),
                 results, BrowserHybridResponse.message(turn), BrowserHybridResponse.fields(hybrid, turn)
                         + ",\"assistance\":" + quote(count > 0 ? "online" : "offline")

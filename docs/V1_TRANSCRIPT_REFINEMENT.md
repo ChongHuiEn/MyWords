@@ -1,6 +1,8 @@
 # V1 transcript refinement
 
-V1 records the communicator’s speech with ILMU ASR, checks for one eligible vocabulary repair, and sends the selected transcript through the existing Hybrid pipeline. The recording notice covers sending the audio and eligible transcript text to ILMU. V1 still asks separately for online sentence-generation permission. The raw transcript and any alternative stay in the current communication session. The refinement stage has no file writer, no personal-memory lookup, and no access to the original audio.
+[V1 Talk](V1_GEMINI_ASR.md) sends the recording to Google Gemini. Java checks the transcript for one eligible vocabulary repair and may send that text to the existing ILMU refinement model. Sentence generation and semantic verification still follow the existing AI permission and turn checks. The raw transcript and any alternative stay in the current communication session. The refinement stage has no file writer, no personal-memory lookup, and no access to the original audio.
+
+The ASR examples and measurements below were collected with the ILMU baseline.
 
 ## Run and use
 
@@ -16,7 +18,7 @@ Protected words such as `panas` still block automatic transcript edits. The sugg
 
 ### Mandarin words in mixed food requests
 
-ILMU recognized one synthetic rendering of “hungry, 要吃 nasi lemak” with Chinese characters and another as “hungry yao chi nasi lemak”. A Mandarin script hint produced the same output on both recordings and on the five separate control clips. The current ASR request stays unchanged.
+ILMU recognized one synthetic rendering of “hungry, 要吃 nasi lemak” with Chinese characters and another as “hungry yao chi nasi lemak”. A Mandarin script hint produced the same output on both recordings and on the five separate control clips. The ILMU ASR request stayed unchanged in that evaluation.
 
 Transcript refinement can recover `yao chi` (要吃) and `xiang chi` (想吃) in a short affirmative request immediately followed by a reviewed dish name. It keeps any explicit `wo` (我), the other languages and the original transcript. Safety-sensitive wording, names and uncertain pinyin remain available for review. The exact rojak nasi lemak request has a local suggestion that keeps the Mandarin verb and the dish name. It works when online suggestion generation is unavailable.
 
@@ -34,7 +36,7 @@ The Java bank retrieves a single complete spelling or phonetic match within rele
 
 The full task-specific system prompt is in [TranscriptRefinement.java](../src/mywords/ai/TranscriptRefinement.java). [AIHelper.java](../src/mywords/ai/AIHelper.java) sends a separate bounded request to the configured ILMU chat model. The existing Hybrid system prompt, response parser, routing and personalization remain in place. The Java route [BrowserSpeech.java](../src/mywords/web/BrowserSpeech.java) exposes raw text plus an independent refinement result. V1 validates the span before displaying or applying it.
 
-ILMU documents an optional ASR `prompt` and a language hint. The preceding ASR experiments found no consistent benefit from a generic multilingual prompt, and V1 has no reliable topic before recording. It leaves both hints unset. [ILMU Speech-to-Text](https://docs.ilmu.ai/docs/api/speech-to-text)
+ILMU documents an optional ASR `prompt` and a language hint. The preceding ASR experiments found no consistent benefit from a generic multilingual prompt, and V1 has no reliable topic before recording. The ILMU baseline left both hints unset. [ILMU Speech-to-Text](https://docs.ilmu.ai/docs/api/speech-to-text)
 
 ## Reproduce the benchmark
 

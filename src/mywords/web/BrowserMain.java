@@ -13,6 +13,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import mywords.ai.AIHelper;
 import mywords.ai.TranscriptRefinement;
+import mywords.ai.V1Trace;
 import mywords.app.DemoData;
 import mywords.exception.InvalidInputException;
 import mywords.exception.StorageFullException;
@@ -54,7 +55,8 @@ public final class BrowserMain implements AutoCloseable {
         }
         AIHelper ai = new AIHelper(files);
         boolean ilmuAvailableInV1 = v1 && hybrid != BrowserApp.LOCAL_ONLY;
-        BrowserSpeech.Transcriber asr = ilmuAvailableInV1 ? ai::ask : null;
+        BrowserSpeech.Transcriber asr = ilmuAvailableInV1 ? geminiSpeech(files) : null;
+        if (v1) System.out.println("V1 Talk: " + (asr == null ? "Gemini ASR disabled" : "Gemini Configuration C armed for consented Talk"));
         BrowserTts tts = new BrowserTts(ilmuAvailableInV1 && AIHelper.hasIlmuSpeechConfig()
                 ? ai::synthesizeSpeech : null);
         BrowserMain browser = start(Path.of(v1 ? "v1/index.html" : "MyWords.html"),
@@ -64,6 +66,16 @@ public final class BrowserMain implements AutoCloseable {
         System.out.println("MyWords is ready at " + address);
         if (!online) System.out.println("Keep this window open while you use MyWords. Press Ctrl+C to stop.");
         if (openBrowser) openInBrowser("http://127.0.0.1:" + browser.port() + "/");
+    }
+
+    private static BrowserSpeech.Transcriber geminiSpeech(FileManager files) {
+        if (!Boolean.getBoolean("mywords.gemini.demo.approved")) return null;
+        try {
+            return AIHelper.forGeminiSpeech(files, Path.of("v1/malaysian-vocabulary.psv"))::ask;
+        } catch (IOException e) {
+            System.err.println("Gemini ASR requires GEMINI_API_KEY and the reviewed vocabulary bank.");
+            return null;
+        }
     }
 
     private static TranscriptRefinement refinement(FileManager files) {
@@ -211,7 +223,7 @@ public final class BrowserMain implements AutoCloseable {
         String type = switch (path) {
             case "/", "/index.html" -> "text/html";
             case "/styles.css", "/onboarding.css" -> "text/css";
-            case "/copy.js", "/services.js", "/playback.js", "/onboarding.js", "/app.js" -> "text/javascript";
+            case "/copy.js", "/services.js", "/playback.js", "/onboarding.js", "/app.js", "/recorder.js" -> "text/javascript";
             default -> null;
         };
         if (type == null) {
@@ -262,13 +274,22 @@ public final class BrowserMain implements AutoCloseable {
         try {
             BrowserForm form = new BrowserForm(new String(body, StandardCharsets.UTF_8));
             String cookieName = v1 ? v1CookieName(exchange) : "mywords";
-            BrowserApp.Reply result = app.run(action, form, cookie(exchange, cookieName));
+            boolean trace = v1 && "v1-suggest".equals(action) && V1Trace.enabled();
+            BrowserApp.Reply result;
+            String json;
+            if (trace) V1Trace.start();
+            try {
+                result = app.run(action, form, cookie(exchange, cookieName));
+                json = trace && result.status() == 200 ? V1Trace.attach(result.json()) : result.json();
+            } finally {
+                if (trace) V1Trace.clear();
+            }
             if (result.cookie() != null) {
                 exchange.getResponseHeaders().set("Set-Cookie", cookieName + "=" + result.cookie()
                         + "; Path=/; HttpOnly; SameSite=Strict" + (expectedOrigin.startsWith("https://") ? "; Secure" : "")
                         + (result.cookie().isEmpty() ? "; Max-Age=0" : v1 ? "; Max-Age=31536000" : ""));
             }
-            send(exchange, result.status(), "application/json; charset=UTF-8", result.json().getBytes(StandardCharsets.UTF_8));
+            send(exchange, result.status(), "application/json; charset=UTF-8", json.getBytes(StandardCharsets.UTF_8));
         } catch (InvalidInputException | StorageFullException e) {
             error(exchange, 400, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -281,18 +302,26 @@ public final class BrowserMain implements AutoCloseable {
     private static void transcribe(HttpExchange exchange, String expectedOrigin, BrowserApp app, BrowserSpeech speech)
             throws IOException {
         var headers = exchange.getRequestHeaders();
+        String session = cookie(exchange, v1CookieName(exchange));
         if (!expectedOrigin.equalsIgnoreCase(headers.getFirst("Origin"))) {
             error(exchange, 403, "Open MyWords from its local server.");
-        } else if (!app.hasSession(cookie(exchange, v1CookieName(exchange)))) {
+        } else if (!app.hasSession(session)) {
             error(exchange, 401, "Sign in to MyWords first.");
-        } else if (!"yes".equals(headers.getFirst("X-MyWords-Audio-Consent"))) {
+        } else if (!"gemini-fictional-v1".equals(headers.getFirst("X-MyWords-Audio-Consent"))) {
             error(exchange, 403, "Microphone sharing permission is required.");
-        } else if (!app.allowsTranscription(cookie(exchange, v1CookieName(exchange)))) {
+        } else if (!app.allowsTranscription(session)) {
             error(exchange, 403, "AI sentence assistance permission is required.");
         } else {
-            var reply = speech.transcribe(headers.getFirst("Content-Type"), exchange.getRequestBody());
-            send(exchange, reply.status(), "application/json; charset=UTF-8",
-                    reply.json().getBytes(StandardCharsets.UTF_8));
+            boolean trace = V1Trace.enabled();
+            if (trace) V1Trace.start();
+            try {
+                var reply = speech.transcribe(headers.getFirst("Content-Type"), exchange.getRequestBody(),
+                        () -> app.allowsTranscription(session));
+                String json = trace ? V1Trace.attach(reply.json()) : reply.json();
+                send(exchange, reply.status(), "application/json; charset=UTF-8", json.getBytes(StandardCharsets.UTF_8));
+            } finally {
+                if (trace) V1Trace.clear();
+            }
         }
     }
 

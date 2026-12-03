@@ -93,6 +93,18 @@ public final class V1SemanticVerificationChecks {
             expect(200, accepted, SECOND);
             check(accepted.body().contains("\"source\":\"AI\"") && !accepted.body().contains("\"text\":\"" + FIRST)
                     && !accepted.body().contains(INVALID), "Only the verified surviving candidate should display");
+            System.setProperty("mywords.v1.trace", "true");
+            try {
+                var traced = post("v1-suggest", form(WORDS, true, UUID.randomUUID()));
+                expect(200, traced, "\"stage\":\"ilmu-generation-output\"");
+                expect(200, traced, "\"stage\":\"deterministic-candidate-2\",\"detail\":\"rejected\"");
+                expect(200, traced, "\"stage\":\"semantic-candidate-1\",\"detail\":\"reject\"");
+                expect(200, traced, "\"stage\":\"semantic-candidate-3\",\"detail\":\"keep\"");
+                expect(200, traced, "\"stage\":\"final-route\",\"detail\":\"suggest\"");
+                check(!accepted.body().contains("\"trace\":"), "Tracing should be off by default");
+            } finally {
+                System.clearProperty("mywords.v1.trace");
+            }
             Path log = dir.resolve("ai_log.txt");
             String kept = Files.readString(log);
             check(kept.contains(SECOND) && !kept.contains(INVALID) && !kept.contains("|" + FIRST), "Unverified text was logged");

@@ -3,11 +3,12 @@
   const defaults = { language: 'en', suggestionLanguage: 'match', size: 'regular', theme: 'light', speechVoice: 'male' };
   const keyPrefix = 'mywords-v1:';
   const demoPausedKey = 'demo-paused';
-  const aiConsentKey = 'ai-consent';
+  const aiConsentKey = 'ai-consent-gemini-v1';
   const speechConsentKey = 'online-speech-consent';
   const apiLanguages = { en: 'en-MY', ms: 'ms-MY', zh: 'zh-MY', mix: 'my-mix' };
-  const recordingFormats = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];
-  const maxAudioBytes = 3 * 1024 * 1024;
+  const recordingSampleRate = 16000;
+  const recordingSeconds = 90;
+  const wavHeaderBytes = 44;
   const voiceEndpoint = '/api/v1-transcribe';
   const deviceVoiceNames = {
     male: /^(Daniel|Eddy)(?:$| \()/i,
@@ -195,9 +196,8 @@
     return post('v1-feedback', { partner, clear });
   }
 
-  function recordingFormat() {
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return '';
-    return recordingFormats.find(type => window.MediaRecorder.isTypeSupported(type)) || '';
+  function recordingSupported() {
+    return Boolean(navigator.mediaDevices?.getUserMedia && window.AudioContext && window.AudioWorkletNode);
   }
 
   function withoutRecognitionMarkers(text) {
@@ -206,22 +206,30 @@
   }
 
   function record(onAudio, onEnd, authorize = session) {
-    const format = recordingFormat();
     if (!navigator.onLine) { onEnd('', 'voiceOffline'); return null; }
-    if (!format) { onEnd('', 'voiceUnsupported'); return null; }
+    if (!recordingSupported()) {
+      onEnd('', 'voiceUnsupported');
+      return null;
+    }
 
     const request = new AbortController();
-    const chunks = [];
-    let bytes = 0;
     let stream;
+    let captureContext;
     let recorder;
     let deadline;
     let phase = 'starting';
     let atLimit = false;
 
-    const releaseStream = () => {
+    const releaseRecording = () => {
       stream?.getTracks().forEach(track => track.stop());
       stream = undefined;
+      if (recorder) {
+        recorder.port.onmessage = null;
+        recorder.disconnect();
+        recorder = undefined;
+      }
+      if (captureContext && captureContext.state !== 'closed') captureContext.close().catch(() => {});
+      captureContext = undefined;
     };
 
     const finish = (hint, transcript = '', refinement = null) => {
@@ -229,42 +237,44 @@
       phase = 'done';
       clearTimeout(deadline);
       request.abort();
-      if (recorder?.state === 'recording') {
-        try { recorder.stop(); } catch { /* The browser already stopped. */ }
-      }
-      releaseStream();
-      chunks.length = 0;
+      releaseRecording();
       onEnd(transcript, hint, refinement);
     };
 
-    const stop = (atTimeLimit = false) => {
-      if (phase !== 'recording') return;
+    const beginProcessing = (atTimeLimit) => {
       atLimit = atTimeLimit;
       phase = 'processing';
       clearTimeout(deadline);
       onAudio(false);
       deadline = setTimeout(() => finish('voiceFailed'), 45000);
-      try { recorder.stop(); } catch { finish('voiceFailed'); }
     };
 
-    const upload = async () => {
-      releaseStream();
+    const stop = (atTimeLimit = false) => {
+      if (phase !== 'recording') return;
+      beginProcessing(atTimeLimit);
+      try { recorder.port.postMessage('stop'); } catch { finish('voiceFailed'); }
+    };
+
+    const upload = async ({ data: wav }) => {
+      if (phase === 'recording') beginProcessing(true);
       if (phase !== 'processing') return;
-      if (!bytes) { finish('voiceEmpty'); return; }
+      if (wav.byteLength === wavHeaderBytes + recordingSeconds * recordingSampleRate * 2) atLimit = true;
+      releaseRecording();
+      if (wav.byteLength <= wavHeaderBytes) { finish('voiceEmpty'); return; }
       if (!navigator.onLine) { finish('voiceOffline'); return; }
-      const audio = new Blob(chunks, { type: format });
-      chunks.length = 0;
+      const audio = new Blob([wav], { type: 'audio/wav' });
       try {
         await authorize(request.signal);
         if (phase !== 'processing') return;
         const response = await fetch(voiceEndpoint, {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'Content-Type': format, 'X-MyWords-Audio-Consent': 'yes' },
+          headers: { 'Content-Type': 'audio/wav', 'X-MyWords-Audio-Consent': 'gemini-fictional-v1' },
           body: audio,
           signal: request.signal
         });
         if (response.status === 413 || response.status === 422) { finish('voiceTooLong'); return; }
+        if (response.status === 429 || response.status === 503) { finish('voiceOffline'); return; }
         if (!response.ok) { finish(navigator.onLine ? 'voiceFailed' : 'voiceOffline'); return; }
         const { text: raw, refinement } = await response.json();
         if (typeof raw !== 'string') { finish('voiceFailed'); return; }
@@ -296,40 +306,42 @@
 
     async function start() {
       try {
-        const response = await fetch(voiceEndpoint, { credentials: 'same-origin', signal: request.signal });
+        // Resume on the Talk gesture, before asynchronous permission and service checks.
+        captureContext = new window.AudioContext({ sampleRate: recordingSampleRate });
+        if (captureContext.sampleRate !== recordingSampleRate || !captureContext.audioWorklet) {
+          finish('voiceUnsupported');
+          return;
+        }
+        const [, response] = await Promise.all([
+          captureContext.resume(), fetch(voiceEndpoint, { credentials: 'same-origin', signal: request.signal })
+        ]);
         if (!response.ok || (await response.json()).available !== true) { finish('voiceOffline'); return; }
         if (phase !== 'starting') return;
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+        await captureContext.audioWorklet.addModule('/recorder.js');
+        if (phase !== 'starting') return;
+        stream = await navigator.mediaDevices.getUserMedia({ audio: {
+          channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false
+        } });
+        if (phase !== 'starting') { releaseRecording(); return; }
+        recorder = new window.AudioWorkletNode(captureContext, 'wav-recorder', {
+          channelCount: 1, channelCountMode: 'explicit'
+        });
+        recorder.port.onmessage = upload;
+        recorder.onprocessorerror = () => finish('voiceFailed');
+        stream.getAudioTracks().forEach(track => {
+          track.addEventListener('ended', () => {
+            if (phase === 'recording') finish('voiceFailed');
+          }, { once: true });
+        });
+        captureContext.createMediaStreamSource(stream).connect(recorder);
+        recorder.connect(captureContext.destination);
+        phase = 'recording';
+        clearTimeout(deadline);
+        deadline = setTimeout(() => stop(true), recordingSeconds * 1000);
+        onAudio(true);
       } catch (error) {
         finish(['NotAllowedError', 'NotFoundError', 'NotReadableError', 'SecurityError'].includes(error.name)
           ? 'voiceBlocked' : 'voiceOffline');
-        return;
-      }
-      if (phase !== 'starting') { releaseStream(); return; }
-
-      try {
-        recorder = new window.MediaRecorder(stream, { mimeType: format, audioBitsPerSecond: 64000 });
-        recorder.onstart = () => {
-          if (phase !== 'starting') return;
-          phase = 'recording';
-          clearTimeout(deadline);
-          deadline = setTimeout(() => stop(true), 90000);
-          onAudio(true);
-        };
-        recorder.ondataavailable = ({ data }) => {
-          if (phase === 'done' || !data.size) return;
-          bytes += data.size;
-          if (bytes > maxAudioBytes) { finish('voiceTooLong'); return; }
-          chunks.push(data);
-        };
-        recorder.onerror = () => finish('voiceFailed');
-        recorder.onstop = () => {
-          if (phase === 'recording' || phase === 'starting') { finish('voiceFailed'); return; }
-          upload();
-        };
-        recorder.start(1000);
-      } catch {
-        finish('voiceUnsupported');
       }
     }
 
@@ -460,7 +472,7 @@
   window.MyWordsServices = {
     backend: { session, suggest, consent, savedDetails, feedback, review, post, pauseDemo, logout,
       resumeDemo: () => { demoPaused = false; } },
-    speech: { record, speechLanguage, supported: () => Boolean(recordingFormat()) },
+    speech: { record, speechLanguage, supported: recordingSupported },
     localAudio: { chime, stopChime, speak, stopSpeech },
     localData: { preferences, write, demoPaused: () => read(demoPausedKey, false) === true,
       setDemoPaused: paused => write(demoPausedKey, paused), demoPausedStorageKey: keyPrefix + demoPausedKey,
