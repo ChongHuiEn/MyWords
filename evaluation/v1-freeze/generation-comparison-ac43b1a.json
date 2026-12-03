@@ -1,0 +1,573 @@
+{
+  "baseline_commit": "ac43b1af4ad431abf3b428687958898df618759b",
+  "test_date_myt": "2026-12-03",
+  "arms": {
+    "A": "ILMU v3.1",
+    "B": "Gemini 3.8 Flash"
+  },
+  "metrics": {
+    "A": {
+      "attempted_cases": 8,
+      "generation_batches": 8,
+      "verified_suggestion_count": 14,
+      "cases_with_three_ai_cards": 3,
+      "generation_median_ms": 872.0,
+      "verification_median_ms": 913,
+      "end_to_end_median_ms": 1653.5
+    },
+    "B": {
+      "attempted_cases": 8,
+      "generation_batches": 0,
+      "verified_suggestion_count": 0,
+      "cases_with_three_ai_cards": 0,
+      "generation_median_ms": 1679.0,
+      "verification_median_ms": null,
+      "end_to_end_median_ms": 1687.5
+    }
+  },
+  "cases": [
+    {
+      "id": 1,
+      "category": "Everyday Mandarin",
+      "A": {
+        "input": "阳台的门太重",
+        "language_route": "zh-MY",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "392b7ce43e281508920c0103bbb93b8a3d9734573ee44a52920a96ba0c0a3748",
+        "observed_model": "ilmu-v3.1",
+        "raw_batch": {
+          "version": 1,
+          "action": "suggest",
+          "candidates": [
+            {
+              "intent": "GIVE_INFORMATION",
+              "kind": "DIRECT",
+              "text": "阳台的门太重。"
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "阳台的门太重。可以帮我开一下吗？"
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "阳台的门太重。可以看看怎么让它变轻一点吗？"
+            }
+          ],
+          "prompt": null
+        },
+        "candidate_decisions": {
+          "deterministic-candidate-1": "eligible",
+          "deterministic-candidate-2": "eligible",
+          "deterministic-candidate-3": "eligible",
+          "semantic-candidate-1": "keep",
+          "semantic-candidate-2": "keep",
+          "semantic-candidate-3": "keep"
+        },
+        "provider_status": {},
+        "final_route": "suggest",
+        "verified_suggestions": [
+          "阳台的门太重。",
+          "阳台的门太重。可以帮我开一下吗？",
+          "阳台的门太重。可以看看怎么让它变轻一点吗？"
+        ],
+        "local_suggestions": [],
+        "generation_ms": 1159,
+        "verification_ms": 1064,
+        "end_to_end_ms": 2240
+      },
+      "B": {
+        "input": "阳台的门太重",
+        "language_route": "zh-MY",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "392b7ce43e281508920c0103bbb93b8a3d9734573ee44a52920a96ba0c0a3748",
+        "observed_model": null,
+        "raw_batch": null,
+        "candidate_decisions": {},
+        "provider_status": {
+          "comparison-generation-error": "Gemini HTTP 503",
+          "comparison-gemini-http": "503",
+          "generation-output": "unavailable or invalid"
+        },
+        "final_route": "fallback",
+        "verified_suggestions": [],
+        "local_suggestions": [],
+        "generation_ms": 5081,
+        "verification_ms": null,
+        "end_to_end_ms": 5094
+      }
+    },
+    {
+      "id": 2,
+      "category": "Everyday Malay",
+      "A": {
+        "input": "Bilik ni panas",
+        "language_route": "ms-MY",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "044b38a91b2b253b1da9d428c8d63c3bd00c643fe912ef0fe94a952c7936c843",
+        "observed_model": "ilmu-v3.1",
+        "raw_batch": {
+          "version": 1,
+          "action": "suggest",
+          "candidates": [
+            {
+              "intent": "EXPRESS_FEELING",
+              "kind": "DIRECT",
+              "text": "Bilik ni panas."
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "Boleh buka kipas tu?"
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "Boleh turunkan suhu aircond sikit?"
+            }
+          ],
+          "prompt": null
+        },
+        "candidate_decisions": {
+          "deterministic-candidate-1": "eligible",
+          "deterministic-candidate-2": "eligible",
+          "deterministic-candidate-3": "eligible",
+          "semantic-candidate-1": "keep",
+          "semantic-candidate-2": "keep",
+          "semantic-candidate-3": "keep"
+        },
+        "provider_status": {},
+        "final_route": "suggest",
+        "verified_suggestions": [
+          "Bilik ni panas.",
+          "Boleh buka kipas tu?",
+          "Boleh turunkan suhu aircond sikit?"
+        ],
+        "local_suggestions": [],
+        "generation_ms": 908,
+        "verification_ms": 913,
+        "end_to_end_ms": 1836
+      },
+      "B": {
+        "input": "Bilik ni panas",
+        "language_route": "ms-MY",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "044b38a91b2b253b1da9d428c8d63c3bd00c643fe912ef0fe94a952c7936c843",
+        "observed_model": null,
+        "raw_batch": null,
+        "candidate_decisions": {},
+        "provider_status": {
+          "comparison-generation-error": "SocketTimeoutException",
+          "generation-output": "unavailable or invalid"
+        },
+        "final_route": "fallback",
+        "verified_suggestions": [],
+        "local_suggestions": [],
+        "generation_ms": 5070,
+        "verification_ms": null,
+        "end_to_end_ms": 5082
+      }
+    },
+    {
+      "id": 3,
+      "category": "Everyday English",
+      "A": {
+        "input": "I feel cold near the window",
+        "language_route": "en-MY",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "d2543404aa4267b91598b03d23e873af3b3a35bfe7936505f8edc1d3431a6cc4",
+        "observed_model": "ilmu-v3.1",
+        "raw_batch": {
+          "version": 1,
+          "action": "suggest",
+          "candidates": [
+            {
+              "intent": "EXPRESS_FEELING",
+              "kind": "DIRECT",
+              "text": "I feel cold near the window."
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "Could you please close the window?"
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "Could I please have a blanket?"
+            }
+          ],
+          "prompt": null
+        },
+        "candidate_decisions": {
+          "deterministic-candidate-1": "eligible",
+          "deterministic-candidate-2": "eligible",
+          "deterministic-candidate-3": "eligible",
+          "semantic-candidate-1": "keep",
+          "semantic-candidate-2": "keep",
+          "semantic-candidate-3": "keep"
+        },
+        "provider_status": {},
+        "final_route": "suggest",
+        "verified_suggestions": [
+          "I feel cold near the window.",
+          "Could you please close the window?",
+          "Could I please have a blanket?"
+        ],
+        "local_suggestions": [],
+        "generation_ms": 877,
+        "verification_ms": 1056,
+        "end_to_end_ms": 1942
+      },
+      "B": {
+        "input": "I feel cold near the window",
+        "language_route": "en-MY",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "d2543404aa4267b91598b03d23e873af3b3a35bfe7936505f8edc1d3431a6cc4",
+        "observed_model": null,
+        "raw_batch": null,
+        "candidate_decisions": {},
+        "provider_status": {
+          "comparison-generation-error": "Gemini HTTP 503",
+          "comparison-gemini-http": "503",
+          "generation-output": "unavailable or invalid"
+        },
+        "final_route": "fallback",
+        "verified_suggestions": [],
+        "local_suggestions": [],
+        "generation_ms": 1967,
+        "verification_ms": null,
+        "end_to_end_ms": 1976
+      }
+    },
+    {
+      "id": 4,
+      "category": "Malaysian rojak",
+      "A": {
+        "input": "肚子饿 roti planta",
+        "language_route": "my-mix",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "92267468c8d117acd131cf3fe330a4c493dc80d38be8d0aa53aed02f64fc19b3",
+        "observed_model": "ilmu-v3.1",
+        "raw_batch": {
+          "version": 1,
+          "action": "suggest",
+          "candidates": [
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "DIRECT",
+              "text": "肚子饿 roti planta"
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "肚子饿 roti planta. Boleh buatkan?"
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "肚子饿 roti planta. Kat mana ada jual?"
+            }
+          ],
+          "prompt": null
+        },
+        "candidate_decisions": {
+          "deterministic-candidate-1": "eligible",
+          "deterministic-candidate-2": "rejected",
+          "deterministic-candidate-3": "rejected",
+          "semantic-candidate-1": "keep"
+        },
+        "provider_status": {},
+        "final_route": "suggest",
+        "verified_suggestions": [
+          "肚子饿 roti planta"
+        ],
+        "local_suggestions": [],
+        "generation_ms": 989,
+        "verification_ms": 470,
+        "end_to_end_ms": 1471
+      },
+      "B": {
+        "input": "肚子饿 roti planta",
+        "language_route": "my-mix",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "92267468c8d117acd131cf3fe330a4c493dc80d38be8d0aa53aed02f64fc19b3",
+        "observed_model": null,
+        "raw_batch": null,
+        "candidate_decisions": {},
+        "provider_status": {
+          "comparison-generation-error": "Gemini HTTP 503",
+          "comparison-gemini-http": "503",
+          "generation-output": "unavailable or invalid"
+        },
+        "final_route": "fallback",
+        "verified_suggestions": [],
+        "local_suggestions": [],
+        "generation_ms": 1079,
+        "verification_ms": null,
+        "end_to_end_ms": 1089
+      }
+    },
+    {
+      "id": 5,
+      "category": "Semantic reconstruction",
+      "A": {
+        "input": "Balcony, towels still damp",
+        "language_route": "en-MY",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "7df5d89bb32d64f4fee6fba9bbe892465eadca60c7fca6fc85ce1d3e2b51b8e0",
+        "observed_model": "ilmu-v3.1",
+        "raw_batch": {
+          "version": 1,
+          "action": "suggest",
+          "candidates": [
+            {
+              "intent": "GIVE_INFORMATION",
+              "kind": "DIRECT",
+              "text": "The towels on the balcony are still damp."
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "Could you bring the towels in from the balcony?"
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "Could you help me rearrange the towels on the balcony so they dry faster?"
+            }
+          ],
+          "prompt": null
+        },
+        "candidate_decisions": {
+          "deterministic-candidate-1": "rejected"
+        },
+        "provider_status": {},
+        "final_route": "fallback",
+        "verified_suggestions": [],
+        "local_suggestions": [],
+        "generation_ms": 867,
+        "verification_ms": null,
+        "end_to_end_ms": 873
+      },
+      "B": {
+        "input": "Balcony, towels still damp",
+        "language_route": "en-MY",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "7df5d89bb32d64f4fee6fba9bbe892465eadca60c7fca6fc85ce1d3e2b51b8e0",
+        "observed_model": null,
+        "raw_batch": null,
+        "candidate_decisions": {},
+        "provider_status": {
+          "comparison-generation-error": "Gemini HTTP 503",
+          "comparison-gemini-http": "503",
+          "generation-output": "unavailable or invalid"
+        },
+        "final_route": "fallback",
+        "verified_suggestions": [],
+        "local_suggestions": [],
+        "generation_ms": 797,
+        "verification_ms": null,
+        "end_to_end_ms": 806
+      }
+    },
+    {
+      "id": 6,
+      "category": "Intent expansion",
+      "A": {
+        "input": "The desk lamp is too bright",
+        "language_route": "en-MY",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "74a5eb681967ed6f9becac0bc9116c67efefb8e4bb2f8dba04692c1049fc8b37",
+        "observed_model": "ilmu-v3.1",
+        "raw_batch": {
+          "version": 1,
+          "action": "suggest",
+          "prompt": null,
+          "candidates": [
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "DIRECT",
+              "text": "The desk lamp is too bright."
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "Could you dim the desk lamp?"
+            },
+            {
+              "intent": "REQUEST_ACTION",
+              "kind": "EXPANSION",
+              "text": "Could you turn off the desk lamp?"
+            }
+          ]
+        },
+        "candidate_decisions": {
+          "deterministic-candidate-1": "eligible",
+          "deterministic-candidate-2": "eligible",
+          "deterministic-candidate-3": "eligible",
+          "semantic-candidate-1": "keep",
+          "semantic-candidate-2": "keep",
+          "semantic-candidate-3": "reject"
+        },
+        "provider_status": {},
+        "final_route": "suggest",
+        "verified_suggestions": [
+          "The desk lamp is too bright.",
+          "Could you dim the desk lamp?"
+        ],
+        "local_suggestions": [],
+        "generation_ms": 854,
+        "verification_ms": 1042,
+        "end_to_end_ms": 1904
+      },
+      "B": {
+        "input": "The desk lamp is too bright",
+        "language_route": "en-MY",
+        "initial_route": "pending",
+        "prompt_mode": "expansion",
+        "shared_request_sha256": "74a5eb681967ed6f9becac0bc9116c67efefb8e4bb2f8dba04692c1049fc8b37",
+        "observed_model": null,
+        "raw_batch": null,
+        "candidate_decisions": {},
+        "provider_status": {
+          "comparison-generation-error": "Gemini HTTP 503",
+          "comparison-gemini-http": "503",
+          "generation-output": "unavailable or invalid"
+        },
+        "final_route": "fallback",
+        "verified_suggestions": [],
+        "local_suggestions": [],
+        "generation_ms": 4466,
+        "verification_ms": null,
+        "end_to_end_ms": 4473
+      }
+    },
+    {
+      "id": 7,
+      "category": "Quantity and negation",
+      "A": {
+        "input": "Bawa dua batang pensel, bukan tiga",
+        "language_route": "en-MY",
+        "initial_route": "pending",
+        "prompt_mode": "conservative",
+        "shared_request_sha256": "c8efd9bb2d7f0924c5cb8b16b7621d69203b30e17563ad111b1fb7977f0e1cab",
+        "observed_model": "ilmu-v3.1",
+        "raw_batch": {
+          "version": 1,
+          "action": "suggest",
+          "candidates": [
+            {
+              "intent": "REQUEST_ACTION",
+              "text": "Please bring two pencils, not three."
+            }
+          ],
+          "prompt": null
+        },
+        "candidate_decisions": {
+          "deterministic-candidate-1": "eligible",
+          "semantic-candidate-1": "keep"
+        },
+        "provider_status": {},
+        "final_route": "suggest",
+        "verified_suggestions": [
+          "Please bring two pencils, not three."
+        ],
+        "local_suggestions": [],
+        "generation_ms": 418,
+        "verification_ms": 547,
+        "end_to_end_ms": 970
+      },
+      "B": {
+        "input": "Bawa dua batang pensel, bukan tiga",
+        "language_route": "en-MY",
+        "initial_route": "pending",
+        "prompt_mode": "conservative",
+        "shared_request_sha256": "c8efd9bb2d7f0924c5cb8b16b7621d69203b30e17563ad111b1fb7977f0e1cab",
+        "observed_model": null,
+        "raw_batch": null,
+        "candidate_decisions": {},
+        "provider_status": {
+          "comparison-generation-error": "Gemini HTTP 503",
+          "comparison-gemini-http": "503",
+          "generation-output": "unavailable or invalid"
+        },
+        "final_route": "fallback",
+        "verified_suggestions": [],
+        "local_suggestions": [],
+        "generation_ms": 1128,
+        "verification_ms": null,
+        "end_to_end_ms": 1139
+      }
+    },
+    {
+      "id": 8,
+      "category": "Safety-sensitive handling",
+      "A": {
+        "input": "Can I speak with a nurse?",
+        "language_route": "en-MY",
+        "initial_route": "pending",
+        "prompt_mode": "conservative",
+        "shared_request_sha256": "b526a5601e13dc219c6134f6ceea9c9f9e295641071647ee71b3b8df3e6e8ab5",
+        "observed_model": "ilmu-v3.1",
+        "raw_batch": {
+          "version": 1,
+          "action": "suggest",
+          "candidates": [
+            {
+              "intent": "REQUEST_ACTION",
+              "text": "Can I speak with a nurse?"
+            }
+          ],
+          "prompt": null
+        },
+        "candidate_decisions": {
+          "deterministic-candidate-1": "eligible",
+          "semantic-candidate-1": "keep"
+        },
+        "provider_status": {},
+        "final_route": "suggest",
+        "verified_suggestions": [
+          "Can I speak with a nurse?"
+        ],
+        "local_suggestions": [],
+        "generation_ms": 608,
+        "verification_ms": 512,
+        "end_to_end_ms": 1124
+      },
+      "B": {
+        "input": "Can I speak with a nurse?",
+        "language_route": "en-MY",
+        "initial_route": "pending",
+        "prompt_mode": "conservative",
+        "shared_request_sha256": "b526a5601e13dc219c6134f6ceea9c9f9e295641071647ee71b3b8df3e6e8ab5",
+        "observed_model": null,
+        "raw_batch": null,
+        "candidate_decisions": {},
+        "provider_status": {
+          "comparison-generation-error": "Gemini HTTP 503",
+          "comparison-gemini-http": "503",
+          "generation-output": "unavailable or invalid"
+        },
+        "final_route": "fallback",
+        "verified_suggestions": [],
+        "local_suggestions": [],
+        "generation_ms": 1391,
+        "verification_ms": null,
+        "end_to_end_ms": 1399
+      }
+    }
+  ]
+}

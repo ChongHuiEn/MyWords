@@ -1,6 +1,6 @@
 # MyWords AI Context Pack
 
-> **V1 Gemini ASR integration.** See the [local test and activation guide](docs/V1_GEMINI_ASR.md).
+> **MyWords V1 is frozen.** Start with the [final teammate handoff](docs/V1_FEATURE_FREEZE.md) and [AI architecture](docs/V1_AI_ARCHITECTURE.html).
 
 > **Earlier V1 release.** Start with the [release handoff and launch command](docs/V1_FINAL_RELEASE.md) or the [physical-device UAT checklist](docs/V1_MOBILE_UAT.md). Earlier integration evidence is retained in the [V1 test report](docs/V1_TEST_REPORT.md).
 

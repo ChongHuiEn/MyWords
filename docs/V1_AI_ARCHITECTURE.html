@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyWords V1 AI architecture</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ground: #fbf8f1;
+      --paper: #fffdf8;
+      --ink: #222c2a;
+      --muted: #485b51;
+      --line: #dcded2;
+      --edge: #839188;
+      --accent: #235a4c;
+      --sage: #e4eee2;
+      --amber: #f1dcbf;
+      --amber-ink: #57351f;
+      font-family: "Avenir Next", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--ground); }
+    main { max-width: 1360px; padding: 38px 32px 30px; margin-inline: auto; }
+    header { padding: 0 0 22px; }
+    .eyebrow { margin: 0 0 6px; color: var(--accent); font-size: 13px; font-weight: 700; letter-spacing: .09em; }
+    h1 { margin: 0; font-weight: 650; font-size: clamp(30px, 4vw, 48px); letter-spacing: -.045em; }
+    header > p:last-child { margin: 8px 0 0; color: var(--muted); font-size: 16px; }
+    figure { margin: 0; }
+    .canvas { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; }
+    svg { display: block; width: 100%; min-width: 1280px; height: auto; }
+    .edge { fill: none; stroke: var(--muted); stroke-width: 1.6; marker-end: url(#arrow); }
+    .conditional { stroke-dasharray: 5 4; }
+    .node { fill: var(--paper); stroke: var(--edge); stroke-width: 1; }
+    .emphasis { fill: var(--sage); stroke: var(--accent); }
+    .cloud { stroke: var(--amber-ink); }
+    .cloud-tag { fill: var(--amber); }
+    .label-mask { fill: var(--paper); }
+    .name { fill: var(--ink); font-size: 18px; font-weight: 700; }
+    .detail { fill: var(--muted); font-size: 14px; }
+    .wire, .tag, .legend { fill: var(--muted); font: 600 12px ui-monospace, Menlo, monospace; letter-spacing: .03em; }
+    .tag { fill: var(--amber-ink); }
+    figcaption { color: var(--muted); margin-top: 13px; font-size: 14px; line-height: 1.5; }
+    a { color: var(--accent); }
+    @media (max-width: 640px) { main { padding: 24px 16px; } }
+    @media print {
+      main { padding: 0; }
+      .canvas { overflow: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">MYWORDS V1 · FEATURE FREEZE</p>
+    <h1>AI architecture</h1>
+    <p>From the communicator’s words to a reviewed sentence and optional playback</p>
+  </header>
+  <figure>
+    <div class="canvas" tabindex="0" aria-label="Architecture diagram, scroll horizontally on small screens">
+      <svg viewBox="0 0 1280 720" role="img" aria-labelledby="V1_AI_ARCHITECTURE-title V1_AI_ARCHITECTURE-desc">
+        <title id="V1_AI_ARCHITECTURE-title">MyWords V1 AI architecture</title>
+        <desc id="V1_AI_ARCHITECTURE-desc">Typed words and optionally transcribed speech enter a Java route that checks local phrases first, verifies eligible ILMU suggestions, and leaves editing, playback and remembering feedback under the communicator’s control.</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M1 1L7 4L1 7" fill="none" stroke="#485b51" stroke-width="1.3"/>
+          </marker>
+        </defs>
+
+        <path class="edge conditional" d="M296 120H304Q312 120 312 112V78Q312 70 320 70H336"/>
+        <line class="edge" x1="296" y1="156" x2="660" y2="156"/>
+        <path class="edge" d="M608 70H624Q632 70 632 78V112Q632 120 640 120H660"/>
+        <line class="edge" x1="796" y1="180" x2="796" y2="236"/>
+        <line class="edge conditional" x1="660" y1="284" x2="608" y2="284"/>
+        <line class="edge" x1="472" y1="336" x2="472" y2="388"/>
+        <line class="edge conditional" x1="472" y1="480" x2="472" y2="532"/>
+        <path class="edge" d="M932 284H1100Q1108 284 1108 292V396"/>
+        <line class="edge conditional" x1="608" y1="416" x2="984" y2="416"/>
+        <path class="edge" d="M608 584H948Q956 584 956 576V476Q956 468 964 468H984"/>
+        <line class="edge conditional" x1="1108" y1="504" x2="1108" y2="568"/>
+
+        <rect class="label-mask" x="350" y="170" width="94" height="18" rx="2"/>
+        <text class="wire" text-anchor="middle" x="397" y="183">TYPE / EDIT</text>
+        <rect class="label-mask" x="1000" y="254" width="108" height="18" rx="2"/>
+        <text class="wire" text-anchor="middle" x="1054" y="267">LOCAL RESULT</text>
+        <rect class="label-mask" x="724" y="386" width="108" height="18" rx="2"/>
+        <text class="wire" text-anchor="middle" x="778" y="399">SAFE FALLBACK</text>
+        <rect class="label-mask" x="492" y="497" width="86" height="18" rx="2"/>
+        <text class="wire" x="496" y="510">ELIGIBLE</text>
+        <rect class="label-mask" x="710" y="598" width="132" height="18" rx="2"/>
+        <text class="wire" text-anchor="middle" x="776" y="611">PASS / RECOVER</text>
+
+        <g transform="translate(48 96)">
+          <rect class="node" width="248" height="84" rx="6"/>
+          <text class="name" x="16" y="32">MyWords browser</text>
+          <text class="detail" x="16" y="56">Type, Edit or Talk with permission</text>
+        </g>
+        <g transform="translate(336 24)">
+          <rect class="node cloud" width="272" height="88" rx="6"/>
+          <rect class="cloud-tag" x="184" y="10" width="74" height="20" rx="2"/>
+          <text class="tag" x="195" y="24">GOOGLE</text>
+          <text class="name" x="16" y="31">Talk transcription</text>
+          <text class="detail" x="16" y="54">Gemini 3.5 Transcribe · Config C</text>
+          <text class="detail" x="16" y="74">Verbatim PCM WAV · 16 kHz</text>
+        </g>
+        <g transform="translate(660 96)">
+          <rect class="node" width="272" height="84" rx="6"/>
+          <text class="name" x="16" y="28">Prepare current wording</text>
+          <text class="detail" x="16" y="50">Malaysian Vocabulary Bank · routing</text>
+          <text class="detail" x="16" y="69">Talk only · optional ILMU Mini v3.3</text>
+        </g>
+        <g transform="translate(660 236)">
+          <rect class="node" width="272" height="96" rx="6"/>
+          <text class="name" x="16" y="29">Java local-first route</text>
+          <text class="detail" x="16" y="51">Offline Intelligence · local phrases</text>
+          <text class="detail" x="16" y="72">Adaptive Personalization</text>
+        </g>
+        <g transform="translate(336 236)">
+          <rect class="node cloud" width="272" height="100" rx="6"/>
+          <rect class="cloud-tag" x="200" y="11" width="58" height="20" rx="2"/>
+          <text class="tag" x="211" y="25">ILMU</text>
+          <text class="name" x="16" y="32">Hybrid generation</text>
+          <text class="detail" x="16" y="56">ILMU v3.1 · consented turns</text>
+          <text class="detail" x="16" y="78">Direct + up to two optional requests</text>
+        </g>
+        <g transform="translate(336 388)">
+          <rect class="node" width="272" height="92" rx="6"/>
+          <text class="name" x="16" y="31">Deterministic guardrails</text>
+          <text class="detail" x="16" y="54">Schema, script, facts and sensitive cues</text>
+          <text class="detail" x="16" y="75">Direct completion must survive</text>
+        </g>
+        <g transform="translate(336 532)">
+          <rect class="node cloud" width="272" height="104" rx="6"/>
+          <rect class="cloud-tag" x="200" y="11" width="58" height="20" rx="2"/>
+          <text class="tag" x="211" y="25">ILMU</text>
+          <text class="name" x="16" y="32">Semantic verifier</text>
+          <text class="detail" x="16" y="57">ILMU v3.1 · one conditional batch</text>
+          <text class="detail" x="16" y="79">Java ranks and logs accepted cards</text>
+        </g>
+        <g transform="translate(984 396)">
+          <rect class="node emphasis" width="248" height="108" rx="6"/>
+          <text class="name" x="16" y="31">Communicator review</text>
+          <text class="detail" x="16" y="54">Suggestions · Edit · Use my words</text>
+          <text class="detail" x="16" y="75">Select words to play</text>
+          <text class="detail" x="16" y="95">Remember feedback by choice</text>
+        </g>
+        <g transform="translate(984 568)">
+          <rect class="node cloud" width="248" height="88" rx="6"/>
+          <rect class="cloud-tag" x="176" y="10" width="58" height="20" rx="2"/>
+          <text class="tag" x="187" y="24">ILMU</text>
+          <text class="name" x="16" y="31">Voice playback</text>
+          <text class="detail" x="16" y="54">ILMU TTS v2.1 · 0.85× by consent</text>
+          <text class="detail" x="16" y="74">Compatible device voice fallback</text>
+        </g>
+
+        <line x1="48" x2="1232" y1="675" y2="675" stroke="#dcded2"/>
+        <line x1="48" x2="80" y1="697" y2="697" stroke="#485b51" stroke-width="1.6"/>
+        <text class="legend" x="92" y="701">WORDING PATH</text>
+        <line x1="228" x2="260" y1="697" y2="697" stroke="#485b51" stroke-width="1.6" stroke-dasharray="5 4"/>
+        <text class="legend" x="272" y="701">CONDITIONAL PATH</text>
+        <rect class="cloud-tag" x="456" y="688" width="23" height="17" rx="2"/>
+        <text class="legend" x="491" y="701">PROVIDER CALL · JAVA HTTPS</text>
+        <text class="legend" text-anchor="end" x="1232" y="701">IMPLEMENTATION ac43b1a</text>
+      </svg>
+    </div>
+    <figcaption>
+      A failed transcription returns to editable input. For suggestion failures, Java offers applicable local help and keeps the original words available.
+      The vocabulary step can send one eligible Talk transcript to ILMU Mini v3.3.
+      <a href="V1_FEATURE_FREEZE.md">Read the teammate handoff.</a>
+    </figcaption>
+  </figure>
+</main>
+</body>
+</html>
