@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../v1/services.js', import.meta.url), 'utf8');
 
 function setup({ available = true, online = true, denied = false, service = true, text = 'Tak sakit lah, just tired.',
-  refinement, storage = new Map() } = {}) {
+  refinement, uploadStatus = 200, storage = new Map() } = {}) {
   const native = { voices: [], canceled: 0, tracksStopped: 0, requests: [] };
   const window = {
     MyWordsCopy: { locales: { en: 'en-MY', ms: 'ms-MY', zh: 'zh-MY' } },
@@ -21,17 +21,29 @@ function setup({ available = true, online = true, denied = false, service = true
     navigator.mediaDevices = {
       async getUserMedia() {
         if (denied) throw new DOMException('Fixture microphone denial', 'NotAllowedError');
-        return { getTracks: () => [{ stop() { native.tracksStopped++; } }] };
+        const track = {
+          stop() { native.tracksStopped++; },
+          addEventListener(event, callback) { if (event === 'ended') native.endTrack = callback; }
+        };
+        return { getTracks: () => [track], getAudioTracks: () => [track] };
       }
     };
-    window.MediaRecorder = class {
-      static isTypeSupported(type) { return type.startsWith('audio/webm'); }
-      constructor(stream, options) {
-        this.options = options;
-        native.recorder = this;
+    window.AudioContext = class {
+      constructor({ sampleRate }) {
+        this.sampleRate = sampleRate;
+        this.audioWorklet = { async addModule(path) { native.worklet = path; } };
       }
-      start() { this.state = 'recording'; }
-      stop() { this.state = 'inactive'; }
+      async resume() {}
+      async close() { this.state = 'closed'; }
+      createMediaStreamSource() { return { connect() {} }; }
+    };
+    window.AudioWorkletNode = class {
+      constructor() {
+        native.recorder = this;
+        this.port = { postMessage() {} };
+      }
+      connect() {}
+      disconnect() {}
     };
   }
   class SpeechSynthesisUtterance {
@@ -46,7 +58,8 @@ function setup({ available = true, online = true, denied = false, service = true
       native.requests.push({ url, request });
       const payload = url === '/api/session' ? { user: { hybridPreview: true, members: { Others: [{ id: 'fictional' }] } } }
         : request.method === 'POST' ? { text, refinement } : { available: service };
-      return { ok: true, json: async () => payload };
+      const status = url === '/api/v1-transcribe' && request.method === 'POST' ? uploadStatus : 200;
+      return { ok: status === 200, status, json: async () => payload };
     },
     setTimeout: callback => { timers.set(++sequence, callback); return sequence; },
     clearTimeout: id => timers.delete(id)
@@ -55,28 +68,37 @@ function setup({ available = true, online = true, denied = false, service = true
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
+const captured = (native, frames = 2) => native.recorder.port.onmessage?.({ data: new ArrayBuffer(44 + frames * 2) });
 
 test('Talk starts visually at the recording event and uploads one clip after Stop', async () => {
   const { speech, native } = setup();
   const events = [];
   const record = speech.record(active => events.push(active), (text, state) => events.push([text, state]));
   await flush();
-  assert.deepEqual(events, []);
-  assert.match(native.recorder.options.mimeType, /^audio\/webm/);
-  native.recorder.onstart();
-  native.recorder.ondataavailable({ data: new Blob(['first']) });
-  native.recorder.ondataavailable({ data: new Blob(['second']) });
+  assert.deepEqual(events, [true]);
+  assert.equal(native.worklet, '/recorder.js');
   assert.equal(native.requests.filter(entry => entry.request.method === 'POST').length, 0);
   record.stop();
   record.stop();
-  native.recorder.onstop();
+  captured(native);
+  captured(native);
   await flush();
   assert.equal(native.tracksStopped, 1);
   const uploads = native.requests.filter(entry => entry.url === '/api/v1-transcribe' && entry.request.method === 'POST');
   assert.equal(uploads.length, 1);
-  assert.equal(await uploads[0].request.body.text(), 'firstsecond');
-  assert.equal(uploads[0].request.headers['X-MyWords-Audio-Consent'], 'yes');
+  assert.equal(uploads[0].request.body.size, 48);
+  assert.equal(uploads[0].request.headers['Content-Type'], 'audio/wav');
+  assert.equal(uploads[0].request.headers['X-MyWords-Audio-Consent'], 'gemini-fictional-v1');
   assert.deepEqual(events, [true, false, ['Tak sakit lah, just tired.', 'transcribed']]);
+});
+
+test('consent for the old audio provider is insufficient for Gemini', () => {
+  const storage = new Map([['mywords-v1:ai-consent', '1'], ['mywords-v1:online-speech-consent', '1']]);
+  const { localData } = setup({ storage });
+  assert.equal(localData.aiConsent(), null);
+  assert.equal(localData.speechConsent(), true);
+  assert.equal(localData.saveAiConsent(true), true);
+  assert.equal(localData.aiConsent(), true);
 });
 
 test('voice preference defaults safely and survives a fresh preferences load', () => {
@@ -121,12 +143,39 @@ test('Talk handles permission denial, unavailable service and cancellation witho
   const { speech, native } = setup();
   const record = speech.record(() => {}, () => {});
   await flush();
-  native.recorder.onstart();
   record.cancel();
-  native.recorder.onstop();
+  captured(native);
   await flush();
   assert.equal(native.tracksStopped, 1);
   assert.equal(native.requests.filter(entry => entry.request.method === 'POST').length, 0);
+});
+
+test('Talk handles an interrupted microphone without sharing the incomplete recording', async () => {
+  const { speech, native } = setup();
+  const results = [];
+  assert.equal(speech.supported(), true);
+  assert.equal(setup({ available: false }).speech.supported(), false);
+  speech.record(() => {}, (text, hint) => results.push([text, hint]));
+  await flush();
+  native.endTrack();
+  captured(native);
+  assert.equal(native.tracksStopped, 1);
+  assert.deepEqual(results, [['', 'voiceFailed']]);
+  assert.equal(native.requests.filter(entry => entry.request.method === 'POST').length, 0);
+});
+
+test('Talk provider unavailability returns to local options without retrying', async () => {
+  for (const uploadStatus of [429, 503]) {
+    const { speech, native } = setup({ uploadStatus });
+    const results = [];
+    const record = speech.record(() => {}, (text, hint) => results.push([text, hint]));
+    await flush();
+    record.stop();
+    captured(native);
+    await flush();
+    assert.deepEqual(results, [['', 'voiceOffline']]);
+    assert.equal(native.requests.filter(entry => entry.url === '/api/v1-transcribe' && entry.request.method === 'POST').length, 1);
+  }
 });
 
 test('Talk preserves a long transcript and reports a recording with no audio', async () => {
@@ -136,10 +185,8 @@ test('Talk preserves a long transcript and reports a recording with no audio', a
     const result = [];
     const record = speech.record(() => {}, (text, hint) => result.push([text, hint]));
     await flush();
-    native.recorder.onstart();
-    if (hasAudio) native.recorder.ondataavailable({ data: new Blob(['audio']) });
     record.stop();
-    native.recorder.onstop();
+    captured(native, hasAudio ? 2 : 0);
     await flush();
     assert.deepEqual(result, [expected]);
   }
@@ -159,10 +206,8 @@ test('Talk preserves raw words, validates the edit and keeps uncertain wording f
     const events = [];
     const record = speech.record(() => {}, (text, hint, variants) => events.push({ text, hint, variants }));
     await flush();
-    native.recorder.onstart();
-    native.recorder.ondataavailable({ data: new Blob(['audio']) });
     record.stop();
-    native.recorder.onstop();
+    captured(native);
     await flush();
     assert.deepEqual(JSON.parse(JSON.stringify(events)), [
       { text: words, hint: 'transcribed', variants: { raw, refined: words, review } }
@@ -179,10 +224,8 @@ test('Talk uses the checked Mandarin span and retains the original pinyin for ed
   const events = [];
   const record = speech.record(() => {}, (text, hint, variants) => events.push({ text, hint, variants }));
   await flush();
-  native.recorder.onstart();
-  native.recorder.ondataavailable({ data: new Blob(['audio']) });
   record.stop();
-  native.recorder.onstop();
+  captured(native);
   await flush();
   assert.deepEqual(JSON.parse(JSON.stringify(events)), [
     { text: corrected, hint: 'transcribed', variants: { raw, refined: corrected, review: null } }
@@ -229,10 +272,8 @@ test('Talk discards known recognition markers but keeps short spoken words', asy
     const result = [];
     const record = speech.record(() => {}, (text, hint) => result.push([text, hint]));
     await flush();
-    native.recorder.onstart();
-    native.recorder.ondataavailable({ data: new Blob(['audio']) });
     record.stop();
-    native.recorder.onstop();
+    captured(native);
     await flush();
     assert.deepEqual(result, [expected]);
   }

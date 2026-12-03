@@ -1,6 +1,8 @@
 # MyWords AI Context Pack
 
-> **Final V1 integration.** Start with the [release handoff and launch command](docs/V1_FINAL_RELEASE.md) or the [physical-device UAT checklist](docs/V1_MOBILE_UAT.md). Earlier integration evidence is retained in the [V1 test report](docs/V1_TEST_REPORT.md).
+> **V1 Gemini ASR integration.** See the [local test and activation guide](docs/V1_GEMINI_ASR.md).
+
+> **Earlier V1 release.** Start with the [release handoff and launch command](docs/V1_FINAL_RELEASE.md) or the [physical-device UAT checklist](docs/V1_MOBILE_UAT.md). Earlier integration evidence is retained in the [V1 test report](docs/V1_TEST_REPORT.md).
 
 Version: 0.2 | Prepared: 25 November 2026 | Timezone: Asia/Kuala_Lumpur (MYT, UTC+8)
 

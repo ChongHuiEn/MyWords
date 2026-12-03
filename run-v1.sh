@@ -20,12 +20,19 @@ case "${1-}" in
         ;;
 esac
 refinement=true
-if [ "${1-}" = "--no-refinement" ]; then
-    refinement=false
+gemini=false
+trace=false
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --no-refinement) refinement=false ;;
+        --approved-gemini-demo) gemini=true ;;
+        --trace) trace=true ;;
+        *) break ;;
+    esac
     shift
-fi
+done
 if [ "$#" -gt 1 ]; then
-    printf '%s\n' 'Usage: ./run-v1.sh [--offline | --ilmu] [--no-refinement] [port]' >&2
+    printf '%s\n' 'Usage: ./run-v1.sh [--offline | --ilmu] [--no-refinement] [--approved-gemini-demo] [--trace] [port]' >&2
     exit 2
 fi
 
@@ -34,4 +41,5 @@ mkdir -p out/v1
 find src -name '*.java' -print0 | xargs -0 javac --release 17 -encoding UTF-8 -d out/v1
 cp src/mywords/hybrid/phrases.psv out/v1/mywords/hybrid/
 exec java -Dmywords.v1=true -Dmywords.hybrid.online="$use_ilmu" -Dmywords.refinement.enabled="$refinement" \
+    -Dmywords.gemini.demo.approved="$gemini" -Dmywords.v1.trace="$trace" \
     -cp out/v1 mywords.web.BrowserMain --no-open "${1:-18120}"

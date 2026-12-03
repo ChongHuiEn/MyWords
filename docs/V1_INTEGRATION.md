@@ -1,6 +1,6 @@
 # MyWords V1 integration
 
-The [final release handoff](V1_FINAL_RELEASE.md) records the approved UX, ILMU speech integration, and latest combined-build evidence.
+The [Gemini ASR guide](V1_GEMINI_ASR.md) covers the current local integration and manual testing. The [earlier release handoff](V1_FINAL_RELEASE.md) records the baseline UX, ILMU speech integration, and its combined-build evidence.
 
 The V1 integration starts from GitHub `main` at `793ebdf`, which includes the team's browser speech, offline phrasebook, personalization and Hybrid + ILMU work. The V1 screens come from the original local prototype. The integrated copy retains its styling, pictograms, layout and motion. Changes to the interaction panels reflect microphone state, online permission, clarification, and saved feedback.
 
@@ -19,11 +19,11 @@ Open [MyWords V1](http://127.0.0.1:18120/). The optional last argument overrides
 
 Choose **Try Demo** from Welcome. Account sign-in is a display-only prototype. On Setup, make separate choices for **AI sentence assistance** and **Natural Malaysian voice**. Both choices are remembered for the browser profile and app address. Returning users with both choices skip Setup. Change them in **Settings → Personalization**. V1 checks reviewed local phrases first and can ask ILMU for further suggestions when AI is allowed. Try a fictional input such as `printer, paper`. If the computer is offline, ILMU fails, or there is no configuration, the app keeps local phrases and the communicator’s own words available. The `--offline` option disables provider calls for the whole server. The existing `--ilmu` option explicitly requires a readable configuration file.
 
-For Talk, allow AI sentence assistance and use a browser that supports MediaRecorder. Your browser may ask for microphone access when you first tap Talk. Tap **Stop talking** when ready. MyWords finds sentences automatically after recognition. Tap a sentence to speak it, or choose **Edit** beside the heard words to correct them or speak your own words. Type remains available if AI is declined. Voice permission applies independently to sentence playback and ordinary Quick Needs. Matching installed voices provide device fallback. The **Use my words**, Quick Needs and on-screen sentence controls remain available when speech services fail. [Transcript refinement](V1_TRANSCRIPT_REFINEMENT.md) · [TTS setup](V1_TTS.md)
+For Talk, follow the [Gemini ASR activation and privacy requirements](V1_GEMINI_ASR.md), allow AI sentence assistance and use a browser with microphone access and AudioWorklet support. Your browser may ask for microphone access when you first tap Talk. Tap **Stop talking** when ready. MyWords finds sentences automatically after recognition. Tap a sentence to speak it, or choose **Edit** beside the heard words to correct them or speak your own words. Type remains available if AI is declined. Voice permission applies independently to sentence playback and ordinary Quick Needs. Matching installed voices provide device fallback. The **Use my words**, Quick Needs and on-screen sentence controls remain available when speech services fail. [Transcript refinement](V1_TRANSCRIPT_REFINEMENT.md) · [TTS setup](V1_TTS.md)
 
 ## ILMU configuration
 
-Copy the checked-in [configuration example](../config.example.txt) to `config.txt` in this checkout. The launcher and Java transport read it locally. V1 requires no environment variables. The older hosted launcher has separate environment settings and remains its own deployment path.
+Copy the checked-in [configuration example](../config.example.txt) to `config.txt` in this checkout. The launcher and Java transport read it locally. ILMU requires no environment variables. Gemini Talk uses the server-side `GEMINI_API_KEY` environment variable. The older hosted launcher has separate environment settings and remains its own deployment path.
 
 | Setting | Value or purpose |
 |---|---|
@@ -42,7 +42,7 @@ With AI permission, Talk sends the recording through Java to ILMU for speech rec
 
 ```mermaid
 flowchart TD
-    Talk[Talk] --> Speech[Browser recording → Java → ILMU ASR]
+    Talk[Talk] --> Speech[Browser PCM WAV → Java → Gemini ASR]
     Speech -->|Usable transcript| Java[Java V1 suggestion route]
     Speech -->|Missing or unclear words| Edit[Edit words or Talk again]
     Type[Type] --> Java
@@ -73,7 +73,7 @@ Feedback is scoped to the current fictional profile and conversation partner. An
 
 | Area | Reused implementation and V1 change |
 |---|---|
-| UI and speech | `v1/` copies the original V1 HTML, CSS and controls. V1 Talk uses browser MediaRecorder and the Java ILMU ASR route. Playback uses the consented ILMU voice or matching device speech. The Web Audio chime remains local. The earlier browser recognizer remains in the teammate GUI and in the V1 Git history. |
+| UI and speech | `v1/` copies the original V1 HTML, CSS and controls. V1 Talk records in the browser and uses the Java Gemini ASR route. Playback uses the consented ILMU voice or matching device speech. The Web Audio chime remains local. The earlier browser recognizer remains in the teammate GUI and in the V1 Git history. |
 | Role B and Hybrid | The existing Hybrid prompt and transport. V1 uses v3.1 to generate and to verify deterministic survivors, then uses the existing ranking and display-log format. V1 filters a detected Malay request that becomes a first-person action before logging. `HybridEngine.answerChoices` exposes reviewed either-or replies without changing routing. |
 | Role C and offline | Existing Hybrid exact library, saved phrases and D11 `OfflineSuggestions`. V1 validates health wording without automatic emergency routing. Reviewed exact help requests can appear as ordinary cards. `CommunicationRules` now recognizes the shared `OTHERS` code for feedback. |
 | Roles A and D web bridge | The Java server adds an opt-in loopback mode. `BrowserV1` reuses `FeedbackManager`, `BrowserRecords` and `FileManager`. Other launch modes and existing endpoint shapes remain available. |
@@ -83,7 +83,7 @@ V1 form endpoints use URL-encoded POSTs, the existing origin check and a same-or
 
 | Action | Contract |
 |---|---|
-| `v1-transcribe` | GET reports availability. POST accepts one audio clip with the same-origin session cookie, saved AI permission and the explicit audio consent header. Returns text and refinement information for editing. See the [speech integration and live test report](V1_ILMU_ASR.md). |
+| `v1-transcribe` | GET reports availability. POST accepts one audio clip with the same-origin session cookie, saved AI permission and the explicit audio consent header. Returns text and refinement information for editing. See the [Gemini ASR integration guide](V1_GEMINI_ASR.md). |
 | `v1-speak` | GET reports availability of online speech. POST requires the local session, a separate speech-consent header, `text` and `language` (`en`, `ms`, `zh` or `auto`). Optional `voicePreference` accepts `male` or `female`. Returns one WAV for the selected text with no caching. See [V1 text-to-speech](V1_TTS.md). |
 | `v1-suggest` | Pass `partner`, `keywords`, a UUID `turn`, optional `language` and `interfaceLanguage`, and `online`. An optional `offerOnline=true` asks Java whether an online result may help if local suggestions are unavailable. That check makes no provider request. The original hybrid result fields are supplemented by `assistance`, `offerOnline`, and at most two `answers`. The caller may use its own wording if there are no candidates. |
 | `v1-cancel` | Pass the UUID `turn`. Prevents a canceled turn from publishing when Java sees the cancellation before publication. A response that Java already published can already be in its display log. |

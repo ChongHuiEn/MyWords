@@ -3,6 +3,7 @@ package mywords.hybrid;
 import java.util.Arrays;
 import java.util.function.UnaryOperator;
 import mywords.exception.AIServiceException;
+import mywords.ai.V1Trace;
 
 public final class HybridEngine {
     public enum Routing { LOCAL_FIRST, MODEL_FIRST, COMMUNICATION }
@@ -198,6 +199,7 @@ public final class HybridEngine {
         }
         try {
             OutputParser.Output output = parser.parse(candidateJson);
+            V1Trace.record("generation-action", output.action());
             if (output.action().equals("fallback")) {
                 return offlineAlternative(pending);
             }
@@ -221,6 +223,9 @@ public final class HybridEngine {
             for (int position = 0; position < candidates.length; position++) {
                 OutputParser.Candidate candidate = candidates[position];
                 String candidateText = verifiedSpelling.apply(candidate.text());
+                if (!candidateText.equals(candidate.text())) {
+                    V1Trace.record("vocabulary-candidate-" + (position + 1), candidateText);
+                }
                 String wording = Text.normalize(candidateText);
                 boolean medication = sourceMedication || mentionsMedication(wording);
                 boolean screenedCandidate = screen.evaluate(candidateText).level() != EmergencyScreen.Level.NONE;
@@ -238,8 +243,10 @@ public final class HybridEngine {
                         || !Text.preservesExplicitActor(source, wording)
                         || !pending.language().preservesScriptAndMix(source, wording)
                         || !faithful) {
+                    V1Trace.record("deterministic-candidate-" + (position + 1), "rejected");
                     continue;
                 }
+                V1Trace.record("deterministic-candidate-" + (position + 1), "eligible");
                 eligible[position] = new OutputParser.Candidate(candidate.intent(), candidateText);
                 eligibleCount++;
             }
@@ -247,7 +254,15 @@ public final class HybridEngine {
             boolean[] verified = null;
             if (verifier != null) {
                 verified = verifier.verify(eligible.clone());
-                if (verified == null || verified.length != eligible.length) return offlineAlternative(pending);
+                if (verified == null || verified.length != eligible.length) {
+                    V1Trace.record("semantic-verification", "unavailable or invalid");
+                    return offlineAlternative(pending);
+                }
+                for (int position = 0; position < eligible.length; position++) {
+                    if (eligible[position] != null) {
+                        V1Trace.record("semantic-candidate-" + (position + 1), verified[position] ? "keep" : "reject");
+                    }
+                }
             }
 
             var approved = new OutputParser.Candidate[eligible.length];
@@ -269,6 +284,8 @@ public final class HybridEngine {
             return new Turn(pending.revision(), pending.language(), pending.screen(), "suggest",
                     false, validated, pending.choices(), null, true);
         } catch (OutputParser.InvalidOutput | AIServiceException e) {
+            V1Trace.record(e instanceof OutputParser.InvalidOutput ? "generation-output" : "semantic-verification",
+                    "unavailable or invalid");
             return offlineAlternative(pending);
         }
     }

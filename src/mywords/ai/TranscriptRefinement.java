@@ -54,13 +54,17 @@ public final class TranscriptRefinement {
         Edit mandarin = mandarinMealEdit(raw);
         if (mandarin != null && !protectedText(raw)) {
             String proposed = raw.substring(0, mandarin.start()) + mandarin.replacement() + raw.substring(mandarin.end());
-            if (!protectedText(proposed)) return new Result(raw, proposed, true, new Edit[]{mandarin}, false, false, 0);
+            if (!protectedText(proposed)) {
+                V1Trace.record("local-transcript-vocabulary", "Mandarin meal wording corrected");
+                return new Result(raw, proposed, true, new Edit[]{mandarin}, false, false, 0);
+            }
         }
         var match = vocabulary.findOne(raw);
         if (match == null || protectedText(raw)) return Result.raw(raw);
         String proposed = raw.substring(0, match.start()) + match.replacement() + raw.substring(match.end());
         if (proposed.length() > 300 || protectedText(proposed)) return Result.raw(raw);
         Edit[] edits = {new Edit(match.start(), match.end(), match.original(), match.replacement())};
+        V1Trace.record("local-transcript-vocabulary", match.original() + " → " + match.replacement());
         if (match.verified()) return new Result(raw, proposed, true, edits, false, false, 0);
 
         String prompt = "{\"raw\":" + AIResponseParser.quote(raw) + ",\"possibleCorrection\":{\"original\":"
@@ -73,12 +77,16 @@ public final class TranscriptRefinement {
             if (reply != null && reply.length() <= 128) {
                 var parsed = RESPONSE.matcher(reply);
                 if (parsed.matches()) {
-                    if (parsed.group(1).equals("correct")) return result(raw, proposed, edits, false, start);
-                    if (parsed.group(1).equals("review")) return result(raw, raw, edits, true, start);
+                    String decision = parsed.group(1);
+                    V1Trace.record("ilmu-transcript-refinement", decision);
+                    if (decision.equals("correct")) return result(raw, proposed, edits, false, start);
+                    if (decision.equals("review")) return result(raw, raw, edits, true, start);
+                    return result(raw, raw, new Edit[0], false, start);
                 }
             }
+            V1Trace.record("ilmu-transcript-refinement", "invalid response");
         } catch (AIServiceException ignored) {
-            // An unavailable refinement provider must leave the transcript usable.
+            V1Trace.record("ilmu-transcript-refinement", "unavailable");
         }
         return result(raw, raw, new Edit[0], false, start);
     }

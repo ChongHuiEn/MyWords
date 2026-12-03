@@ -31,6 +31,7 @@ public class AIHelper
     private static final URI ILMU_SPEECH = URI.create("https://api.ilmu.ai/v1/audio/speech");
     private final FileManager fileManager;
     private final boolean hybrid;
+    private final GeminiTranscribe geminiSpeech;
     private final PromptBuilder promptBuilder = new PromptBuilder();
     private final AIResponseParser parser = new AIResponseParser();
 
@@ -41,8 +42,17 @@ public class AIHelper
 
     private AIHelper(FileManager fileManager, boolean hybrid)
     {
+        this(fileManager, hybrid, null);
+    }
+
+    private AIHelper(FileManager fileManager, boolean hybrid, GeminiTranscribe geminiSpeech) {
         this.fileManager = fileManager;
         this.hybrid = hybrid;
+        this.geminiSpeech = geminiSpeech;
+    }
+
+    public static AIHelper forGeminiSpeech(FileManager files, Path bank) throws IOException {
+        return new AIHelper(files, false, GeminiTranscribe.fromEnvironment(bank));
     }
 
     public static AIHelper forHybrid(FileManager files) {
@@ -116,9 +126,10 @@ public class AIHelper
         return parser.extractContent(reply, true);
     }
 
-    /** Transcribe audio using the same local ILMU credential, without retaining the recording or text. */
+    /** Transcribe with Configuration C for V1, or the retained ILMU baseline in the evaluation. */
     public String ask(byte[] audio, String mediaType) throws AIServiceException
     {
+        if (geminiSpeech != null) return geminiSpeech.transcribe(audio, mediaType);
         AIConfig config = AIConfig.load("config.txt");
         if (!"https://api.ilmu.ai/v1/chat/completions".equals(config.getEndpoint())) {
             throw new AIServiceException("The local configuration does not use the ILMU endpoint.");

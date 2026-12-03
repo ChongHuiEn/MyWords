@@ -1,5 +1,7 @@
 # ILMU speech recognition in MyWords V1
 
+This page records the ILMU baseline. See the [Gemini ASR guide](V1_GEMINI_ASR.md) for current V1 Talk.
+
 The requester approved replacing the V1 D10 browser recognizer with ILMU ASR on 1 December 2026. The change is local to the integration branch. The earlier V1 browser recognizer is available in commit `050c2c8`. Other app launch modes still use their existing UI.
 
 ## Run and try it
