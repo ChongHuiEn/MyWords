@@ -1,5 +1,7 @@
 # Proposed integration contract v0.1
 
+> The branch adds a local V1 mode for team review. See [the V1 integration contract and ownership notes](V1_INTEGRATION.md).
+
 > **Superseded for current code (25 Nov 2026):** the methods that actually exist are listed in [TEAM_HANDBOOK.md](TEAM_HANDBOOK.md) section 4. Where this proposal and the handbook differ, follow the handbook. Role letters below were corrected to the current allocation (A storage/controller, B AI, C logic, D UI).
 
 **Pending team review. This is a concrete starting proposal, not an existing or agreed API.** Signatures below are documentation sketches, not Java implementation. All owners should reconcile them before parallel coding. Changes require one updated contract and coordinated consumers; see [DECISIONS.md](DECISIONS.md).

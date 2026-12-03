@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en-MY" data-theme="light" data-size="regular">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="MyWords, a student communication aid demo.">
+  <title>MyWords</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="onboarding.css">
+  <script defer src="copy.js"></script>
+  <script defer src="services.js"></script>
+  <script defer src="playback.js"></script>
+  <script defer src="onboarding.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-copy="skip">Skip to main content</a>
+  <header class="site-header" hidden>
+    <nav class="frame header-inner" aria-label="Main navigation" data-aria="navigation">
+      <a class="brand" href="#home" aria-label="MyWords home" data-aria="brandHome">
+        <span class="brand-mark" data-icon="brand"></span><span>MyWords</span>
+      </a>
+      <a class="nav-action" id="nav-action" href="#settings"></a>
+    </nav>
+  </header>
+  <main class="frame" id="main" tabindex="-1">
+    <section id="welcome" class="onboarding welcome" aria-labelledby="welcome-title" hidden>
+      <div class="welcome-identity">
+        <div class="welcome-mark-entry" aria-hidden="true">
+          <div class="welcome-mark">
+            <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <path d="M17 13h30a8 8 0 0 1 8 8v18a8 8 0 0 1-8 8H30L16 55v-8a8 8 0 0 1-7-8V21a8 8 0 0 1 8-8Z" fill="currentColor"/>
+              <circle class="welcome-dot" cx="22" cy="30" r="3.1"/>
+              <circle class="welcome-dot" cx="32" cy="30" r="3.1"/>
+              <circle class="welcome-dot" cx="42" cy="30" r="3.1"/>
+            </svg>
+          </div>
+        </div>
+        <p class="welcome-wordmark">MyWords</p>
+        <div class="welcome-intro">
+          <h1 id="welcome-title" tabindex="-1" data-copy="welcomeTitle">Your words matter.</h1>
+          <p data-copy="welcomeIntro"></p>
+        </div>
+      </div>
+      <div class="welcome-entry">
+        <div class="prototype-fields" aria-hidden="true">
+          <div class="prototype-field"><span data-icon="mail"></span><span data-copy="emailLabel"></span></div>
+          <div class="prototype-field"><span data-icon="lock"></span><span data-copy="passwordLabel"></span></div>
+        </div>
+        <button class="secondary" id="prototype-sign-in" type="button" aria-describedby="sign-in-note" data-copy="signInLabel"></button>
+        <p class="form-hint" id="sign-in-note" data-copy="signInNote"></p>
+        <p class="form-hint prototype-notice" id="sign-in-status" role="status" hidden data-copy="signInStatus"></p>
+        <p class="welcome-divider" data-copy="orLabel"></p>
+        <button class="primary" id="try-demo" type="button" data-copy="tryDemo"></button>
+        <p class="form-hint" data-copy="demoNote"></p>
+      </div>
+    </section>
+    <section id="setup" class="onboarding setup" aria-labelledby="setup-title" hidden>
+      <button class="quiet setup-back" id="setup-back" type="button"><span aria-hidden="true">←</span><span data-copy="back"></span></button>
+      <div class="setup-intro">
+        <h1 id="setup-title" tabindex="-1" data-copy="setupTitle"></h1>
+        <p data-copy="setupIntro"></p>
+      </div>
+      <form id="setup-form">
+        <fieldset class="choice setup-card" aria-describedby="setup-ai-note">
+          <legend class="sr-only" data-copy="aiAssistance"></legend>
+          <h2 aria-hidden="true" data-copy="aiAssistance"></h2>
+          <p id="setup-ai-note" data-copy="aiConsentNote"></p>
+          <div class="choice-items setup-options">
+            <label><input class="sr-only" type="radio" name="ai" value="allow" required><span data-icon="check" class="setup-check"></span><span data-copy="permissionAllow"></span></label>
+            <label><input class="sr-only" type="radio" name="ai" value="decline" required><span data-icon="check" class="setup-check"></span><span data-copy="permissionDecline"></span></label>
+          </div>
+        </fieldset>
+        <fieldset class="choice setup-card" aria-describedby="setup-voice-note">
+          <legend class="sr-only" data-copy="ttsAllow"></legend>
+          <h2 aria-hidden="true" data-copy="ttsAllow"></h2>
+          <p id="setup-voice-note" data-copy="voiceConsentNote"></p>
+          <div class="choice-items setup-options">
+            <label><input class="sr-only" type="radio" name="voice" value="allow" required><span data-icon="check" class="setup-check"></span><span data-copy="permissionAllow"></span></label>
+            <label><input class="sr-only" type="radio" name="voice" value="decline" required><span data-icon="check" class="setup-check"></span><span data-copy="permissionDecline"></span></label>
+          </div>
+        </fieldset>
+        <div class="setup-privacy">
+          <span data-icon="lock" aria-hidden="true"></span>
+          <p><strong data-copy="privacyTitle"></strong><span data-copy="privacyNote"></span></p>
+        </div>
+        <button class="primary" id="get-started" type="submit" disabled data-copy="finishSetup"></button>
+      </form>
+    </section>
+    <div id="home" hidden>
+      <div class="intro">
+        <h1 id="home-title" tabindex="-1" data-copy="title">Let me finish my sentence.</h1>
+        <div class="call-area">
+          <button class="call-button" type="button" id="call" aria-describedby="call-note">
+            <span class="call-icon" data-icon="bell"></span>
+            <span><span id="call-label"></span> <small id="call-detail" hidden></small></span>
+          </button>
+          <span class="sr-only" id="call-note" data-copy="callNote"></span>
+        </div>
+      </div>
+      <section id="communication" class="communication" aria-label="Communication" data-aria="communication"></section>
+      <section class="quick-section" aria-labelledby="quick-title">
+        <h2 id="quick-title" data-copy="quick">Quick needs</h2>
+        <div id="quick-grid" class="quick-grid">
+          <div id="quick-output" class="quick-output" hidden>
+            <strong id="quick-phrase"></strong>
+            <div class="quick-playback">
+              <span id="quick-status"></span>
+              <button type="button" class="quiet stop-audio" id="quick-stop" hidden></button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="settings" hidden></div>
+    <footer class="site-footer" hidden>
+      <span data-icon="lock"></span><span data-copy="prototype">MyWords communication aid · Student demo</span>
+    </footer>
+  </main>
+  <div class="sr-only" id="notice" role="status" aria-atomic="true"></div>
+</body>
+</html>

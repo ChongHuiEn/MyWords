@@ -9,12 +9,16 @@ final class Text {
     private static final Pattern NEGATION = Pattern.compile(
             "\\b(?:no|not|never|without|cannot|[a-z]+n't|tak|tidak|bukan|jangan|belum|tiada|tanpa)\\b|[不没沒别別勿]");
 
+    private static final String TOMORROW_MORNING = "明早";
+    private static final String EXPANDED_TOMORROW_MORNING = "明天早上";
     private static final Pattern TIME = Pattern.compile(
             "\\b(?:now|today|tomorrow|yesterday|later|tonight|earlier|already|"
             + "this morning|this afternoon|this evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\\b|"
             + "\\b(?:sekarang|hari ini|esok|semalam|nanti|malam ini|tadi|dah|sudah|isnin|selasa|"
             + "pagi ini|petang ini|rabu|khamis|jumaat|sabtu|ahad)\\b|"
+            + EXPANDED_TOMORROW_MORNING + "|" + TOMORROW_MORNING + "|"
             + "上午|下午|早上|晚上|现在|現在|今天|明天|昨天|等一下|待会|待會|今晚|刚才|剛才|已经|已經|(?:星期|礼拜|禮拜)[一二三四五六日天]");
+    private static final Pattern LATIN_WORD = Pattern.compile("\\p{IsLatin}+(?:'\\p{IsLatin}+)?");
     private static final Pattern PARTICLE = Pattern.compile("\\b(?:lah|lor|leh|mah|meh|hor)\\b");
 
     private static final Pattern CORRECTION = Pattern.compile(
@@ -29,6 +33,93 @@ final class Text {
 
     private static final Pattern SPEAKER_OFFER = Pattern.compile(
             "^(?:i (?:can|could|will|would|am going to)|i'll|(?:saya|aku) (?:boleh|akan))\\b");
+
+    private static final Pattern STATED_MESSAGE = Pattern.compile(
+            "^(?:i (?:want|need|would like|feel|am)|i'm|no|(?:too|very) hot|(?:just )?tired|(?:tak|tidak) sakit|"
+            + "(?:can|could|would) (?:you )?help me|(?:saya|aku) (?:nak|mahu|ingin|perlu|rasa|tak|tidak))\\b"
+            + "|^我(?:要|想|不|很|今天|觉得|覺得)");
+    private static final Pattern NEGATION_BREAK = Pattern.compile(
+            "(?iu)(?:\\b(?:no|not|never|without|cannot|[a-z]+n['’]t|tak|tidak|bukan|jangan|belum|tiada|tanpa)\\b"
+            + "|[不没沒别別勿])\\s*[,.;:!?…，。；：！？]");
+
+    private static final Pattern DIRECT_HELP = Pattern.compile(
+            "help now|i need help now|please help me now|help me now|tolong sekarang|"
+            + "tolong saya sekarang|tolong bantu saya sekarang|saya perlukan bantuan sekarang|"
+            + "马上帮我|馬上幫我|請馬上幫我|请马上帮我|快来帮我|请现在帮帮我");
+    private static final Pattern SENSITIVE_WORDING = Pattern.compile(
+            "\\b(?:pain|aches?|headache|hurts?|dizz\\w*|symptoms?|sick|breath\\w*|bleed\\w*|faint\\w*|"
+            + "emergenc\\w*|urgen\\w*|immediate\\w*|ambulance|stroke|heart attack|diagnos\\w*|hospital|"
+            + "sakit|pening|sesak|nafas|bernafas|kecemasan|segera|ambulans|strok|pengsan)\\b"
+            + "|[痛晕暈昏]|呼吸|頭疼|头疼|緊急|紧急|急救|救護車|救护车|中風|中风|危險|危险");
+
+    static boolean directHelp(String normalized) {
+        return DIRECT_HELP.matcher(normalized).matches();
+    }
+
+    static boolean sensitiveWording(String normalized) {
+        return SENSITIVE_WORDING.matcher(normalized).find();
+    }
+
+    static boolean preservesSensitiveWording(String source, String candidate, String normalizedSource,
+                                              String normalizedCandidate) {
+        if (preservesWording(source, candidate, normalizedSource, normalizedCandidate)) return true;
+        // These helpers add a speaker's possessive or feeling without changing the reported symptom.
+        String wording = normalizedCandidate.replaceFirst(
+                "^(kepala|dada|perut|tekak|belakang|kaki|tangan) saya (?=sakit\\b)", "$1 ")
+                .replaceFirst("^我(?:觉得|覺得)(?=有)", "我");
+        return !wording.equals(normalizedCandidate) && preservesWording(source, candidate, normalizedSource, wording);
+    }
+
+    static boolean statesOwnMessage(String normalized) {
+        return STATED_MESSAGE.matcher(normalized).find();
+    }
+
+    static boolean preservesWording(String source, String candidate, String normalizedSource, String normalizedCandidate) {
+        if (!NEGATION_BREAK.matcher(source).find() && NEGATION_BREAK.matcher(candidate).find()) return false;
+        if (!preservesQuestion(source, candidate, normalizedSource)) return false;
+
+        String[] original = wordingTokens(normalizedSource);
+        String[] proposed = wordingTokens(normalizedCandidate);
+        int matched = 0;
+        int additions = 0;
+        for (int i = 0; i < proposed.length; i++) {
+            String word = proposed[i];
+            String next = matched < original.length ? original[matched] : "";
+            if (word.equals(next)) {
+                matched++;
+                continue;
+            }
+            if (++additions > 3) return false;
+            boolean hot = (next.equals("too") || next.equals("very")) && matched + 1 < original.length
+                    && original[matched + 1].equals("hot");
+            if (hot && (word.equals("it's") || word.equals("it") && i + 1 < proposed.length
+                    && proposed[i + 1].equals("is"))) {
+                if (word.equals("it")) i++;
+                continue;
+            }
+            boolean polite = word.equals("please") && (matched == 0 || matched == original.length);
+            boolean speaker = (word.equals("i") || word.equals("saya")) && (next.equals("nak") || next.equals("mahu"))
+                    && (matched == 0 || original[matched - 1].equals("hot"));
+            boolean addressee = word.equals("you") && matched == 1 && original[0].matches("can|could|would");
+            if (!(polite || speaker || addressee)) {
+                return false;
+            }
+        }
+        return matched == original.length;
+    }
+
+    static boolean preservesQuestion(String source, String candidate, String normalizedSource) {
+        return hasQuestion(source) == hasQuestion(candidate)
+                || normalizedSource.matches("^(?:can|could|would|boleh)\\b.*|.*[吗嗎]$");
+    }
+
+    private static boolean hasQuestion(String wording) {
+        return wording.indexOf('?') >= 0 || wording.indexOf('？') >= 0;
+    }
+
+    private static String[] wordingTokens(String normalized) {
+        return normalized.replaceAll("(?<=\\p{IsHan})|(?=\\p{IsHan})", " ").strip().split("\\s+");
+    }
 
     static boolean preservesExplicitActor(String input, String output) {
         boolean sourceFirst = FIRST_PERSON.matcher(input).find();
@@ -85,6 +176,40 @@ final class Text {
         return value.codePoints().anyMatch(ch -> Character.UnicodeScript.of(ch) == Character.UnicodeScript.HAN);
     }
 
+    static boolean hasTiming(String normalized) {
+        return TIME.matcher(normalized).find();
+    }
+
+    static boolean retainsLatinWords(String source, String candidate) {
+        var original = LATIN_WORD.matcher(source);
+        var proposed = LATIN_WORD.matcher(candidate);
+        while (original.find()) {
+            String word = original.group();
+            boolean found = false;
+            while (proposed.find()) {
+                if (word.equals(proposed.group())) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) return false;
+        }
+        return true;
+    }
+
+    // Direct completions in eligible V1 turns may add grammar while retaining the source words in order.
+    static boolean retainsSourceWords(String source, String candidate) {
+        String[] original = wordingTokens(source);
+        int matched = 0;
+        for (String word : wordingTokens(candidate)) {
+            if (word.equals(original[matched])) {
+                matched++;
+                if (matched == original.length) return true;
+            }
+        }
+        return false;
+    }
+
     static boolean preservesAnchors(String source, String active, String output) {
         return anchors(active, TIME).equals(anchors(output, TIME))
                 && anchors(source, PARTICLE).equals(anchors(output, PARTICLE))
@@ -94,7 +219,13 @@ final class Text {
     private static String anchors(String wording, Pattern pattern) {
         StringBuilder anchors = new StringBuilder();
         var matches = pattern.matcher(wording);
-        while (matches.find()) anchors.append(matches.group()).append('|');
+        while (matches.find()) {
+            String anchor = matches.group();
+            if (pattern == TIME && anchor.equals(EXPANDED_TOMORROW_MORNING)) {
+                anchor = TOMORROW_MORNING;
+            }
+            anchors.append(anchor).append('|');
+        }
         return anchors.toString();
     }
 

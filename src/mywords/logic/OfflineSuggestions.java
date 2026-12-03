@@ -60,6 +60,36 @@ public class OfflineSuggestions
         {"scared|afraid|takut|怕|害怕", "I feel scared. Please stay with me.", "Saya takut. Tolong temankan saya.", "我很害怕，请陪着我。"}
     };
 
+    /**
+     * V1 uses this smaller, reviewed subset when the hybrid library cannot help.
+     * The entire input must match a tag. These entries express a simple request
+     * for the named item or a conventional greeting without adding a person,
+     * symptom, time, quantity, polarity or another need.
+     */
+    public Suggestion reviewedPhrase(String requestId, String keywords, String language) {
+        if (keywords == null || "my-mix".equals(language)) return null;
+        String exact = keywords.strip().toLowerCase(Locale.ROOT).replaceFirst("[.。]$", "").strip();
+        if (!exact.matches("rice|nasi|饭|porridge|bubur|粥|kopi|coffee|咖啡|teh|tea|茶|thanks|terima kasih|谢谢|sorry|maaf|对不起")) {
+            return null;
+        }
+        int column = switch (language) {
+            case "ms-MY" -> 2;
+            case "zh-MY" -> 3;
+            default -> 1;
+        };
+        for (int i = 0; i < PHRASEBOOK.length; i++) {
+            for (String tag : PHRASEBOOK[i][0].split("[|]")) {
+                if (exact.equals(tag)) {
+                    String text = PHRASEBOOK[i][column];
+                    // Some Mandarin entries supply a specific bowl or cup.
+                    if (column == 3 && (text.contains("一碗") || text.contains("一杯"))) return null;
+                    return new Suggestion("BI" + i, requestId, text, Codes.SOURCE_BUILTIN);
+                }
+            }
+        }
+        return null;
+    }
+
     /** Saved phrases first, then built-in phrases, then the keywords themselves (always last). */
     public Suggestion[] offline(String requestId, String keywords, String languageStyle, Suggestion[] saved)
     {

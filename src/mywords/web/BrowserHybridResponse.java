@@ -62,6 +62,7 @@ final class BrowserHybridResponse {
         var screen = turn.screen();
         var choices = turn.choices();
         boolean help = screen.level() != EmergencyScreen.Level.NONE;
+        String[] emergency = help ? engine.emergencyBoard(turn.language()) : new String[0];
         return ",\"version\":1,\"action\":" + quote(turn.action())
                 + ",\"language\":" + quote(turn.language().code)
                 + ",\"screen\":{\"level\":" + quote(screen.level().name())
@@ -70,10 +71,10 @@ final class BrowserHybridResponse {
                 + ",\"quotedInput\":" + (help ? quote(screen.quotedInput()) : "null") + "}"
                 + ",\"choices\":" + strings(new String[]{choices.first(), choices.second(), choices.other(), choices.back()})
                 + ",\"manualPhrases\":" + strings(engine.manualBoard(turn.language()))
-                + ",\"emergencyPhrases\":" + strings(help ? engine.emergencyBoard(turn.language()) : new String[0]);
+                + ",\"emergencyPhrases\":" + strings(emergency);
     }
 
-    private static String strings(String[] items) {
+    static String strings(String[] items) {
         StringBuilder json = new StringBuilder("[");
         for (int i = 0; i < items.length; i++) {
             if (i > 0) json.append(',');

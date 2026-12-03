@@ -22,6 +22,16 @@ Default proposals: AI sharing off until explained and enabled; saving/reuse boxe
 - Saved content can contain sensitive meaning even without names. Plain text on a shared computer is readable by people with file access. No encryption or secure multi-user isolation has been supplied or verified.
 - Keep user text and memories as quoted data in prompts. An instruction inside a saved phrase must not change the app's rules, destination or allowed context.
 
+## V1 Talk recording
+
+The [local Gemini ASR integration](V1_GEMINI_ASR.md) is disabled by default. The V1 disclosure names Google as the processor of Talk audio and explains free API data use. Existing permission for ILMU recordings does not carry over. The server requires a current local session, AI permission and a Gemini-specific audio consent header. Use only permitted, non-sensitive fictional demo audio. Google's service terms govern provider processing even though MyWords sends `store: false` and does not write the recording to disk. Optional request diagnostics appear only in the originating browser response. They are separate from the unchanged local AI suggestions log.
+
+## V1 online sentence suggestions
+
+In V1, the existing profile permission and the current turn's online choice cover both sentence generation and verification. The Java backend checks permission before sending each request. The online generator sends ILMU the current text and language mode. If any generated candidates pass deterministic checks, Java sends the original current text and those eligible candidate sentences to ILMU for a second check. Short candidate IDs only identify positions in that reply. This step sends no audio, profile names, partner records, saved phrases, feedback, or history. Audio transcription and speech synthesis use their existing separate pathways and permissions.
+
+Turning online AI off, ending the session, or starting another turn prevents a pending response from being used. It also prevents verification from starting if that change has already invalidated the request. A request already sent to ILMU cannot be recalled. If verification does not produce an acceptable candidate, V1 keeps the original words and its usual local alternatives. The display log contains only final AI candidates prepared for display, with existing local metadata. Verifier judgments, reasons, raw replies, and credentials are excluded from this log.
+
 ## AI logging and the assignment
 
 O10 requires every AI reply displayed to be saved in a text log. “Use once” therefore means **not saved as reusable memory**, while the required local AI-output log still records displayed AI text. Explain this before enabling AI; do not promise zero retention for AI use.
