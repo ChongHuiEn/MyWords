@@ -1,5 +1,9 @@
 # MyWords AI Context Pack
 
+> **MyWords V1 is frozen.** Start with the [final teammate handoff](docs/V1_FEATURE_FREEZE.md) and [AI architecture](docs/V1_AI_ARCHITECTURE.html).
+
+> **Earlier V1 release.** Start with the [release handoff and launch command](docs/V1_FINAL_RELEASE.md) or the [physical-device UAT checklist](docs/V1_MOBILE_UAT.md). Earlier integration evidence is retained in the [V1 test report](docs/V1_TEST_REPORT.md).
+
 Version: 0.2 | Prepared: 25 November 2026 | Timezone: Asia/Kuala_Lumpur (MYT, UTC+8)
 
 > **👉 Start here: [docs/TEAM_HANDBOOK.md](docs/TEAM_HANDBOOK.md)**: what is built now, the real Java API, rules, each role's next tasks and how to run the app and checks. AI assistants: read [AGENTS.md](AGENTS.md) first. Report, video and submission: [docs/REPORT_GUIDE.md](docs/REPORT_GUIDE.md).

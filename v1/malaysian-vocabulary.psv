@@ -1,0 +1,156 @@
+# canonical | category | language | valid variants | plausible ASR observations/examples | nearby context | protected | verified automatic alias (optional)
+# Regional and spelling variants in column 4 are reference terms and are not automatic replacements.
+
+# Mamak, breads and rice meals
+# roti plantar was observed in the 1 Dec 2026 audio benchmark and confirmed by the requester.
+roti planta|food|ms||roti planter,roti plantar|nak,makan,want,order,please,hungry,lapar,eat,need,tapao,tapau|no|roti plantar
+roti canai|food|ms||roti channel|nak,makan,want,order,please|no
+roti telur|food|ms||||no
+roti tisu|food|ms||||no
+roti bom|food|ms||||no
+roti jala|food|ms||||no
+murtabak|food|ms||||no
+tosai|food|ms,ta|thosai,dosa|||no
+idli|food|en,ta|idly|||no
+nasi lemak|food|ms||||no
+nasi kerabu|food|ms||||no
+nasi kandar|food|ms||||no
+nasi dagang|food|ms||||no
+nasi ayam|food|ms,zh|鸡饭,雞飯|||no
+nasi goreng kampung|food|ms||||no
+nasi daun pisang|food|ms,en|banana leaf rice|||no
+nasi himpit|food|ms||||no
+lemang|food|ms||||no
+ketupat|food|ms||||no
+
+# Noodles and hawker dishes
+char kway teow|food|en,ms,zh|char koay teow,char kuey teow,char kuay teow,炒粿条,炒粿條|char quay towel|nak,makan,want,order,tapao,tapau,please|no
+hokkien mee|food|en,ms||||no
+pan mee|food|en,ms,zh|板面,板麵|||no
+wantan mee|food|en,ms,zh|wanton mee,云吞面,雲吞麵|||no
+bak kut teh|food|en,ms,zh|肉骨茶|||no
+laksa|food|ms||||no
+asam laksa|food|ms,en|assam laksa,laksa asam|||no
+laksa johor|food|ms||||no
+laksa sarawak|food|ms,en|sarawak laksa|||no
+mee goreng mamak|food|ms|mi goreng mamak|||no
+mee rebus|food|ms|mi rebus|||no
+mee kari|food|ms,zh|mi kari,咖喱面,咖喱麵|||no
+yong tau foo|food|en,ms,zh|yong tau fu,酿豆腐,釀豆腐|||no
+pasembur|food|ms||||no
+lor bak|food|en,ms|loh bak|||no
+
+# Main dishes and Sabah and Sarawak favourites
+satay|food|en,ms|sate|||no
+rendang|food|ms||||no
+ayam percik|food|ms||||no
+ikan bakar|food|ms||||no
+asam pedas|food|ms||||no
+kari kepala ikan|food|ms,en|fish head curry|||no
+otak-otak|food|ms|otak otak|||no
+sambal belacan|food|ms||||no
+ambuyat|food|ms||||no
+hinava|food|ms||||no
+bambangan|food|ms||||no
+tuhau|food|ms||||no
+ngiu chap|food|ms||||no
+kolo mee|food|en,ms|kolok mee,mee kolok,mi kolok|||no
+manok pansoh|food|ms|manok pansuh,ayam pansuh|||no
+umai|food|ms||||no
+midin|food|ms||||no
+
+# Kuih, snacks and desserts
+# The user reported chendol on suggestion cards and confirmed cendol as the preferred spelling.
+cendol|food|ms,en||chendol|nak,mahu,makan,minum,hendak,pesan,beli,ambil,carikan,tapao,tapau,want,eat,drink,order,buy,get,craving,dessert,some,please,panas,hot,想吃,要吃,买,買|no|chendol
+ais kacang|food|ms,en|ice kacang,air batu campur,ABC|||no
+sagu gula melaka|food|ms||||no
+apam balik|food|ms||||no
+karipap|food|ms,en|curry puff|||no
+pisang goreng|food|ms||||no
+keropok lekor|food|ms||||no
+pulut panggang|food|ms||||no
+putu mayam|food|ms,ta||||no
+putu piring|food|ms||||no
+ondeh-ondeh|food|ms|onde-onde,buah melaka|||no
+kuih seri muka|food|ms|kuih serimuka|||no
+kuih lapis|food|ms||||no
+kek lapis sarawak|food|ms,en|sarawak layer cake|||no
+kuih ketayap|food|ms|kuih dadar,kuih gulung|||no
+kuih keria|food|ms||||no
+kuih akok|food|ms|akok|||no
+kuih bakul|food|ms,zh|年糕|||no
+kuih cincin|food|ms||||no
+kuih bahulu|food|ms|bahulu,baulu|||no
+dodol|food|ms||||no
+muruku|food|ms,ta|murukku|||no
+tau fu fah|food|en,ms,zh|tau foo fah,豆花,豆腐花|||no
+
+# Kopitiam and mamak drinks
+teh tarik|drinks|ms||||no
+teh ais|drinks|ms||||no
+milo ais|drinks|ms||||no
+kopi o|drinks|ms||||no
+kopi c|drinks|ms||||no
+limau ais|drinks|ms||||no
+teh o ais limau|drinks|ms||||no
+neslo|drinks|ms||||no
+cham|drinks|ms,en|kopi cham|||no
+kopi putih ipoh|drinks|ms,en|ipoh white coffee|||no
+sirap bandung|drinks|ms||||no
+air kelapa|drinks|ms||||no
+air mata kucing|drinks|ms||||no
+air tebu|drinks|ms||||no
+minum air|drinks|ms|drink water|minum eye|nak,mahu,boleh,want,please|no
+
+# Colloquial terms, daily communication and safety vocabulary
+nak|colloquial|ms||||no
+tak|colloquial|ms|tidak,bukan,jangan|||yes
+dah|colloquial|ms|sudah|||yes
+belum|colloquial|ms||||yes
+kejap|colloquial|ms|jap,sekejap|||no
+sikit|colloquial|ms|sedikit|||yes
+banyak|colloquial|ms||||yes
+macam|colloquial|ms||||no
+kat mana|colloquial|ms|di mana|||no
+tak apa|colloquial|ms||||yes
+boleh|colloquial|ms||||no
+tapao|colloquial|en,ms|tapau,ta pau,bungkus|||no
+mamak|colloquial|en,ms||||no
+lah|colloquial|en,ms|lor,meh|||no
+aiyo|colloquial|en,ms|aiyoh|||no
+tandas|everyday|ms|toilet,厕所,廁所|||no
+mandi|everyday|ms|bath,shower,洗澡|||no
+rehat|everyday|ms|rest,休息|||no
+tidur|everyday|ms|sleep,睡觉|||no
+mak|everyday|ms|ibu,ayah,abah,妈妈,爸爸|||no
+penjaga|everyday|ms|caregiver|||no
+cawan|everyday|ms|cup,杯子|||no
+kerusi|everyday|ms|chair,椅子|||no
+bas|everyday|ms|bus,巴士|||no
+kereta|everyday|ms|car,车|||no
+ambil|everyday|ms|bring,拿|||no
+tolong|everyday|ms|help,bantuan,帮忙,幫忙|||yes
+# The requester observed lapaar for lapar in Talk. Keep lahar and lapan literal.
+lapar|appetite|ms||lapaar|nak makan,mahu makan,nak roti,mahu roti|no|lapaar
+I nak makan|mixed|en,ms||||no
+我 nak minum air|mixed|zh,ms||||no
+Can help me ambil|mixed|en,ms||||no
+等一下 lah|mixed|zh,ms||||no
+Tak boleh jalan|mixed|ms||||yes
+我 punya kaki sakit|mixed|zh,ms||||yes
+Nak tapao|mixed|ms||||no
+no|safety|en|not,never,none,nope,without,neither,nor,don't,doesn't,didn't,can't,cannot,won't,isn't,aren't,wasn't,weren't,haven't,hasn't,shouldn't,wouldn't,couldn't|||yes
+yes|safety|en|yeah,yep,ya,betul,certainly,是,对,對,好|||yes
+不|safety|zh|没,沒,无,無,别,別,莫,未|||yes
+pain|safety|en|pains,hurt,hurts,ache,sore,chest,discomfort,dizzy,faint,bleeding,allergy,injury,nausea,fever,stroke,fall,fell,burn,cold,hot|||yes
+sakit|safety|ms|dada,pening,pitam,pengsan,cedera,luka,darah,demam,loya,muntah,susah,kejang,gatal,panas,sejuk|||yes
+痛|safety|zh|疼,晕,暈,昏,血,胸,伤,傷,吐,发烧,發燒,过敏,過敏|||yes
+breathe|safety|en,ms|breath,breathing,respiratory,nafas,bernafas,sesak,tercekik,呼吸,喘|||yes
+urgent|safety|en,ms|emergency,ambulance,fire,now,immediately,right away,sekarang,segera,kecemasan,ambulans,快,急,救,现在,現在|||yes
+medicine|safety|en,ms|medication,medicines,dose,dosage,drug,pill,pills,tablet,tablets,prescription,paracetamol,panadol,insulin,aspirin,antibiotic,ubat,dos,药,藥,胶囊|||yes
+one|safety|en|zero,two,three,four,five,six,seven,eight,nine,ten,eleven,twelve,hundred,thousand,half,quarter,dozen,am,pm,o'clock,tonight,today,tomorrow,yesterday,before,after|||yes
+satu|safety|ms|kosong,dua,tiga,empat,lima,enam,tujuh,lapan,sembilan,sepuluh,belas,puluh,ratus,ribu,setengah,biji,pukul,esok,semalam,lepas,sebelum,nanti|||yes
+一|safety|zh|零,〇,二,两,兩,三,四,五,六,七,八,九,十,百,千,万,萬,幾,几,半,点,點,钟,鐘,昨天,明天|||yes
+maybe|safety|en,ms|perhaps,possibly,not sure,either,or,actually,but,mungkin,atau,ataupun,sebenarnya,tapi,tetapi,其实,其實,或者,可能,但是,可是|||yes
+named|safety|en,ms|called,name,nama,bernama,dr,doktor,nurse,jururawat,professor,医生,醫生|||yes
+garden|safety|en|gardening,yard,plant,flower,flowers,pot,pots,soil,video,youtube,channel name,subscribe,subscription,siaran,tonton,watch,content,website|||yes

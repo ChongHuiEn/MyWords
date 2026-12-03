@@ -19,6 +19,7 @@ import mywords.model.Phrase;
 import mywords.model.Suggestion;
 import mywords.model.User;
 import mywords.storage.FileManager;
+import mywords.storage.RecordCodec;
 
 /** Offline checks and opt-in live cases using fictional text. */
 public class RoleBAIChecks
@@ -117,11 +118,17 @@ public class RoleBAIChecks
         {
             AIHelper ai = new AIHelper(new FileManager(folder.toString()));
             Suggestion[] results = ai.generateSuggestions(example.request(true, new Phrase[0], new Feedback[0]));
-            check(results.length == 3 && Files.readString(log).split("\\R").length == 4,
-                    "all three suggestions are logged before display");
-            for (Suggestion suggestion : results)
+            check(results.length >= 1 && results.length <= 3, "D11 allows one to three supported suggestions");
+            String[] rows = Files.readString(log).split("\\R");
+            check(rows.length == results.length + 1 && "#MyWords|1|AI_LOG".equals(rows[0]),
+                    "every displayed suggestion has one log row and the log has its header");
+            for (int i = 0; i < results.length; i++)
             {
+                Suggestion suggestion = results[i];
                 check(Codes.SOURCE_AI.equals(suggestion.getSourceCode()), "live result source is AI");
+                String[] fields = RecordCodec.split(rows[i + 1], 6);
+                check(suggestion.getRequestId().equals(fields[1]) && suggestion.getText().equals(fields[5]),
+                        "the log row contains the same request and displayed wording");
                 System.out.println(suggestion.getText());
             }
             System.out.println("Live Role B check passed: " + results.length + " logged AI suggestion(s).");

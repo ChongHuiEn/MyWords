@@ -1,5 +1,6 @@
 package mywords.logic;
 
+import mywords.model.Codes;
 import mywords.model.Feedback;
 import mywords.model.Phrase;
 
@@ -19,9 +20,7 @@ public class CommunicationRules
 
     public static boolean isKnownContext(String contextCode)
     {
-        return "FAMILY".equals(contextCode)
-                || "FRIENDS".equals(contextCode)
-                || "HEALTHCARE".equals(contextCode);
+        return Codes.isValid(contextCode, Codes.CONTEXTS);
     }
 
     public static boolean isKnownReason(String reasonCode)

@@ -3,6 +3,7 @@ package mywords.ai;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import mywords.exception.AIServiceException;
+import mywords.hybrid.OutputParser;
 import mywords.logic.CommunicationRules;
 import mywords.model.Codes;
 
@@ -46,6 +47,80 @@ public class AIResponseParser
         String text = content.readString();
         content.requireEnd();
         return text;
+    }
+
+    void requireModel(String providerJson, String model) throws AIServiceException {
+        if (!quote(model).equals(new Cursor(providerJson).member("model"))) throw badResponse();
+    }
+
+    boolean[] parseVerification(String providerJson, OutputParser.Candidate[] eligible) throws AIServiceException {
+        requireModel(providerJson, SemanticVerifier.MODEL);
+        Cursor reply = new Cursor(extractContent(providerJson, true));
+        reply.expect('{');
+        if (!"judgments".equals(reply.readString())) throw badResponse();
+        reply.expect(':');
+        reply.expect('[');
+        boolean[] keep = new boolean[eligible.length];
+        boolean[] seen = new boolean[eligible.length];
+        if (!reply.take(']')) {
+            do {
+                readJudgment(reply, eligible, keep, seen);
+            } while (reply.take(','));
+            reply.expect(']');
+        }
+        reply.expect('}');
+        reply.requireEnd();
+        for (int i = 0; i < eligible.length; i++) {
+            if ((eligible[i] != null) != seen[i]) throw badResponse();
+        }
+        return keep;
+    }
+
+    private void readJudgment(Cursor reply, OutputParser.Candidate[] eligible, boolean[] keep,
+                              boolean[] seen) throws AIServiceException {
+        reply.expect('{');
+        String id = null;
+        String verdict = null;
+        String reason = null;
+        boolean meaningIssue = false;
+        int fields = 0;
+        do {
+            String key = reply.readString();
+            int field = switch (key) {
+                case "id" -> 1;
+                case "verdict" -> 2;
+                case "missing" -> 4;
+                case "changed" -> 8;
+                case "unsupported" -> 16;
+                case "why" -> 32;
+                default -> throw badResponse();
+            };
+            if ((fields & field) != 0) throw badResponse();
+            fields |= field;
+            reply.expect(':');
+            String value = reply.readString();
+            if (value.codePointCount(0, value.length()) > 140) throw badResponse();
+            if (field == 1) id = value;
+            if (field == 2) verdict = value;
+            if ((field == 4 || field == 8 || field == 16) && !value.isBlank()) meaningIssue = true;
+            if (field == 32) {
+                if (value.isBlank()) throw badResponse();
+                reason = value;
+            }
+        } while (reply.take(','));
+        reply.expect('}');
+        if (fields != 63 || id == null || !id.matches("c[1-3]")) throw badResponse();
+        int position = id.charAt(1) - '1';
+        if (position >= eligible.length || eligible[position] == null || seen[position]) throw badResponse();
+        keep[position] = switch (verdict) {
+            case "PASS" -> eligible[position].kind() == OutputParser.Kind.STANDARD || !meaningIssue;
+            case "REJECT", "UNCERTAIN" -> false;
+            default -> throw badResponse();
+        };
+        if (eligible[position].kind() != OutputParser.Kind.STANDARD) {
+            V1Trace.record("semantic-reason-" + (position + 1), reason);
+        }
+        seen[position] = true;
     }
 
     /**
