@@ -8,7 +8,9 @@ public enum Language {
     private static final Pattern MALAY = Pattern.compile(
             "\\b(?:saya|aku|awak|kami|anda|nak|mahu|tolong|boleh|tak|tidak|jangan|belum|sudah|dah|"
             + "sekarang|nanti|esok|sekejap|kejap|jap|sakit|penat|letih|panas|kepala|susah|kacau|lapar|kenyang|lapan|gunung berapi|tandas|"
-            + "minum|makan|ambil|pergi|buat|kenapa|ubat|lepas|pukul|simpan|tutup|buka|barang|bungkus)\\b");
+            + "minum|makan|ambil|pergi|buat|kenapa|ubat|lepas|pukul|simpan|tutup|buka|barang|bungkus|"
+            // Everyday words used by the offline phrasebook (Dec 2026), so a one-word input is read as Malay.
+            + "sejuk|balik|rumah|mandi|tidur|ngantuk|mengantuk|takut|doktor|panggil|duduk|rehat)\\b");
     private static final Pattern ENGLISH = Pattern.compile(
             "\\b(?:i|i'm|you|me|my|we|he|she|they|please|can|could|would|will|can't|cannot|don't|"
             + "help|want|need|bring|wait|open|close|check|read|hot|cold|tired|thirsty|hungry|no|chest|pain|breathe|"
