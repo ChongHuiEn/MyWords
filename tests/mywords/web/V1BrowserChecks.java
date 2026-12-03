@@ -169,7 +169,12 @@ public final class V1BrowserChecks {
                 "Saya nak makan cendol.", "", "Too hot, nak makan chendol.");
 
         cookie = fixtureCookie;
-        try (var server = BrowserMain.startV1(Path.of("v1/index.html"), files, new AIHelper(files), demoPort, fake)) {
+        try (var server = BrowserMain.startVerifiedV1(Path.of("v1/index.html"), files, new AIHelper(files), demoPort, fake,
+                (words, eligible) -> {
+                    boolean[] pass = new boolean[eligible.length];
+                    for (int i = 0; i < eligible.length; i++) pass[i] = eligible[i] != null;
+                    return pass;
+                })) {
             origin = "http://127.0.0.1:" + server.port();
             var home = HTTP.send(HttpRequest.newBuilder(URI.create(origin)).GET().build(),
                     HttpResponse.BodyHandlers.ofString());

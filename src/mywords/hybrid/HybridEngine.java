@@ -2,9 +2,15 @@ package mywords.hybrid;
 
 import java.util.Arrays;
 import java.util.function.UnaryOperator;
+import mywords.exception.AIServiceException;
 
 public final class HybridEngine {
     public enum Routing { LOCAL_FIRST, MODEL_FIRST, COMMUNICATION }
+
+    @FunctionalInterface
+    public interface CandidateVerifier {
+        boolean[] verify(OutputParser.Candidate[] eligible) throws AIServiceException;
+    }
 
     public static final int MAX_INPUT = Text.MAX_INPUT;
     public record Choices(String first, String second, String other, String back) {
@@ -179,6 +185,12 @@ public final class HybridEngine {
     /** Apply verified spelling repairs to both sides of the wording comparison. */
     public Turn complete(Turn pending, long currentRevision, boolean consentNow, String candidateJson,
                          UnaryOperator<String> verifiedSpelling) {
+        return complete(pending, currentRevision, consentNow, candidateJson, verifiedSpelling, null);
+    }
+
+    /** Verify deterministic survivors before deduplication and ranking. Null slots preserve their original IDs. */
+    public Turn complete(Turn pending, long currentRevision, boolean consentNow, String candidateJson,
+                         UnaryOperator<String> verifiedSpelling, CandidateVerifier verifier) {
         if (!pending.modelNeeded()) return pending;
         if (pending.revision() != currentRevision || !consentNow) {
             return new Turn(pending.revision(), pending.language(), pending.screen(), "discard", false,
@@ -195,8 +207,8 @@ public final class HybridEngine {
                         clarificationQuestion(pending.language(), pending.source(), output.prompt()), choices.first(), choices.second());
             }
             var candidates = output.candidates();
-            var approved = new OutputParser.Candidate[candidates.length];
-            int count = 0;
+            var eligible = new OutputParser.Candidate[candidates.length];
+            int eligibleCount = 0;
             String sourceText = verifiedSpelling.apply(pending.source());
             String source = Text.normalize(sourceText);
             String active = Text.activeWording(pending.source());
@@ -206,8 +218,8 @@ public final class HybridEngine {
             boolean communication = routing == Routing.COMMUNICATION;
             boolean sensitiveSource = communication && (Text.sensitiveWording(source)
                     || screen.evaluate(sourceText).level() != EmergencyScreen.Level.NONE);
-            candidateLoop:
-            for (OutputParser.Candidate candidate : candidates) {
+            for (int position = 0; position < candidates.length; position++) {
+                OutputParser.Candidate candidate = candidates[position];
                 String candidateText = verifiedSpelling.apply(candidate.text());
                 String wording = Text.normalize(candidateText);
                 boolean medication = sourceMedication || mentionsMedication(wording);
@@ -228,18 +240,35 @@ public final class HybridEngine {
                         || !faithful) {
                     continue;
                 }
+                eligible[position] = new OutputParser.Candidate(candidate.intent(), candidateText);
+                eligibleCount++;
+            }
+            if (eligibleCount == 0) return offlineAlternative(pending);
+            boolean[] verified = null;
+            if (verifier != null) {
+                verified = verifier.verify(eligible.clone());
+                if (verified == null || verified.length != eligible.length) return offlineAlternative(pending);
+            }
+
+            var approved = new OutputParser.Candidate[eligible.length];
+            int count = 0;
+            candidateLoop:
+            for (int position = 0; position < eligible.length; position++) {
+                OutputParser.Candidate candidate = eligible[position];
+                if (candidate == null || (verified != null && !verified[position])) continue;
+                String wording = Text.normalize(candidate.text());
                 for (int i = 0; i < count; i++) {
                     if (candidate.intent().equals(approved[i].intent())
                             || wording.equals(Text.normalize(approved[i].text()))) continue candidateLoop;
                 }
-                approved[count++] = new OutputParser.Candidate(candidate.intent(), candidateText);
+                approved[count++] = candidate;
                 if (grounded) break;
             }
             if (count == 0) return offlineAlternative(pending);
             var validated = new OutputParser.Output("suggest", Arrays.copyOf(approved, count), null);
             return new Turn(pending.revision(), pending.language(), pending.screen(), "suggest",
                     false, validated, pending.choices(), null, true);
-        } catch (OutputParser.InvalidOutput e) {
+        } catch (OutputParser.InvalidOutput | AIServiceException e) {
             return offlineAlternative(pending);
         }
     }

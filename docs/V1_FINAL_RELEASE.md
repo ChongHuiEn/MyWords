@@ -6,6 +6,9 @@
 
 The [speech safety follow-up](V1_SPEECH_SAFETY.md) traces the reproduced urgent readback issue and defines the remaining listening gate. MyWords must never replace emergency assistance. The [manual Urgent help follow-up](V1_MANUAL_URGENT_HELP.md) records the latest V1 routing and local alert preview.
 
+
+See the [C2 integration handoff](V1_C2_INTEGRATION.md) for the current local candidate and manual retest. The verification evidence below describes the prior integration checkpoint.
+
 ## Build and provenance
 
 - Local branch `feature/v1-final-integration` in the sibling worktree `MyWords V1 Final`.

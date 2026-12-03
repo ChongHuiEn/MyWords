@@ -42,17 +42,23 @@ public final class BrowserMain implements AutoCloseable {
         FileManager files = new FileManager(v1 ? "data/v1" : "data");
         files.loadAll();
         DemoData.createIfEmpty(files);
-        BrowserApp.HybridProvider hybrid = !online && (v1 || Boolean.getBoolean("mywords.hybrid"))
-                ? (Boolean.getBoolean("mywords.hybrid.online")
-                        ? AIHelper.forHybrid(files)::generateHybridContent : BrowserApp.LOCAL_ONLY)
-                : null;
+        AIHelper hybridAi = AIHelper.forHybrid(files);
+        BrowserApp.HybridProvider hybrid = null;
+        BrowserApp.HybridVerifier verifier = null;
+        if (!online && (v1 || Boolean.getBoolean("mywords.hybrid"))) {
+            hybrid = BrowserApp.LOCAL_ONLY;
+            if (Boolean.getBoolean("mywords.hybrid.online")) {
+                hybrid = v1 ? hybridAi::generateV1HybridContent : hybridAi::generateHybridContent;
+                if (v1) verifier = hybridAi::verifyV1HybridCandidates;
+            }
+        }
         AIHelper ai = new AIHelper(files);
         boolean ilmuAvailableInV1 = v1 && hybrid != BrowserApp.LOCAL_ONLY;
         BrowserSpeech.Transcriber asr = ilmuAvailableInV1 ? ai::ask : null;
         BrowserTts tts = new BrowserTts(ilmuAvailableInV1 && AIHelper.hasIlmuSpeechConfig()
                 ? ai::synthesizeSpeech : null);
         BrowserMain browser = start(Path.of(v1 ? "v1/index.html" : "MyWords.html"),
-                files, ai, port, online, hybrid, v1, asr, asr == null ? null : refinement(files), tts);
+                files, ai, port, online, hybrid, verifier, v1, asr, asr == null ? null : refinement(files), tts);
         Runtime.getRuntime().addShutdownHook(new Thread(browser::close));
         String address = online ? "port " + browser.port() + " (online mode)" : "http://127.0.0.1:" + browser.port() + "/";
         System.out.println("MyWords is ready at " + address);
@@ -90,7 +96,7 @@ public final class BrowserMain implements AutoCloseable {
 
     static BrowserMain start(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
             throws IOException, InvalidInputException, StorageFullException {
-        return start(html, files, ai, port, false, hybrid, false, null, null, new BrowserTts(null));
+        return start(html, files, ai, port, false, hybrid, null, false, null, null, new BrowserTts(null));
     }
 
     static BrowserMain startV1(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid)
@@ -107,16 +113,23 @@ public final class BrowserMain implements AutoCloseable {
     static BrowserMain startV1(Path html, FileManager files, AIHelper ai, int port, BrowserApp.HybridProvider hybrid,
                                BrowserSpeech.Transcriber speech, BrowserTts tts)
             throws IOException, InvalidInputException, StorageFullException {
-        return start(html, files, ai, port, false, hybrid, true, speech, null, tts);
+        return start(html, files, ai, port, false, hybrid, null, true, speech, null, tts);
+    }
+
+    static BrowserMain startVerifiedV1(Path html, FileManager files, AIHelper ai, int port,
+                                       BrowserApp.HybridProvider hybrid, BrowserApp.HybridVerifier verifier)
+            throws IOException, InvalidInputException, StorageFullException {
+        return start(html, files, ai, port, false, hybrid, verifier, true, null, null, new BrowserTts(null));
     }
 
     /** Hosted mode listens on all addresses and uses the public HTTPS origin. */
     private static BrowserMain start(Path html, FileManager files, AIHelper ai, int port,
-                                     boolean online, BrowserApp.HybridProvider hybrid, boolean v1, BrowserSpeech.Transcriber transcriber,
+                                     boolean online, BrowserApp.HybridProvider hybrid, BrowserApp.HybridVerifier verifier,
+                                     boolean v1, BrowserSpeech.Transcriber transcriber,
                                      TranscriptRefinement refinement, BrowserTts tts)
             throws IOException, InvalidInputException, StorageFullException {
         Files.readAllBytes(html); // fail at start-up, not on the first visit, if the page is missing
-        BrowserApp app = new BrowserApp(files, ai, hybrid, v1, v1 ? html.resolveSibling("malaysian-vocabulary.psv") : null);
+        BrowserApp app = new BrowserApp(files, ai, hybrid, verifier, v1, v1 ? html.resolveSibling("malaysian-vocabulary.psv") : null);
         BrowserSpeech speech = new BrowserSpeech(transcriber, refinement);
         HttpServer server = HttpServer.create(new InetSocketAddress(online ? "0.0.0.0" : "127.0.0.1", port), 16);
         ExecutorService executor = hybrid == null ? null : Executors.newFixedThreadPool(4);

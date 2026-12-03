@@ -16,6 +16,7 @@ import mywords.exception.AIServiceException;
 import mywords.exception.InvalidInputException;
 import mywords.exception.StorageFullException;
 import mywords.hybrid.Language;
+import mywords.hybrid.OutputParser;
 import mywords.logic.CommunicationRules;
 import mywords.logic.SuggestionService;
 import mywords.model.Codes;
@@ -50,19 +51,53 @@ public class AIHelper
 
     /** Sends only the current wording and language mode. The caller owns consent and display logging. */
     public String generateHybridContent(String keywords, Language language) throws AIServiceException {
+        return generateHybridContent(keywords, language, null);
+    }
+
+    public String generateV1HybridContent(String keywords, Language language) throws AIServiceException {
+        return generateHybridContent(keywords, language, SemanticVerifier.MODEL);
+    }
+
+    private String generateHybridContent(String keywords, Language language, String requiredModel)
+            throws AIServiceException {
         if (!hybrid) throw new AIServiceException("The hybrid provider is unavailable.");
         String prompt = "Language mode: " + language.code + "\nUser text: " + AIResponseParser.quote(keywords);
-        return parser.extractContent(ask(prompt), true);
+        String response = ask(prompt, requiredModel);
+        if (requiredModel != null) parser.requireModel(response, requiredModel);
+        return parser.extractContent(response, true);
+    }
+
+    /** The V1 caller checks consent and sends only the typed/spoken words and eligible candidates. */
+    public boolean[] verifyV1HybridCandidates(String input, OutputParser.Candidate[] eligible)
+            throws AIServiceException {
+        if (!hybrid) throw new AIServiceException("The hybrid verifier is unavailable.");
+        AIConfig config = AIConfig.load("config.txt");
+        requireIlmuChat(config);
+        byte[] payload = SemanticVerifier.requestJson(input, eligible).getBytes(StandardCharsets.UTF_8);
+        String response = send(config, ILMU_CHAT, "application/json; charset=UTF-8", "application/json",
+                Math.min(5_000, config.getReadTimeoutMs()), Math.min(32_768, config.getMaxResponseBytes()), payload);
+        return parser.parseVerification(response, eligible);
     }
 
     /** Send one request and return the provider's JSON response. */
-    public String ask(String prompt) throws AIServiceException
-    {
+    public String ask(String prompt) throws AIServiceException {
+        return ask(prompt, null);
+    }
+
+    private String ask(String prompt, String requiredModel) throws AIServiceException {
         AIConfig config = AIConfig.load("config.txt");
-        byte[] payload = requestJson(config.getModel(), prompt).getBytes(StandardCharsets.UTF_8);
+        if (requiredModel != null) requireIlmuChat(config);
+        String model = requiredModel == null ? config.getModel() : requiredModel;
+        byte[] payload = requestJson(model, prompt).getBytes(StandardCharsets.UTF_8);
         return send(config, config.getEndpoint(), "application/json; charset=UTF-8", "application/json",
                 hybrid ? Math.min(5_000, config.getReadTimeoutMs()) : config.getReadTimeoutMs(),
                 hybrid ? Math.min(32_768, config.getMaxResponseBytes()) : config.getMaxResponseBytes(), payload);
+    }
+
+    private static void requireIlmuChat(AIConfig config) throws AIServiceException {
+        if (!ILMU_CHAT.equals(config.getEndpoint())) {
+            throw new AIServiceException("The local configuration does not use the ILMU endpoint.");
+        }
     }
 
     /** Ask the existing ILMU text model for one refinement decision, separately from generation. */

@@ -14,6 +14,7 @@ import mywords.exception.InvalidInputException;
 import mywords.exception.StorageFullException;
 import mywords.hybrid.HybridEngine;
 import mywords.hybrid.Language;
+import mywords.hybrid.OutputParser;
 import mywords.logic.CommunicationRules;
 import mywords.logic.FeedbackManager;
 import mywords.logic.MemoryManager;
@@ -44,6 +45,7 @@ final class BrowserApp {
     private final boolean v1Mode;
     private final HybridEngine hybrid;
     private final HybridProvider provider;
+    private final HybridVerifier verifier;
     private final Semaphore providerSlot = new Semaphore(1);
     private final Session[] sessions = new Session[20];
     private int sessionCount;
@@ -56,6 +58,11 @@ final class BrowserApp {
     @FunctionalInterface
     interface HybridProvider {
         String ask(String keywords, Language language) throws AIServiceException;
+    }
+
+    @FunctionalInterface
+    interface HybridVerifier {
+        boolean[] verify(String originalInput, OutputParser.Candidate[] eligible) throws AIServiceException;
     }
 
     static final HybridProvider LOCAL_ONLY = (keywords, language) -> null;
@@ -82,10 +89,12 @@ final class BrowserApp {
         }
     }
 
-    BrowserApp(FileManager files, AIHelper ai, HybridProvider provider, boolean communicationOnly, Path vocabularyPath)
+    BrowserApp(FileManager files, AIHelper ai, HybridProvider provider, HybridVerifier verifier,
+               boolean communicationOnly, Path vocabularyPath)
             throws IOException, InvalidInputException, StorageFullException {
         this.files = files;
         this.provider = provider;
+        this.verifier = verifier;
         v1Mode = communicationOnly;
         hybrid = provider == null ? null : new HybridEngine(communicationOnly
                 ? HybridEngine.Routing.COMMUNICATION : HybridEngine.Routing.LOCAL_FIRST);
@@ -594,12 +603,18 @@ final class BrowserApp {
 
         // Leave the session lock available for help, manual entry, and consent changes during provider I/O.
         String response = null;
+        HybridEngine.Turn verifiedTurn = null;
         if (providerSlot.tryAcquire()) {
             try {
                 synchronized (this) {
                     if (!current(request)) return staleSuggestion();
                 }
                 response = provider.ask(request.turn().source(), request.turn().language());
+                if (request.v1()) {
+                    verifiedTurn = hybrid.complete(request.turn(), request.turn().revision(), true, response,
+                            sentence -> v1.suggestionSpelling(request.keywords(), sentence),
+                            eligible -> verifyCurrent(request, eligible));
+                }
             } catch (AIServiceException e) {
                 // All provider problems use the same local fallback and keep provider details private.
             } finally {
@@ -609,11 +624,13 @@ final class BrowserApp {
 
         synchronized (this) {
             if (!current(request)) return staleSuggestion();
-            var turn = request.v1()
-                    ? hybrid.complete(request.turn(), request.session().revision, true, response,
-                            sentence -> v1.suggestionSpelling(request.keywords(), sentence))
-                    : hybrid.complete(request.turn(), request.session().revision, true, response);
-            if (request.v1()) return publishV1(request, turn, false);
+            if (request.v1()) {
+                var turn = verifiedTurn == null
+                        ? hybrid.complete(request.turn(), request.session().revision, true, null)
+                        : verifiedTurn;
+                return publishV1(request, turn, false);
+            }
+            var turn = hybrid.complete(request.turn(), request.session().revision, true, response);
             boolean online = turn.generated();
             if (online) {
                 var candidates = turn.output().candidates();
@@ -631,12 +648,20 @@ final class BrowserApp {
         }
     }
 
-    private boolean current(HybridRequest request) throws InvalidInputException {
+    private boolean[] verifyCurrent(HybridRequest request, OutputParser.Candidate[] eligible)
+            throws AIServiceException {
+        synchronized (this) {
+            if (verifier == null || !current(request)) return null;
+        }
+        return verifier.verify(request.keywords(), eligible);
+    }
+
+    private boolean current(HybridRequest request) {
         Session session = request.session();
-        if (session != findSession(session.token) || session.revision != request.turn().revision()
-                || !files.getProfile(session.profile).isAiSharingEnabled()) return false;
+        if (session != findSession(session.token) || session.revision != request.turn().revision()) return false;
         try {
-            return request.partner() == files.getPartner(session.profile, request.partner().getPartnerId());
+            return files.getProfile(session.profile).isAiSharingEnabled()
+                    && request.partner() == files.getPartner(session.profile, request.partner().getPartnerId());
         } catch (InvalidInputException e) {
             return false;
         }
