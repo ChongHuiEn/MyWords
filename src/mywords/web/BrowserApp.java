@@ -586,8 +586,9 @@ final class BrowserApp {
             CommunicationProfile profile = files.getProfile(session.profile);
             ConversationPartner partner = partner(profile, form);
             String keywords = form.text("keywords", HybridEngine.MAX_INPUT, true);
-            String interfaceLanguage = useV1 ? form.get("interfaceLanguage") : account(session.profile)[6];
-            Language language = BrowserHybridResponse.language(form.get("language"), interfaceLanguage, keywords);
+            // V1 Match uses the communicator's words independently of interface localization.
+            String fallbackLanguage = useV1 ? "" : account(session.profile)[6];
+            Language language = BrowserHybridResponse.language(form.get("language"), fallbackLanguage, keywords);
             boolean share = profile.isAiSharingEnabled()
                     && (!useV1 || (provider != LOCAL_ONLY && form.checked("online")));
             boolean checkOffer = useV1 && !share && provider != LOCAL_ONLY && form.checked("offerOnline");

@@ -87,6 +87,26 @@ public class HybridChecks {
             check(Language.infer("No chest pain.", ui) == EN, "English negation does not inherit the interface language");
             check(Language.infer("I want to tapau nasi lemak.", ui) == EN, "borrowed food and takeaway words are not Malay routing cues");
         }
+        for (String ui : new String[]{"en", "ms", "zh"}) {
+            check(Language.infer("saya nak air cold", ui) == MIX, "recognize cold as English in Malay rojak");
+            check(Language.infer("Saya nak cold towel", ui) == MIX, "recognize the same cue in a new request");
+            check(Language.infer("Cold towel, please", ui) == EN, "preserve English");
+            check(Language.infer("lapar nak roti", ui) == MS, "preserve Malay around loan vocabulary");
+            check(Language.infer("bubur", ui) == MS, "keep the language of a reviewed standalone Malay need");
+            check(Language.infer("porridge", ui) == EN, "keep the language of a reviewed standalone English need");
+            check(Language.infer("lapan roti", ui) == MS, "preserve the actual Malay ASR quantity");
+            check(Language.infer("Lahar gunung berapi mengalir", ui) == MS, "recognize the literal Malay phrase");
+            check(Language.infer("今天 hot nak air", ui) == MIX, "preserve the Han, Malay and English cues");
+            check(Language.infer("Later 帮我 beli roti canai", ui) == MIX, "preserve the local dish in mixed words");
+            check(Language.infer("我想 makan nasi lemak", ui) == MIX, "preserve food-related code-switching");
+            check(Language.infer("我今天太累，can you tutup lampu dulu?", ui) == MIX, "preserve a compound mixed request");
+        }
+        var cold = engine.begin(39, "saya nak air cold", MIX, true);
+        check(engine.complete(cold, 39, true, reply("Saya nak air cold.")).generated(), "retain cold in a mixed request");
+        check(engine.complete(cold, 39, true, reply("Saya nak air sejuk.")).candidate() == null,
+                "withhold the all-Malay translation");
+        check(engine.complete(cold, 39, true, reply("我想喝冷水。")).candidate() == null,
+                "withhold a Mandarin translation when the source has no Han words");
         var hot = engine.begin(40, "Too hot, nak makan cendol.", MIX, true);
         check(engine.complete(hot, 40, true, reply("Cuaca terlalu panas. Saya ingin makan cendol.")).candidate() == null,
                 "reject a fully translated sentence");

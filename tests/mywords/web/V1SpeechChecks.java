@@ -1,5 +1,6 @@
 package mywords.web;
 
+import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -8,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 import mywords.ai.AIHelper;
+import mywords.ai.TranscriptRefinement;
 import mywords.app.DemoData;
 import mywords.exception.AIServiceException;
 import mywords.storage.FileManager;
@@ -25,6 +27,7 @@ public final class V1SpeechChecks {
         byte[] audio = new byte[48];
         byte[] header = {'R', 'I', 'F', 'F', 40, 0, 0, 0, 'W', 'A', 'V', 'E'};
         System.arraycopy(header, 0, audio, 0, header.length);
+        checkRefinementResponse(audio);
         try (var server = BrowserMain.startV1(Path.of("v1/index.html"), files, new AIHelper(files), 0,
                 BrowserApp.LOCAL_ONLY, (bytes, type) -> {
                     if (!"audio/wav".equals(type) || !java.util.Arrays.equals(audio, bytes)) {
@@ -62,6 +65,27 @@ public final class V1SpeechChecks {
             if (Files.exists(directory.resolve("ai_log.txt"))) throw new AssertionError("ASR created a display log");
         }
         System.out.println("V1 speech HTTP checks passed");
+    }
+
+    private static void checkRefinementResponse(byte[] audio) throws Exception {
+        var refinement = new TranscriptRefinement(Path.of("v1/malaysian-vocabulary.psv"), (prompt, data) -> {
+            throw new AssertionError("Exact or protected spelling should not call the refinement provider");
+        });
+        checkRefinementResponse(audio, refinement, "Saya lapaar nak makan", "Saya lapar nak makan", true);
+        checkRefinementResponse(audio, refinement, "Nak makan chendol", "Nak makan cendol", true);
+        checkRefinementResponse(audio, refinement, "Lahar gunung berapi mengalir", "Lahar gunung berapi mengalir", false);
+        checkRefinementResponse(audio, refinement, "saya nak air cold", "saya nak air cold", false);
+    }
+
+    private static void checkRefinementResponse(byte[] audio, TranscriptRefinement refinement,
+                                                String raw, String refined, boolean changed) throws Exception {
+        var speech = new BrowserSpeech((bytes, type) -> raw, refinement);
+        var reply = speech.transcribe("audio/wav", new ByteArrayInputStream(audio));
+        String expected = "{\"text\":" + BrowserForm.quote(raw) + ",\"refinement\":{\"text\":"
+                + BrowserForm.quote(refined) + ",\"changed\":" + changed;
+        if (reply.status() != 200 || !reply.json().startsWith(expected) || !reply.json().contains("\"attempted\":false")) {
+            throw new AssertionError("Unexpected raw/refined response for " + raw);
+        }
     }
 
     private static void setConsent(boolean enabled) throws Exception {
