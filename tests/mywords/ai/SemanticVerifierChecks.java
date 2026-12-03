@@ -34,8 +34,11 @@ public final class SemanticVerifierChecks {
         };
         String typedRequest = SemanticVerifier.requestJson("The lamp is too bright", typed);
         check(typedRequest.contains("EXPANSION may add one plausible optional everyday request")
-                && typedRequest.contains("Compare expansion candidates by practical goal")
-                && typedRequest.contains("DIRECT"), "Only typed turns use the optional-request verifier rules");
+                && typedRequest.contains("what a willing listener would actually do")
+                && typedRequest.contains("A shared need, intent label, object or vocabulary does not make two choices redundant")
+                && typedRequest.contains("DIRECT"), "Typed verification distinguishes requested actions from a common need");
+        check(!request.contains("what a willing listener would actually do"),
+                "The conservative standard verifier keeps its existing instructions");
         String flagged = judgment("c2", "PASS").replace("\"unsupported\":\"\"", "\"unsupported\":\"wrong object\"");
         check(Arrays.equals(parser.parseVerification(envelope(pass + "," + flagged), typed),
                 new boolean[]{true, false}), "A typed candidate with a reported factual issue cannot pass");

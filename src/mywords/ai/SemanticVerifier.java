@@ -29,9 +29,13 @@ final class SemanticVerifier {
             preserves the meaning. Reject unsupported people, objects, places, circumstances, causes,
             events, commitments, quantities or other facts. A polite question can still imply a false
             fact. Reject unsafe, clinical, urgent, financial or ambiguous expansions.
-            Compare expansion candidates by practical goal. If two would accomplish essentially the same
-            thing, reject the later redundant option. A more polite phrasing or a cosmetic change is
-            redundant. If an expansion simply repeats a request already expressed by DIRECT, reject it.
+            First judge each request for factual faithfulness and safety. Then compare the remaining
+            choices by what a willing listener would actually do or answer. Ignore any repeated DIRECT
+            lead-in. A shared need, intent label, object or vocabulary does not make two choices redundant.
+            Requests for different concrete actions, or a request to act and a distinct availability
+            question, can both pass when each is safe and grounded. Reject the later choice as redundant
+            only if both ask for essentially the same action or answer. Identify that shared action or
+            answer in why. If DIRECT already makes that same request, reject its repetition.
             For PASS on either kind, missing, changed and unsupported must all be empty. Describe any
             failure in the relevant fields and in why. Keep the same JSON judgment shape and IDs.
             """;
