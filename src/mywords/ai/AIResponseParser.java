@@ -81,6 +81,8 @@ public class AIResponseParser
         reply.expect('{');
         String id = null;
         String verdict = null;
+        String reason = null;
+        boolean meaningIssue = false;
         int fields = 0;
         do {
             String key = reply.readString();
@@ -100,17 +102,24 @@ public class AIResponseParser
             if (value.codePointCount(0, value.length()) > 140) throw badResponse();
             if (field == 1) id = value;
             if (field == 2) verdict = value;
-            if (field == 32 && value.isBlank()) throw badResponse();
+            if ((field == 4 || field == 8 || field == 16) && !value.isBlank()) meaningIssue = true;
+            if (field == 32) {
+                if (value.isBlank()) throw badResponse();
+                reason = value;
+            }
         } while (reply.take(','));
         reply.expect('}');
         if (fields != 63 || id == null || !id.matches("c[1-3]")) throw badResponse();
         int position = id.charAt(1) - '1';
         if (position >= eligible.length || eligible[position] == null || seen[position]) throw badResponse();
         keep[position] = switch (verdict) {
-            case "PASS" -> true;
+            case "PASS" -> eligible[position].kind() == OutputParser.Kind.STANDARD || !meaningIssue;
             case "REJECT", "UNCERTAIN" -> false;
             default -> throw badResponse();
         };
+        if (eligible[position].kind() != OutputParser.Kind.STANDARD) {
+            V1Trace.record("semantic-reason-" + (position + 1), reason);
+        }
         seen[position] = true;
     }
 

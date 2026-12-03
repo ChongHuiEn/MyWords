@@ -7,7 +7,13 @@ public final class OutputParser {
             "ASK_DETAIL", "ASK_PERMISSION", "OFFER_HELP", "GIVE_INFORMATION", "EXPRESS_FEELING",
             "ACCEPT", "DECLINE"};
 
-    public record Candidate(String intent, String text) {}
+    public enum Kind { STANDARD, DIRECT, EXPANSION }
+
+    public record Candidate(String intent, String text, Kind kind) {
+        public Candidate(String intent, String text) {
+            this(intent, text, Kind.STANDARD);
+        }
+    }
     public record Output(String action, Candidate[] candidates, String prompt) {
         public Output {
             candidates = candidates.clone();
@@ -26,6 +32,10 @@ public final class OutputParser {
     }
 
     public Output parse(String json) throws InvalidOutput {
+        return parse(json, false);
+    }
+
+    Output parse(String json, boolean allowV1Roles) throws InvalidOutput {
         if (json == null || json.length() > 8192) throw new InvalidOutput();
         Cursor cursor = new Cursor(json);
         cursor.expect('{');
@@ -39,7 +49,7 @@ public final class OutputParser {
             int flag = switch (field) {
                 case "version" -> { cursor.expect('1'); yield 1; }
                 case "action" -> { action = cursor.string(); yield 2; }
-                case "candidates" -> { candidates = candidates(cursor); yield 4; }
+                case "candidates" -> { candidates = candidates(cursor, allowV1Roles); yield 4; }
                 case "prompt" -> {
                     if (!cursor.literal("null")) prompt = line(cursor.string());
                     yield 8;
@@ -58,37 +68,52 @@ public final class OutputParser {
             default -> false;
         };
         if (!valid) throw new InvalidOutput();
+        if (candidates.length > 0) {
+            Kind first = candidates[0].kind();
+            if (first == Kind.EXPANSION) throw new InvalidOutput();
+            Kind afterFirst = first == Kind.DIRECT ? Kind.EXPANSION : Kind.STANDARD;
+            for (int i = 1; i < candidates.length; i++) {
+                if (candidates[i].kind() != afterFirst) throw new InvalidOutput();
+            }
+        }
         return new Output(action, candidates, prompt);
     }
 
-    private Candidate[] candidates(Cursor cursor) throws InvalidOutput {
+    private Candidate[] candidates(Cursor cursor, boolean allowV1Roles) throws InvalidOutput {
         cursor.expect('[');
         if (cursor.take(']')) return new Candidate[0];
         Candidate[] values = new Candidate[3];
         int count = 0;
         do {
             if (count == values.length) throw new InvalidOutput();
-            values[count++] = candidate(cursor);
+            values[count++] = candidate(cursor, allowV1Roles);
         } while (cursor.take(','));
         cursor.expect(']');
         return Arrays.copyOf(values, count);
     }
 
-    private Candidate candidate(Cursor cursor) throws InvalidOutput {
+    private Candidate candidate(Cursor cursor, boolean allowV1Roles) throws InvalidOutput {
         cursor.expect('{');
         String intent = null;
         String text = null;
+        Kind kind = Kind.STANDARD;
         do {
             String field = cursor.string();
             cursor.expect(':');
             if (field.equals("intent") && intent == null) intent = cursor.string();
             else if (field.equals("text") && text == null) text = line(cursor.string());
-            else throw new InvalidOutput();
+            else if (field.equals("kind") && allowV1Roles && kind == Kind.STANDARD) {
+                kind = switch (cursor.string()) {
+                    case "DIRECT" -> Kind.DIRECT;
+                    case "EXPANSION" -> Kind.EXPANSION;
+                    default -> throw new InvalidOutput();
+                };
+            } else throw new InvalidOutput();
         } while (cursor.take(','));
         cursor.expect('}');
         if (text == null) throw new InvalidOutput();
         for (String allowed : INTENTS) {
-            if (allowed.equals(intent)) return new Candidate(intent, text);
+            if (allowed.equals(intent)) return new Candidate(intent, text, kind);
         }
         throw new InvalidOutput();
     }

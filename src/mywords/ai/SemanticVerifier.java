@@ -16,22 +16,49 @@ final class SemanticVerifier {
             Return exactly one JSON object with one key, "judgments". Its value is an array of objects with these keys: "id", "verdict", "missing", "changed", "unsupported", "why". Copy each ID exactly and exactly once, and use uppercase PASS, REJECT or UNCERTAIN. For missing, changed and unsupported, return a short string or "" for none. Keep why to a short clause. Under 140 characters for each string. Return only the JSON object.
             """.strip();
 
+    private static final String INTENT_PROMPT = """
+
+            For candidates with kind, use these rules for the V1 optional-choice batch.
+            DIRECT must faithfully complete only the source expression. Keep its stated actor, timing,
+            objects, quantities, exclusions, negation, uncertainty and meaning-bearing language switches.
+            Allow an obvious linking verb in a fragment when its meaning is already clear. Reject a new
+            action, belief, wish or factual claim on DIRECT, even if it sounds plausible.
+            EXPANSION may add one plausible optional everyday request that directly addresses the source
+            need. Check that original facts and material constraints still hold, including all meaningful
+            language switches. A request can express the original need by implication only when that
+            preserves the meaning. Reject unsupported people, objects, places, circumstances, causes,
+            events, commitments, quantities or other facts. A polite question can still imply a false
+            fact. Reject unsafe, clinical, urgent, financial or ambiguous expansions.
+            Compare expansion candidates by practical goal. If two would accomplish essentially the same
+            thing, reject the later redundant option. A more polite phrasing or a cosmetic change is
+            redundant. If an expansion simply repeats a request already expressed by DIRECT, reject it.
+            For PASS on either kind, missing, changed and unsupported must all be empty. Describe any
+            failure in the relevant fields and in why. Keep the same JSON judgment shape and IDs.
+            """;
+
     private SemanticVerifier() {}
 
     static String requestJson(String input, OutputParser.Candidate[] eligible) {
         StringBuilder candidates = new StringBuilder("[");
+        boolean typed = false;
         for (int position = 0; position < eligible.length; position++) {
             if (eligible[position] == null) continue;
             if (candidates.length() > 1) candidates.append(',');
+            var candidate = eligible[position];
             candidates.append("{\"id\":\"c").append(position + 1).append("\",\"text\":")
-                    .append(AIResponseParser.quote(eligible[position].text())).append('}');
+                    .append(AIResponseParser.quote(candidate.text()));
+            if (candidate.kind() != OutputParser.Kind.STANDARD) {
+                candidates.append(",\"kind\":").append(AIResponseParser.quote(candidate.kind().name()));
+                typed = true;
+            }
+            candidates.append('}');
         }
         String data = "{\"source\":" + AIResponseParser.quote(input)
                 + ",\"candidates\":" + candidates.append(']') + "}";
         return "{\"model\":" + AIResponseParser.quote(MODEL)
                 + ",\"stream\":false,\"temperature\":0,\"max_tokens\":" + MAX_TOKENS
                 + ",\"response_format\":{\"type\":\"json_object\"},\"messages\":["
-                + "{\"role\":\"system\",\"content\":" + AIResponseParser.quote(PROMPT)
+                + "{\"role\":\"system\",\"content\":" + AIResponseParser.quote(typed ? PROMPT + INTENT_PROMPT : PROMPT)
                 + "},{\"role\":\"user\",\"content\":" + AIResponseParser.quote(data) + "}]}";
     }
 }

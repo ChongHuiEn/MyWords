@@ -28,6 +28,18 @@ public final class SemanticVerifierChecks {
         check(Arrays.equals(parser.parseVerification(envelope(pass + "," + judgment("c3", "UNCERTAIN")), CANDIDATES),
                 new boolean[]{true, false, false}), "Uncertain alternatives are withheld");
 
+        var typed = new OutputParser.Candidate[]{
+                new OutputParser.Candidate("GIVE_INFORMATION", "The lamp is too bright.", OutputParser.Kind.DIRECT),
+                new OutputParser.Candidate("REQUEST_ACTION", "Could you dim the lamp?", OutputParser.Kind.EXPANSION)
+        };
+        String typedRequest = SemanticVerifier.requestJson("The lamp is too bright", typed);
+        check(typedRequest.contains("EXPANSION may add one plausible optional everyday request")
+                && typedRequest.contains("Compare expansion candidates by practical goal")
+                && typedRequest.contains("DIRECT"), "Only typed turns use the optional-request verifier rules");
+        String flagged = judgment("c2", "PASS").replace("\"unsupported\":\"\"", "\"unsupported\":\"wrong object\"");
+        check(Arrays.equals(parser.parseVerification(envelope(pass + "," + flagged), typed),
+                new boolean[]{true, false}), "A typed candidate with a reported factual issue cannot pass");
+
         bad(parser, envelope(pass));
         bad(parser, envelope(pass + "," + pass));
         bad(parser, envelope(pass + "," + judgment("c2", "PASS")));
