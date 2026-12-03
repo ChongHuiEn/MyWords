@@ -18,6 +18,7 @@ final class Text {
             + "pagi ini|petang ini|rabu|khamis|jumaat|sabtu|ahad)\\b|"
             + EXPANDED_TOMORROW_MORNING + "|" + TOMORROW_MORNING + "|"
             + "上午|下午|早上|晚上|现在|現在|今天|明天|昨天|等一下|待会|待會|今晚|刚才|剛才|已经|已經|(?:星期|礼拜|禮拜)[一二三四五六日天]");
+    private static final Pattern LATIN_WORD = Pattern.compile("\\p{IsLatin}+(?:'\\p{IsLatin}+)?");
     private static final Pattern PARTICLE = Pattern.compile("\\b(?:lah|lor|leh|mah|meh|hor)\\b");
 
     private static final Pattern CORRECTION = Pattern.compile(
@@ -75,8 +76,7 @@ final class Text {
 
     static boolean preservesWording(String source, String candidate, String normalizedSource, String normalizedCandidate) {
         if (!NEGATION_BREAK.matcher(source).find() && NEGATION_BREAK.matcher(candidate).find()) return false;
-        if (hasQuestion(source) != hasQuestion(candidate)
-                && !normalizedSource.matches("^(?:can|could|would|boleh)\\b.*|.*[吗嗎]$")) return false;
+        if (!preservesQuestion(source, candidate, normalizedSource)) return false;
 
         String[] original = wordingTokens(normalizedSource);
         String[] proposed = wordingTokens(normalizedCandidate);
@@ -106,6 +106,11 @@ final class Text {
             }
         }
         return matched == original.length;
+    }
+
+    static boolean preservesQuestion(String source, String candidate, String normalizedSource) {
+        return hasQuestion(source) == hasQuestion(candidate)
+                || normalizedSource.matches("^(?:can|could|would|boleh)\\b.*|.*[吗嗎]$");
     }
 
     private static boolean hasQuestion(String wording) {
@@ -169,6 +174,40 @@ final class Text {
 
     static boolean hasHan(String value) {
         return value.codePoints().anyMatch(ch -> Character.UnicodeScript.of(ch) == Character.UnicodeScript.HAN);
+    }
+
+    static boolean hasTiming(String normalized) {
+        return TIME.matcher(normalized).find();
+    }
+
+    static boolean retainsLatinWords(String source, String candidate) {
+        var original = LATIN_WORD.matcher(source);
+        var proposed = LATIN_WORD.matcher(candidate);
+        while (original.find()) {
+            String word = original.group();
+            boolean found = false;
+            while (proposed.find()) {
+                if (word.equals(proposed.group())) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) return false;
+        }
+        return true;
+    }
+
+    // Direct completions in eligible V1 turns may add grammar while retaining the source words in order.
+    static boolean retainsSourceWords(String source, String candidate) {
+        String[] original = wordingTokens(source);
+        int matched = 0;
+        for (String word : wordingTokens(candidate)) {
+            if (word.equals(original[matched])) {
+                matched++;
+                if (matched == original.length) return true;
+            }
+        }
+        return false;
     }
 
     static boolean preservesAnchors(String source, String active, String output) {

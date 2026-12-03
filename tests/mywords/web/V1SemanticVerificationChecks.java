@@ -23,6 +23,10 @@ public final class V1SemanticVerificationChecks {
     private static final String WORDS = "Tell the rider I have not paid yet";
     private static final String FIRST = "Tell the rider I have not paid yet.";
     private static final String SECOND = "Please tell the rider I have not paid yet.";
+    private static final String CHOICE_SOURCE = "The desk lamp is too bright";
+    private static final String CHOICE_DIRECT = "The desk lamp is too bright.";
+    private static final String CHOICE_DIM = "Could you dim the desk lamp?";
+    private static final String CHOICE_TURN = "Could you turn the desk lamp away?";
     private static final String INVALID = "Tell the rider I have paid.";
     private static final String[] PENDING = {"window latch", "garden fence", "kitchen bracket", "wooden toolbox"};
     private static final CountDownLatch[] ENTERED = new CountDownLatch[PENDING.length];
@@ -47,6 +51,7 @@ public final class V1SemanticVerificationChecks {
             generationCalls.incrementAndGet();
             return switch (source) {
                 case WORDS -> result(FIRST, INVALID, SECOND);
+                case CHOICE_SOURCE -> intentBatch();
                 case "future delivery fixture" -> {
                     generationEntered.countDown();
                     awaitRelease(generationRelease);
@@ -64,6 +69,14 @@ public final class V1SemanticVerificationChecks {
                 check(candidates.length == 3 && candidates[1] == null && candidates[0].text().equals(FIRST)
                         && candidates[2].text().equals(SECOND), "Negation reversal reached verification");
                 return new boolean[]{false, true, true}; // a PASS for the invalid position must never revive it
+            }
+            if (CHOICE_SOURCE.equals(source)) {
+                check(candidates.length == 3
+                        && candidates[0].kind() == mywords.hybrid.OutputParser.Kind.DIRECT
+                        && candidates[1].kind() == mywords.hybrid.OutputParser.Kind.EXPANSION
+                        && candidates[2].kind() == mywords.hybrid.OutputParser.Kind.EXPANSION,
+                        "Verified optional requests retain their candidate roles");
+                return new boolean[]{true, true, true};
             }
             for (int i = 0; i < PENDING.length; i++) {
                 if (!PENDING[i].equals(source)) continue;
@@ -105,6 +118,16 @@ public final class V1SemanticVerificationChecks {
             } finally {
                 System.clearProperty("mywords.v1.trace");
             }
+            int beforeGeneration = generationCalls.get();
+            int beforeVerification = verifierCalls.get();
+            var choices = post("v1-suggest", form(CHOICE_SOURCE, true, UUID.randomUUID()));
+            expect(200, choices, CHOICE_TURN);
+            check(choices.body().indexOf(CHOICE_DIRECT) >= 0
+                    && choices.body().indexOf(CHOICE_DIRECT) < choices.body().indexOf(CHOICE_DIM)
+                    && choices.body().indexOf(CHOICE_DIM) < choices.body().indexOf(CHOICE_TURN)
+                    && generationCalls.get() == beforeGeneration + 1
+                    && verifierCalls.get() == beforeVerification + 1,
+                    "Three ordered choices use one generation and one verification call");
             Path log = dir.resolve("ai_log.txt");
             String kept = Files.readString(log);
             check(kept.contains(SECOND) && !kept.contains(INVALID) && !kept.contains("|" + FIRST), "Unverified text was logged");
@@ -168,6 +191,13 @@ public final class V1SemanticVerificationChecks {
             Thread.currentThread().interrupt();
             throw new AssertionError(e);
         }
+    }
+
+    private static String intentBatch() {
+        return "{\"version\":1,\"action\":\"suggest\",\"prompt\":null,\"candidates\":["
+                + "{\"intent\":\"GIVE_INFORMATION\",\"kind\":\"DIRECT\",\"text\":" + BrowserForm.quote(CHOICE_DIRECT) + "},"
+                + "{\"intent\":\"REQUEST_ACTION\",\"kind\":\"EXPANSION\",\"text\":" + BrowserForm.quote(CHOICE_DIM) + "},"
+                + "{\"intent\":\"REQUEST_ACTION\",\"kind\":\"EXPANSION\",\"text\":" + BrowserForm.quote(CHOICE_TURN) + "}]}";
     }
 
     private static String result(String... candidates) {

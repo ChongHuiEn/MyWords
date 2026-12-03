@@ -198,7 +198,8 @@ public final class HybridEngine {
                     null, pending.choices());
         }
         try {
-            OutputParser.Output output = parser.parse(candidateJson);
+            boolean communication = routing == Routing.COMMUNICATION;
+            OutputParser.Output output = parser.parse(candidateJson, communication && verifier != null);
             V1Trace.record("generation-action", output.action());
             if (output.action().equals("fallback")) {
                 return offlineAlternative(pending);
@@ -217,7 +218,11 @@ public final class HybridEngine {
             boolean sourceMedication = mentionsMedication(source);
             boolean grounded = pending.language() == Language.MIX
                     || (pending.language() == Language.infer(source, "") && Text.statesOwnMessage(source));
-            boolean communication = routing == Routing.COMMUNICATION;
+            boolean roleBatch = candidates[0].kind() == OutputParser.Kind.DIRECT;
+            if (roleBatch && !IntentExpansion.allows(sourceText)) {
+                V1Trace.record("intent-expansion", "source requires conservative handling");
+                return offlineAlternative(pending);
+            }
             boolean sensitiveSource = communication && (Text.sensitiveWording(source)
                     || screen.evaluate(sourceText).level() != EmergencyScreen.Level.NONE);
             for (int position = 0; position < candidates.length; position++) {
@@ -232,9 +237,18 @@ public final class HybridEngine {
                 // In V1 the cue check protects wording only. It does not select a route or show advice.
                 boolean protectedWording = communication && (sensitiveSource
                         || screenedCandidate || Text.sensitiveWording(wording));
-                boolean faithful = protectedWording
-                        ? Text.preservesSensitiveWording(sourceText, candidateText, source, wording)
-                        : !grounded || Text.preservesWording(sourceText, candidateText, source, wording);
+                boolean faithful;
+                if (roleBatch) {
+                    faithful = !protectedWording && IntentExpansion.allows(candidateText)
+                            && (position == 0 ? Text.retainsSourceWords(source, wording)
+                            && Text.preservesQuestion(sourceText, candidateText, source)
+                            : IntentExpansion.optionalRequest(eligible[0].text(), candidateText)
+                            && (pending.language() != Language.MIX || Text.retainsLatinWords(source, wording)));
+                } else {
+                    faithful = protectedWording
+                            ? Text.preservesSensitiveWording(sourceText, candidateText, source, wording)
+                            : !grounded || Text.preservesWording(sourceText, candidateText, source, wording);
+                }
                 if ((!communication && screenedCandidate)
                         || (medication && !candidateText.equals(pending.source().strip()))
                         || Text.hasNegation(wording) != Text.hasNegation(source)
@@ -244,10 +258,11 @@ public final class HybridEngine {
                         || !pending.language().preservesScriptAndMix(source, wording)
                         || !faithful) {
                     V1Trace.record("deterministic-candidate-" + (position + 1), "rejected");
+                    if (roleBatch && position == 0) return offlineAlternative(pending);
                     continue;
                 }
                 V1Trace.record("deterministic-candidate-" + (position + 1), "eligible");
-                eligible[position] = new OutputParser.Candidate(candidate.intent(), candidateText);
+                eligible[position] = new OutputParser.Candidate(candidate.intent(), candidateText, candidate.kind());
                 eligibleCount++;
             }
             if (eligibleCount == 0) return offlineAlternative(pending);
@@ -263,6 +278,7 @@ public final class HybridEngine {
                         V1Trace.record("semantic-candidate-" + (position + 1), verified[position] ? "keep" : "reject");
                     }
                 }
+                if (roleBatch && !verified[0]) return offlineAlternative(pending);
             }
 
             var approved = new OutputParser.Candidate[eligible.length];
@@ -271,13 +287,16 @@ public final class HybridEngine {
             for (int position = 0; position < eligible.length; position++) {
                 OutputParser.Candidate candidate = eligible[position];
                 if (candidate == null || (verified != null && !verified[position])) continue;
-                String wording = Text.normalize(candidate.text());
+                String wording = rankingWording(candidate, roleBatch ? eligible[0].text() : "");
                 for (int i = 0; i < count; i++) {
-                    if (candidate.intent().equals(approved[i].intent())
-                            || wording.equals(Text.normalize(approved[i].text()))) continue candidateLoop;
+                    if ((!roleBatch && candidate.intent().equals(approved[i].intent()))
+                            || wording.equals(rankingWording(approved[i], roleBatch ? eligible[0].text() : ""))) {
+                        V1Trace.record("ranking-candidate-" + (position + 1), "duplicate");
+                        continue candidateLoop;
+                    }
                 }
                 approved[count++] = candidate;
-                if (grounded) break;
+                if (grounded && !roleBatch) break;
             }
             if (count == 0) return offlineAlternative(pending);
             var validated = new OutputParser.Output("suggest", Arrays.copyOf(approved, count), null);
@@ -288,6 +307,12 @@ public final class HybridEngine {
                     "unavailable or invalid");
             return offlineAlternative(pending);
         }
+    }
+
+    private static String rankingWording(OutputParser.Candidate candidate, String direct) {
+        String text = candidate.text();
+        return Text.normalize(candidate.kind() == OutputParser.Kind.EXPANSION
+                ? IntentExpansion.requestClause(direct, text) : text);
     }
 
     private Turn offlineAlternative(Turn pending) {
@@ -365,7 +390,7 @@ public final class HybridEngine {
                 && input.matches(".*(?:粒|片|剂|劑|\\b(?:one|two|three|four|five|half|satu|dua|tiga|empat|lima|separuh)\\b|[0-9]).*");
     }
 
-    private boolean mentionsMedication(String input) {
+    static boolean mentionsMedication(String input) {
         return input.matches(".*(?:[药藥]|\\b(?:ubat|medicine|medication|meds|pills?|tablets?|capsules?|dosage|doses?|prescription)\\b).*");
     }
 }
