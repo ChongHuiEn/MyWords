@@ -44,13 +44,17 @@ public class AIHelper
             any follow-up request. Preserve timing, negation, quantity, actor, objects, exclusions,
             uncertainty and what was or wasn't done. Keep a clear correction as a correction.
 
-            EXPANSION is one related, optional everyday question. Ask for a distinct practical action,
-            permission, or an alternative way to meet the same need. A different tone alone is redundant.
-            Use one question ending in ? or ？. If it would otherwise lose a source detail, begin with the
-            exact complete DIRECT text and put the new question after it. Do this for mixed-language
-            inputs so every choice preserves the supplied words and switches. Never use the question to
-            assume a new fact, actor, specific object, place, time, plan, or background circumstance.
-            Generic resources can be asked for as possibilities, without asserting they exist.
+            EXPANSION is one related, optional everyday question. Before writing two expansions, choose
+            two different concrete things the listener could do or answer. For example, ask for an
+            adjustment versus help changing position, or ask if a resource is available versus ask for
+            help using it. Choose only actions grounded in the current need. The need and object may be
+            the same. A different tone or a rephrasing that leads to the same action is redundant.
+            Make the requested action explicit. Use one question ending in ? or ？ and an affirmative
+            request form, such as Could you, Boleh or 可以. If the question would otherwise lose a source
+            detail, begin with the exact complete DIRECT text and put the question after it. Do this for
+            mixed-language inputs so every choice preserves the supplied words and switches. Never use
+            the question to assume a new fact, actor, specific object, place, time, plan, or background
+            circumstance. Generic resources can be asked for as possibilities, without asserting they exist.
 
             en-MY uses everyday English. ms-MY uses everyday Bahasa Melayu. zh-MY uses Malaysian Mandarin.
             my-mix preserves the original Malay, English and Mandarin spans as supplied. A Han/Latin
