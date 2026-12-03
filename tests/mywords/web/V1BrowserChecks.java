@@ -284,6 +284,16 @@ public final class V1BrowserChecks {
             }
             check(Files.readString(log), "I want to eat cendol.");
             if (Files.readString(log).contains("chendol")) throw new AssertionError("Logged uncorrected cendol");
+            for (String ui : new String[]{"en", "ms", "zh"}) {
+                check(suggestWithInterface("saya nak air cold", "", ui), "\"language\":\"my-mix\"");
+                check(suggestWithInterface("project agenda", "", ui), "\"language\":\"en-MY\"");
+                check(suggestWithInterface("bubur", "", ui), "Boleh beri saya bubur?");
+                check(suggestWithInterface("porridge", "", ui), "Can I have some porridge");
+                check(suggestWithInterface("lapan roti", "", ui), "\"language\":\"ms-MY\"");
+                check(suggestWithInterface("我今天很累", "", ui), "\"language\":\"zh-MY\"");
+            }
+            check(suggestWithInterface("project agenda", "zh-MY", "en"), "\"language\":\"zh-MY\"");
+            check(suggestWithInterface("saya nak air cold", "ms-MY", "zh"), "\"language\":\"ms-MY\"");
             String currentGuest = cookie;
             cookie = rojakCookie;
             post("consent", "enabled=true");
@@ -402,6 +412,11 @@ public final class V1BrowserChecks {
             throw new AssertionError("V1 escalated the user's wording: " + reply);
         }
         return reply;
+    }
+
+    private static String suggestWithInterface(String words, String language, String ui) throws Exception {
+        return post("v1-suggest", "partner=" + partner + "&keywords=" + URLEncoder.encode(words, StandardCharsets.UTF_8)
+                + "&language=" + language + "&interfaceLanguage=" + ui + "&online=false&turn=" + UUID.randomUUID());
     }
 
     private static String suggest(String words, String language, boolean online) throws Exception {

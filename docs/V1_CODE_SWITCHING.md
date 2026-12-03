@@ -2,6 +2,8 @@
 
 Run with the configured ILMU ASR and Hybrid text model, using fictional text and synthetic audio. The baseline is integration commit `bd6f936`. The same WAV files were sent to the V1 transcription route with refinement enabled and disabled, before and after the fix. The Type route also received the reference text directly. Both went through the actual V1 suggestion endpoint. The figures below describe this run.
 
+The later [C2 follow-up](V1_VOCABULARY_FOLLOWUP.md) adds the English cue in `saya nak air cold` and makes V1 Match routing independent of the App language. The interface fallback described below reflects this earlier evaluation.
+
 ## Where the English was lost
 
 | Stage | Before | After |

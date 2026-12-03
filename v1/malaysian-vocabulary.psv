@@ -130,6 +130,8 @@ bas|everyday|ms|bus,巴士|||no
 kereta|everyday|ms|car,车|||no
 ambil|everyday|ms|bring,拿|||no
 tolong|everyday|ms|help,bantuan,帮忙,幫忙|||yes
+# The requester observed lapaar for lapar in Talk. Keep lahar and lapan literal.
+lapar|appetite|ms||lapaar|nak makan,mahu makan,nak roti,mahu roti|no|lapaar
 I nak makan|mixed|en,ms||||no
 我 nak minum air|mixed|zh,ms||||no
 Can help me ambil|mixed|en,ms||||no

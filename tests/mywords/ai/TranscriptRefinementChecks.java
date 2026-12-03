@@ -53,6 +53,18 @@ public final class TranscriptRefinementChecks {
         unchanged(unavailable, "plantar");
         corrected(unavailable, "chendol", "cendol");
         corrected(unavailable, "我 nak makan chendol lah.", "我 nak makan cendol lah.");
+        corrected(unavailable, "lapaar nak roti", "lapar nak roti");
+        corrected(unavailable, "Saya lapaar nak makan.", "Saya lapar nak makan.");
+        corrected(unavailable, "Aku lapaar, mahu makan bubur.", "Aku lapar, mahu makan bubur.");
+        for (String input : new String[]{"lapaar", "lapaar nak pergi", "Lahar gunung berapi mengalir",
+                "Saya lahar nak makan", "lapan roti", "Saya lapar nak makan", "Saya tak lapaar nak makan",
+                "Lapaar Cafe, nak makan", "I called Lapaar, nak makan", "Saya lapaar nak makan dua roti",
+                "lapaar nak makan roti plantar", "too hot nak makan chendol", "saya nak air cold"}) {
+            unchanged(engine, input);
+        }
+        if (unavailable.refine("Saya lapaar nak makan").attempted()) {
+            throw new AssertionError("The exact contextual appetite repair should stay local");
+        }
         corrected(unavailable, "hungry yao chi nasi lemak", "hungry 要吃 nasi lemak");
         corrected(unavailable, "Hungry, yao chi nasi lemak!", "Hungry, 要吃 nasi lemak!");
         corrected(unavailable, "wo yao chi nasi lemak", "我要吃 nasi lemak");
@@ -79,6 +91,12 @@ public final class TranscriptRefinementChecks {
         unchanged(unavailable, "Saya nak laksa Sarawak dan kek lapis");
         unchanged(unavailable, "我 nak hinava dengan tuhau");
         MalaysianVocabulary bank = new MalaysianVocabulary(BANK);
+        String twoAliases = "lapaar nak makan chendol";
+        String foodOnly = "lapaar nak makan cendol";
+        if (!foodOnly.equals(bank.correctFoodInput(twoAliases))
+                || !foodOnly.equals(bank.correctFoodSuggestion(twoAliases, twoAliases))) {
+            throw new AssertionError("An ASR-only alias must not block existing food spelling on the suggestion route");
+        }
         String venue = "Could you buy some cendol from Chendol Cafe?";
         if (!venue.equals(bank.correctFoodSuggestion("buy cendol from Chendol Cafe", venue))
                 || !"I want cendol from the cafe.".equals(bank.correctFoodSuggestion("want cendol",

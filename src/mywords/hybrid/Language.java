@@ -7,12 +7,15 @@ public enum Language {
 
     private static final Pattern MALAY = Pattern.compile(
             "\\b(?:saya|aku|awak|kami|anda|nak|mahu|tolong|boleh|tak|tidak|jangan|belum|sudah|dah|"
-            + "sekarang|nanti|esok|sekejap|kejap|jap|sakit|penat|letih|panas|kepala|susah|kacau|lapar|kenyang|tandas|"
+            + "sekarang|nanti|esok|sekejap|kejap|jap|sakit|penat|letih|panas|kepala|susah|kacau|lapar|kenyang|lapan|gunung berapi|tandas|"
             + "minum|makan|ambil|pergi|buat|kenapa|ubat|lepas|pukul|simpan|tutup|buka|barang|bungkus)\\b");
     private static final Pattern ENGLISH = Pattern.compile(
             "\\b(?:i|i'm|you|me|my|we|he|she|they|please|can|could|would|will|can't|cannot|don't|"
-            + "help|want|need|bring|wait|open|close|check|read|hot|tired|thirsty|hungry|no|chest|pain|breathe|"
+            + "help|want|need|bring|wait|open|close|check|read|hot|cold|tired|thirsty|hungry|no|chest|pain|breathe|"
             + "later|tomorrow|now|fan|light|water|toilet|phone|doctor|nurse|room|meeting)\\b");
+    // Reviewed single-language tags are cues only when they are the whole fragment.
+    private static final Pattern STANDALONE_MALAY = Pattern.compile("nasi|bubur|kopi|teh|terima kasih|maaf");
+    private static final Pattern STANDALONE_ENGLISH = Pattern.compile("rice|porridge|coffee|tea|thanks|sorry");
     private static final Pattern SCRIPT_BOUNDARY = Pattern.compile("(?<=\\p{IsHan})(?=[a-z])|(?<=[a-z])(?=\\p{IsHan})");
 
     public final String code;
@@ -45,8 +48,8 @@ public enum Language {
         boolean malay = MALAY.matcher(normalized).find();
         boolean english = ENGLISH.matcher(normalized).find();
         if (malay && english) return MIX;
-        if (malay) return MS;
-        if (english) return EN;
+        if (malay || STANDALONE_MALAY.matcher(normalized).matches()) return MS;
+        if (english || STANDALONE_ENGLISH.matcher(normalized).matches()) return EN;
         return null;
     }
 

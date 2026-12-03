@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
 /** Reads editorial vocabulary separately from the offline safe-phrase library. */
 public final class MalaysianVocabulary {
     private static final int MAX_ENTRIES = 160;
+    private static final String FOOD = "food";
+    private static final String APPETITE = "appetite";
     private static final String LETTER_OR_NUMBER = "[\\p{L}\\p{M}\\p{N}]";
     private static final Pattern HAN = Pattern.compile("\\p{IsHan}");
     private static final Pattern NUMBER = Pattern.compile("\\p{N}");
@@ -39,13 +41,13 @@ public final class MalaysianVocabulary {
                 }
                 Pattern aliases = terms(fields[4]);
                 String verified = fields.length == 8 ? fields[7].strip() : "";
-                if (!verified.isEmpty() && (!"food".equals(fields[1]) || aliases == null
+                if (!verified.isEmpty() && ((!FOOD.equals(fields[1]) && !APPETITE.equals(fields[1])) || aliases == null
                         || !aliases.matcher(verified).matches() || !verified.matches("\\p{L}+(?: \\p{L}+)*"))) {
-                    throw new IOException("A verified food alias must be one exact spelling from the ASR alias column.");
+                    throw new IOException("A verified alias must be one exact food or appetite spelling from the ASR alias column.");
                 }
                 String protectedWords = fields[6].equals("yes") ? fields[0] + "," + fields[3] : "";
                 entries[count++] = new Entry(fields[0], fields[1], terms(protectedWords), aliases, terms(fields[5]),
-                        terms(verified), "food".equals(fields[1]) ? terms(fields[0]) : null);
+                        terms(verified), FOOD.equals(fields[1]) ? terms(fields[0]) : null);
             }
         }
     }
@@ -53,7 +55,7 @@ public final class MalaysianVocabulary {
     /** Use a locally verified spelling for a clear food request before generation. */
     public String correctFoodInput(String text) {
         if (isProtected(text)) return text;
-        Match match = findOne(text);
+        Match match = findOne(text, false);
         if (match == null || !match.verified()) return text;
         return text.substring(0, match.start()) + match.replacement() + text.substring(match.end());
     }
@@ -61,12 +63,13 @@ public final class MalaysianVocabulary {
     /** Correct a generated alias only when the request identifies the same dish. */
     public String correctFoodSuggestion(String input, String suggestion) {
         // Protected words can block editing the input while the food match still identifies the dish.
-        Match inputMatch = findOne(input);
+        Match inputMatch = findOne(input, false);
         String verifiedInput = inputMatch != null && inputMatch.verified() ? inputMatch.replacement() : "";
         for (int i = 0; i < count; i++) {
             Entry entry = entries[i];
             Pattern dish = entry.foodName();
-            if (entry.verifiedAlias() == null || (!dish.matcher(verifiedInput).matches() && !mentionsDish(input, dish))) continue;
+            if (dish == null || entry.verifiedAlias() == null
+                    || (!dish.matcher(verifiedInput).matches() && !mentionsDish(input, dish))) continue;
             String candidate = suggestion;
             suggestion = entry.verifiedAlias().matcher(candidate).replaceAll(match -> Matcher.quoteReplacement(
                     hasVenueLabel(candidate, match) ? match.group() : preserveCase(match.group(), entry.canonical())));
@@ -108,20 +111,19 @@ public final class MalaysianVocabulary {
     }
 
     Match findOne(String text) {
+        return findOne(text, true);
+    }
+
+    private Match findOne(String text, boolean includeAppetite) {
         Match result = null;
         for (int i = 0; i < count; i++) {
             Entry entry = entries[i];
-            if (entry.aliases() == null) continue;
+            if (entry.aliases() == null || (!includeAppetite && APPETITE.equals(entry.category()))) continue;
             var matches = entry.aliases().matcher(text);
             while (matches.find()) {
                 String original = matches.group();
                 boolean verified = entry.verifiedAlias() != null && entry.verifiedAlias().matcher(original).matches();
-                boolean standalone = verified && text.substring(0, matches.start()).isBlank()
-                        && text.substring(matches.end()).matches("[\\s.!?。！？]*");
-                // Unverified spellings still need nearby food or drink context.
-                String near = text.substring(Math.max(0, matches.start() - 60), matches.start())
-                        + " " + text.substring(matches.end(), Math.min(text.length(), matches.end() + 60));
-                if (!standalone && !entry.context().matcher(near).find()) continue;
+                if (!hasCorrectionContext(entry, text, matches, verified)) continue;
                 if (HAN.matcher(original).find() || HAN.matcher(entry.canonical()).find()) continue;
                 if (looksLikeName(original) || hasVenueLabel(text, matches)) continue;
                 if (result != null) return null;
@@ -130,6 +132,21 @@ public final class MalaysianVocabulary {
             }
         }
         return result;
+    }
+
+    private static boolean hasCorrectionContext(Entry entry, String text, MatchResult alias, boolean verified) {
+        if (APPETITE.equals(entry.category())) {
+            // An appetite repair needs a direct first-person fragment with a following food request.
+            String speaker = text.substring(0, alias.start()).strip();
+            String following = text.substring(alias.end()).replaceFirst("\\A[\\h,，]+", "");
+            return (speaker.isEmpty() || speaker.equalsIgnoreCase("saya") || speaker.equalsIgnoreCase("aku"))
+                    && entry.context().matcher(following).lookingAt();
+        }
+        if (verified && text.substring(0, alias.start()).isBlank()
+                && text.substring(alias.end()).matches("[\\s.!?。！？]*")) return true;
+        String near = text.substring(Math.max(0, alias.start() - 60), alias.start())
+                + " " + text.substring(alias.end(), Math.min(text.length(), alias.end() + 60));
+        return entry.context().matcher(near).find();
     }
 
     private static Pattern terms(String values) {
