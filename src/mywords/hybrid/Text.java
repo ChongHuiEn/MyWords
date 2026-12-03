@@ -9,11 +9,14 @@ final class Text {
     private static final Pattern NEGATION = Pattern.compile(
             "\\b(?:no|not|never|without|cannot|[a-z]+n't|tak|tidak|bukan|jangan|belum|tiada|tanpa)\\b|[不没沒别別勿]");
 
+    private static final String TOMORROW_MORNING = "明早";
+    private static final String EXPANDED_TOMORROW_MORNING = "明天早上";
     private static final Pattern TIME = Pattern.compile(
             "\\b(?:now|today|tomorrow|yesterday|later|tonight|earlier|already|"
             + "this morning|this afternoon|this evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\\b|"
             + "\\b(?:sekarang|hari ini|esok|semalam|nanti|malam ini|tadi|dah|sudah|isnin|selasa|"
             + "pagi ini|petang ini|rabu|khamis|jumaat|sabtu|ahad)\\b|"
+            + EXPANDED_TOMORROW_MORNING + "|" + TOMORROW_MORNING + "|"
             + "上午|下午|早上|晚上|现在|現在|今天|明天|昨天|等一下|待会|待會|今晚|刚才|剛才|已经|已經|(?:星期|礼拜|禮拜)[一二三四五六日天]");
     private static final Pattern PARTICLE = Pattern.compile("\\b(?:lah|lor|leh|mah|meh|hor)\\b");
 
@@ -177,7 +180,13 @@ final class Text {
     private static String anchors(String wording, Pattern pattern) {
         StringBuilder anchors = new StringBuilder();
         var matches = pattern.matcher(wording);
-        while (matches.find()) anchors.append(matches.group()).append('|');
+        while (matches.find()) {
+            String anchor = matches.group();
+            if (pattern == TIME && anchor.equals(EXPANDED_TOMORROW_MORNING)) {
+                anchor = TOMORROW_MORNING;
+            }
+            anchors.append(anchor).append('|');
+        }
         return anchors.toString();
     }
 
