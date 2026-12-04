@@ -91,15 +91,19 @@
     <div id="home" hidden>
       <div class="intro">
         <h1 id="home-title" tabindex="-1" data-copy="title">Let me finish my sentence.</h1>
-        <div class="call-area">
-          <button class="call-button" type="button" id="call" aria-describedby="call-note">
-            <span class="call-icon" data-icon="bell"></span>
-            <span><span id="call-label"></span> <small id="call-detail" hidden></small></span>
-          </button>
-          <span class="sr-only" id="call-note" data-copy="callNote"></span>
-        </div>
       </div>
       <section id="communication" class="communication" aria-label="Communication" data-aria="communication"></section>
+      <div class="call-area">
+        <button class="call-button" type="button" id="call" aria-describedby="call-note">
+          <span class="call-icon" data-icon="bell"></span>
+          <span><span id="call-label"></span> <small id="call-detail" hidden></small></span>
+        </button>
+        <a class="call-button phone-call" id="phone-call" hidden>
+          <span class="call-icon" data-icon="phone"></span>
+          <span><span id="phone-call-label"></span> <small id="phone-call-number"></small></span>
+        </a>
+        <span class="sr-only" id="call-note" data-copy="callNote"></span>
+      </div>
       <section class="quick-section" aria-labelledby="quick-title">
         <h2 id="quick-title" data-copy="quick">Quick needs</h2>
         <div id="quick-grid" class="quick-grid">

@@ -66,7 +66,9 @@ final class BrowserV1 {
     static boolean accepts(String action) {
         return switch (action) {
             case "session", "demo", "logout", "consent", "v1-suggest", "v1-profile",
-                    "v1-reject", "v1-undo", "v1-feedback", "v1-cancel" -> true;
+                    "v1-reject", "v1-undo", "v1-feedback", "v1-cancel",
+                    // Caregiver phone number for the home Call button (Settings > Person to call).
+                    "partner-add", "partner-edit", "call-target" -> true;
             default -> false;
         };
     }

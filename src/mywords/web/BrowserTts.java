@@ -61,6 +61,8 @@ final class BrowserTts {
             byte[] audio = provider.speak(text, language, voice);
             return new Reply(200, audio, "");
         } catch (AIServiceException e) {
+            // The message names the cause (for example a rejected key) and never contains the key itself.
+            System.err.println("ILMU voice failed, using the device voice instead: " + e.getMessage());
             return error(503, "Online speech is unavailable.");
         } finally {
             slots.release();
