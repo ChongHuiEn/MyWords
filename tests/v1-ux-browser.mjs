@@ -787,11 +787,11 @@ try {
     await until(() => js(`new DOMMatrix(getComputedStyle(document.querySelector('.talk-wrap')).transform).a > 1.025`),
       'invitation expands at 320px with largest dark text');
     await screenshot('talk-dark-largest-320');
-    const pausedTypePosition = await js('document.querySelector("#type").getBoundingClientRect().top');
+    const pausedTypePosition = await js('document.querySelector("#type").getBoundingClientRect().top + window.scrollY');
     await click('#call');
     await wait('#call[data-ringing="true"]');
     assert.equal(await exists('.talk-wrap[data-guide="true"]'), false);
-    assert.equal(await js('document.querySelector("#type").getBoundingClientRect().top'), pausedTypePosition);
+    assert.equal(await js('document.querySelector("#type").getBoundingClientRect().top + window.scrollY'), pausedTypePosition);
     assert.equal(await js('document.documentElement.scrollWidth'), 320);
     await screenshot('call-dark-largest-320');
     await click('#call');
