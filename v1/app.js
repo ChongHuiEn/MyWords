@@ -852,14 +852,14 @@
           <h2 id="profile-title" tabindex="-1" data-copy="personalization">${t('personalization')}</h2>
           ${choices('speechVoice', 'voicePreference', named(['male', 'female']))}
           <div>
-            <p id="ai-consent-note" class="form-hint" data-copy="aiConsentNote">${t('aiConsentNote')}</p>
             <label class="checkbox-label"><input type="checkbox" name="aiAssistance" id="ai-consent-control" aria-describedby="ai-consent-note"
               ${aiConsent === true ? 'checked' : ''}><span data-copy="aiAssistance">${t('aiAssistance')}</span></label>
+            <p id="ai-consent-note" class="form-hint" data-copy="aiConsentNote">${t('aiConsentNote')}</p>
           </div>
           <div id="tts-control">
-            <p id="tts-note" class="form-hint" data-copy="ttsSharing">${t('ttsSharing')}</p>
             <label class="checkbox-label"><input type="checkbox" name="onlineSpeech" aria-describedby="tts-note"
               ${onlineSpeechConsent === true ? 'checked' : ''}><span data-copy="ttsAllow">${t('ttsAllow')}</span></label>
+            <p id="tts-note" class="form-hint" data-copy="ttsSharing">${t('ttsSharing')}</p>
           </div>
           <div class="actions">${button('previewVoice', 'preview-voice', 'secondary', 'speaker', 'id="preview-voice"')}</div>
           <p id="preview-status" class="status-text" hidden></p>

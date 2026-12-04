@@ -98,6 +98,7 @@ h3 { font-size: 1.16rem; line-height: 1.3; }
 .call-button .icon { width: 1.55rem; height: 1.55rem; overflow: visible; }
 .call-bell-body { transform-origin: 12px 2px; }
 /* Caregiver phone link: sits beside the chime when a number is saved in Settings. */
+.call-area { margin-block: var(--action-gap); }
 .call-area:has(#phone-call:not([hidden])) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
 .phone-call[hidden] { display: none; }
 .phone-call { color: var(--ink); background: var(--sage); border-color: color-mix(in srgb, var(--ink), var(--sage) 70%); text-decoration: none; }
@@ -230,6 +231,10 @@ button.talk-button:hover { background: color-mix(in srgb, var(--hero), #0a2114 1
   grid-column: 1 / -1; display: grid; gap: .05rem; background: var(--sage); border-radius: .72rem;
   border-inline-start: .24rem solid var(--focus); padding: .6rem .8rem .2rem; overflow-wrap: anywhere;
 }
+.quick-grid:has([data-tone="urgent"][aria-pressed="true"]) .quick-output {
+  background: var(--urgent-bg); border-inline-start-color: var(--urgent-edge); color: var(--urgent-ink);
+}
+.quick-grid:has([data-tone="urgent"][aria-pressed="true"]) .quick-output span { color: inherit; }
 .quick-playback { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .2rem .6rem; min-height: 2.8rem; }
 .quick-output span { color: var(--muted); font-size: .9rem; }
 .quick-output strong { font-size: 1.24rem; }
@@ -312,7 +317,7 @@ button.candidate-option:focus-visible { outline: 3px solid var(--focus); outline
 }
 .reject-button {
   max-inline-size: min(8rem, 23vw); margin-inline-end: .22rem; border-color: transparent;
-  color: var(--muted); font-weight: 650;
+  color: var(--muted); font-weight: 650; overflow-wrap: normal; white-space: nowrap;
 }
 .reject-button:hover { color: var(--pandan-ink); border-color: var(--line); }
 .dismissed-card {
@@ -459,6 +464,8 @@ button.candidate-option:focus-visible { outline: 3px solid var(--focus); outline
   .reject-button { max-inline-size: max(44px, 19vw); }
   .result-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .result-playback .quiet { font-size: .88rem; padding-inline: .36rem; min-height: max(44px, 2.65rem); }
+  .result-playback { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .result-playback .status-text { grid-column: 1 / -1; padding-inline: .36rem; }
 }
 @media (max-width: 390px) {
   [data-size="largest"] .candidate { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -487,3 +494,6 @@ button.candidate-option:focus-visible { outline: 3px solid var(--focus); outline
   *, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
   button:active, .choice label:active { transform: none !important; }
 }
+
+/* Headings are focused only to move screen-reader position; they are not controls. */
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
