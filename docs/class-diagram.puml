@@ -1,0 +1,177 @@
+@startuml
+!theme plain
+top to bottom direction
+skinparam linetype ortho
+skinparam dpi 160
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam titleFontSize 20
+skinparam titleFontColor #18324F
+skinparam classBorderColor #52677F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #EAF1F8
+skinparam classFontColor #1F2937
+skinparam packageStyle rectangle
+skinparam packageBorderColor #C9D4E0
+skinparam packageBackgroundColor #F7F9FC
+skinparam packageFontColor #243B53
+skinparam ArrowColor #52677F
+skinparam ArrowThickness 1.3
+skinparam nodesep 28
+skinparam ranksep 32
+
+title MyWords — Core Class Diagram
+caption Main application, model, and storage classes. User subclasses show the project’s permission polymorphism.
+
+package "Application" {
+  class AppController {
+    - fileManager : FileManager
+    - aiHelper : AIHelper
+    - activeUser : User
+    - activeProfileId : String
+    + canActiveUserEditProfile() : boolean
+    - canEdit(actingUser : User, profileId : String) : boolean
+  }
+  class AIHelper {
+    - fileManager : FileManager
+    + generateV1HybridContent(keywords : String, language : Language) : String
+  }
+}
+
+package "Model" {
+  abstract class User {
+    - userId : String
+    - displayName : String
+    - profileId : String
+    + User(userId : String, displayName : String, profileId : String)
+    + getUserId() : String
+    + getDisplayName() : String
+    + getProfileId() : String
+    {abstract} + getTypeCode() : String
+    {abstract} + canEditProfile() : boolean
+  }
+  class Communicator {
+    + Communicator(userId : String, displayName : String, profileId : String)
+    + getTypeCode() : String
+    + canEditProfile() : boolean
+  }
+  class Supporter {
+    - supporterAuthorized : boolean
+    + Supporter(userId : String, displayName : String, profileId : String, authorized : boolean)
+    + isSupporterAuthorized() : boolean
+    + setSupporterAuthorized(authorized : boolean) : void
+    + getTypeCode() : String
+    + canEditProfile() : boolean
+  }
+  class CommunicationProfile {
+    - profileId : String
+    - ownerUserId : String
+    - displayName : String
+    - languageStyle : String
+    - preferredTone : String
+    - aiSharingEnabled : boolean
+    + isAiSharingEnabled() : boolean
+    + setAiSharingEnabled(enabled : boolean) : void
+  }
+  class ConversationPartner {
+    - partnerId : String
+    - profileId : String
+    - contextCode : String
+    - label : String
+    - preferredTone : String
+    + setLabel(label : String) : void
+    + setPreferredTone(tone : String) : void
+  }
+  class Phrase {
+    - phraseId : String
+    - profileId : String
+    - partnerId : String
+    - contextCode : String
+    - keywords : String
+    - confirmedText : String
+    - allowAIReuse : boolean
+    - createdAt : long
+    + isAllowAIReuse() : boolean
+    + setAllowAIReuse(allowed : boolean) : void
+  }
+  class Feedback {
+    - feedbackId : String
+    - profileId : String
+    - partnerId : String
+    - contextCode : String
+    - keywords : String
+    - candidateText : String
+    - decisionCode : String
+    - reasonCode : String
+    - confirmedText : String
+    - allowAIReuse : boolean
+    - createdAt : long
+    + isAllowAIReuse() : boolean
+    + setAllowAIReuse(allowed : boolean) : void
+  }
+  class Suggestion {
+    - suggestionId : String
+    - requestId : String
+    - text : String
+    - sourceCode : String
+    + getText() : String
+    + getSourceCode() : String
+  }
+  class Codes {
+    {static} + CONTEXTS : String[]
+    {static} + DECISIONS : String[]
+    {static} + REASONS : String[]
+    {static} + SOURCE_AI : String
+    {static} + SOURCE_SAVED : String
+    {static} + SOURCE_BUILTIN : String
+    {static} + SOURCE_KEYWORDS : String
+    {static} + isValid(code : String, allowed : String[]) : boolean
+  }
+}
+
+package "Storage" {
+  class FileManager {
+    - dataFolder : String
+    - users : User[]
+    - profiles : CommunicationProfile[]
+    - partners : ConversationPartner[]
+    - phrases : Phrase[]
+    - feedbacks : Feedback[]
+    + loadAll() : void
+    + saveAll() : void
+    + getUsers() : User[]
+    + getProfiles() : CommunicationProfile[]
+    + getPartners(profileId : String) : ConversationPartner[]
+    + getPhrases(profileId : String, partnerId : String) : Phrase[]
+    + getFeedback(profileId : String, partnerId : String) : Feedback[]
+  }
+  class RecordCodec {
+    {static} + escape(value : String) : String
+    {static} + join(fields : String[]) : String
+    {static} + split(line : String, expectedCount : int) : String[]
+    {static} + parseBoolean(text : String) : boolean
+    {static} + parseLong(text : String) : long
+  }
+}
+
+User <|-- Communicator
+User <|-- Supporter
+AppController --> FileManager : uses
+AppController --> AIHelper : uses
+AIHelper --> FileManager : uses
+FileManager ..> RecordCodec : encodes / decodes records
+
+note right of User
+  Permission decision calls canEditProfile()
+  on the User reference. The concrete
+  subclass override determines the result.
+end note
+
+note bottom of CommunicationProfile
+  Related records store profileId and partnerId
+  as String IDs rather than object references.
+end note
+@enduml
