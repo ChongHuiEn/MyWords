@@ -311,7 +311,7 @@ try {
   await wait('#setup');
   assert.equal(await exists('#setup input:checked'), false);
   assert.equal(await exists('#get-started:disabled'), true);
-  assert.match(await text('#setup-ai-note'), /Google Gemini.*fictional.*free API data.*ILMU.*spoken or typed words/);
+  assert.match(await text('#setup-ai-note'), /Google Gemini.*ILMU.*Google may use and review this data.*avoid real names/);
   assert.match(await text('#setup-voice-note'), /ILMU receives the text you choose to speak/);
   assert.deepEqual(await js(`Array.from(document.querySelectorAll('#setup .setup-options, #setup .setup-options label'),
     control => getComputedStyle(control).animationName)`),
@@ -664,7 +664,8 @@ try {
     assert.equal((await getSuggestions()).at(-1), 'porridge');
     assert.equal(await exists('.candidate-option'), false, 'previous local result is filtered');
     assert.equal(await exists('#retry'), false, 'no repeat request once the offline phrasebook is exhausted');
-    assert.match(await text('#work-hint'), /Edit your words or talk again/);
+    assert.match(await text('#work-hint'), /Say your own words, add a word, or tap a Quick need/);
+    assert.equal(await visible('.result-actions [data-action="speak-own"]'), true, 'no-result screen offers the own words');
     assert.equal(await visible('#transcript-edit'), true);
     assert.equal(await visible('[data-action="talk-again"]'), true);
     await click('[data-action="talk-again"]');
@@ -786,11 +787,11 @@ try {
     await until(() => js(`new DOMMatrix(getComputedStyle(document.querySelector('.talk-wrap')).transform).a > 1.025`),
       'invitation expands at 320px with largest dark text');
     await screenshot('talk-dark-largest-320');
-    const pausedTypePosition = await js('document.querySelector("#type").getBoundingClientRect().top');
+    const pausedTypePosition = await js('document.querySelector("#type").getBoundingClientRect().top + window.scrollY');
     await click('#call');
     await wait('#call[data-ringing="true"]');
     assert.equal(await exists('.talk-wrap[data-guide="true"]'), false);
-    assert.equal(await js('document.querySelector("#type").getBoundingClientRect().top'), pausedTypePosition);
+    assert.equal(await js('document.querySelector("#type").getBoundingClientRect().top + window.scrollY'), pausedTypePosition);
     assert.equal(await js('document.documentElement.scrollWidth'), 320);
     await screenshot('call-dark-largest-320');
     await click('#call');

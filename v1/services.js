@@ -84,7 +84,13 @@
         body: new URLSearchParams(fields),
         signal: request.signal
       });
-      if (!response.ok) throw new Error('MyWords request failed');
+      if (!response.ok) {
+        // Keep Java's validation message (for example InvalidInputException) so the page can show it.
+        const detail = await response.json().catch(() => ({}));
+        const failure = new Error('MyWords request failed');
+        failure.serverMessage = typeof detail.error === 'string' ? detail.error : '';
+        throw failure;
+      }
       return await response.json();
     } finally {
       clearTimeout(deadline);
@@ -109,6 +115,41 @@
       }).finally(() => { sessionJob = undefined; });
     }
     return sessionJob;
+  }
+
+  // The caregiver is the person the phone button calls. Java stores them as a ConversationPartner
+  // plus a PARTNER record with the phone number, and a CALL record that points at them.
+  function callContact(user) {
+    const target = user?.callTarget;
+    if (!target) return null;
+    for (const [category, people] of Object.entries(user.members || {})) {
+      const person = people.find(member => member.id === target);
+      if (person?.phone) return { id: person.id, name: person.name, phone: person.phone, category };
+    }
+    return null;
+  }
+
+  async function caregiver() {
+    await session();
+    return callContact((await post('session')).user);
+  }
+
+  async function saveCaregiver(name, phone) {
+    const current = await caregiver();
+    const fields = { name, phone, role: 'Caregiver', callPhrase: '', tone: '' };
+    const reply = current
+      ? await post('partner-edit', { ...fields, partner: current.id, category: current.category })
+      : await post('partner-add', { ...fields, category: 'Family' });
+    let contact = callContact(reply.user);
+    if (!contact && reply.partnerId) contact = callContact((await post('call-target', { partner: reply.partnerId })).user);
+    return contact;
+  }
+
+  async function removeCaregiver() {
+    const current = await caregiver();
+    if (!current) return null;
+    await post('partner-delete', { partner: current.id });
+    return null;
   }
 
   function pauseDemo() {
@@ -470,7 +511,7 @@
   }
 
   window.MyWordsServices = {
-    backend: { session, suggest, consent, savedDetails, feedback, review, post, pauseDemo, logout,
+    backend: { session, suggest, consent, savedDetails, feedback, review, post, pauseDemo, logout, caregiver, saveCaregiver, removeCaregiver,
       resumeDemo: () => { demoPaused = false; } },
     speech: { record, speechLanguage, supported: recordingSupported },
     localAudio: { chime, stopChime, speak, stopSpeech },
