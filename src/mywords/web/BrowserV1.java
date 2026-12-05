@@ -68,7 +68,7 @@ final class BrowserV1 {
             case "session", "demo", "logout", "consent", "v1-suggest", "v1-profile",
                     "v1-reject", "v1-undo", "v1-feedback", "v1-cancel",
                     // Caregiver phone number for the home Call button (Settings > Person to call).
-                    "partner-add", "partner-edit", "call-target" -> true;
+                    "partner-add", "partner-edit", "partner-delete", "call-target" -> true;
             default -> false;
         };
     }

@@ -225,8 +225,9 @@ public final class BrowserMain implements AutoCloseable {
         }
         String type = switch (path) {
             case "/", "/index.html" -> "text/html";
-            case "/styles.css", "/onboarding.css" -> "text/css";
-            case "/copy.js", "/services.js", "/playback.js", "/onboarding.js", "/app.js", "/recorder.js" -> "text/javascript";
+            case "/styles.css", "/onboarding.css", "/signup.css" -> "text/css";
+            case "/copy.js", "/services.js", "/playback.js", "/onboarding.js", "/app.js", "/recorder.js",
+                    "/signup.js" -> "text/javascript";
             default -> null;
         };
         if (type == null) {
