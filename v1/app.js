@@ -880,7 +880,9 @@
             <input id="caregiver-name" name="name" maxlength="60" autocomplete="off" required></label>
           <label class="field" for="caregiver-phone">${t('caregiverPhone')}
             <input id="caregiver-phone" name="phone" type="tel" inputmode="tel" maxlength="24" placeholder="012-345 6789" required></label>
-          <div class="actions"><button type="submit" class="primary">${t('caregiverSave')}</button></div>
+          <div class="actions"><button type="submit" class="primary">${t('caregiverSave')}</button>
+            <button type="button" class="secondary" id="caregiver-edit" hidden data-copy="caregiverEdit">${t('caregiverEdit')}</button>
+            <button type="button" class="log-out" id="caregiver-remove" hidden data-copy="caregiverRemove">${t('caregiverRemove')}</button></div>
           <p id="caregiver-status" class="status-text" role="status" hidden></p>
         </form>
       </section>
@@ -1182,12 +1184,47 @@
     try {
       const contact = await backend.caregiver();
       showPhoneButton(contact);
+      const hasContact = Boolean(contact);
+      const edit = $('caregiver-edit');
+      const remove = $('caregiver-remove');
+      if (edit) edit.hidden = !hasContact;
+      if (remove) remove.hidden = !hasContact;
       if (state.route === 'settings' && $('caregiver-form') && contact) {
         $('caregiver-name').value = contact.name;
         $('caregiver-phone').value = contact.phone;
       }
     } catch {
       // Without the Java server the chime still works; the phone button stays hidden.
+    }
+  }
+
+  async function removeCaregiver(confirming = false) {
+    const status = $('caregiver-status');
+    const remove = $('caregiver-remove');
+    if (!confirming) {
+      // First click: ask inside the page (no browser dialog).
+      remove.textContent = t('caregiverRemoveYes');
+      remove.dataset.confirming = 'true';
+      status.textContent = t('caregiverRemoveConfirm');
+      status.hidden = false;
+      return;
+    }
+    remove.disabled = true;
+    try {
+      await backend.removeCaregiver();
+      showPhoneButton(null);
+      $('caregiver-name').value = '';
+      $('caregiver-phone').value = '';
+      $('caregiver-edit').hidden = true;
+      remove.hidden = true;
+      status.textContent = t('caregiverCleared');
+    } catch (error) {
+      status.textContent = error.serverMessage || t('serverUnavailable');
+    } finally {
+      status.hidden = false;
+      remove.disabled = false;
+      remove.textContent = t('caregiverRemove');
+      delete remove.dataset.confirming;
     }
   }
 
@@ -1198,6 +1235,8 @@
     try {
       const contact = await backend.saveCaregiver(form.elements.name.value.trim(), form.elements.phone.value.trim());
       showPhoneButton(contact);
+      $('caregiver-edit').hidden = !contact;
+      $('caregiver-remove').hidden = !contact;
       status.textContent = t('caregiverSaved');
     } catch (error) {
       status.textContent = error.serverMessage || t('serverUnavailable');
@@ -1273,6 +1312,18 @@
     }
   });
   $('call').addEventListener('click', call);
+  // The settings panels are re-rendered with innerHTML, so listen on the
+  // document instead of the (disposable) buttons.
+  document.addEventListener('click', event => {
+    const target = event.target.closest('#caregiver-edit, #caregiver-remove');
+    if (!target) return;
+    if (target.id === 'caregiver-edit') {
+      $('caregiver-name').focus();
+      $('caregiver-status').hidden = true;
+    } else {
+      removeCaregiver(target.dataset.confirming === 'true');
+    }
+  });
   document.querySelector('.brand').addEventListener('click', event => {
     if (state.route !== 'home') return;
     event.preventDefault();

@@ -8,10 +8,12 @@
   <title>MyWords</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="onboarding.css">
+  <link rel="stylesheet" href="signup.css">
   <script defer src="copy.js"></script>
   <script defer src="services.js"></script>
   <script defer src="playback.js"></script>
   <script defer src="onboarding.js"></script>
+  <script defer src="signup.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -44,16 +46,58 @@
         </div>
       </div>
       <div class="welcome-entry">
-        <div class="prototype-fields" aria-hidden="true">
-          <div class="prototype-field"><span data-icon="mail"></span><span data-copy="emailLabel"></span></div>
-          <div class="prototype-field"><span data-icon="lock"></span><span data-copy="passwordLabel"></span></div>
+        <div class="entry-tabs" role="tablist" aria-label="Entry options">
+          <button class="entry-tab" id="tab-sign-in" type="button" role="tab" aria-selected="true" aria-controls="sign-in-pane" data-copy="signInLabel"></button>
+          <button class="entry-tab" id="tab-sign-up" type="button" role="tab" aria-selected="false" aria-controls="sign-up-pane" data-copy="signUpTab"></button>
         </div>
-        <button class="secondary" id="prototype-sign-in" type="button" aria-describedby="sign-in-note" data-copy="signInLabel"></button>
-        <p class="form-hint" id="sign-in-note" data-copy="signInNote"></p>
-        <p class="form-hint prototype-notice" id="sign-in-status" role="status" hidden data-copy="signInStatus"></p>
-        <p class="welcome-divider" data-copy="orLabel"></p>
-        <button class="primary" id="try-demo" type="button" data-copy="tryDemo"></button>
-        <p class="form-hint" data-copy="demoNote"></p>
+        <div id="sign-in-pane" role="tabpanel" aria-labelledby="tab-sign-in">
+          <div class="entry-fields">
+            <div class="entry-field"><span data-icon="mail" aria-hidden="true"></span>
+              <input id="signin-email" type="email" maxlength="80" autocomplete="off" placeholder="Email"
+                data-placeholder="emailLabel" data-aria="emailLabel"></div>
+            <div class="entry-field"><span data-icon="lock" aria-hidden="true"></span>
+              <input id="signin-password" type="password" maxlength="60" autocomplete="off" placeholder="Password"
+                data-placeholder="passwordLabel" data-aria="passwordLabel"></div>
+          </div>
+          <button class="secondary" id="prototype-sign-in" type="button" aria-describedby="sign-in-note" data-copy="signInLabel"></button>
+          <p class="form-hint" id="sign-in-note" data-copy="signInNote"></p>
+          <p class="form-hint prototype-notice" id="sign-in-status" role="status" hidden data-copy="signInStatus"></p>
+          <p class="welcome-divider" data-copy="orLabel"></p>
+          <button class="primary" id="try-demo" type="button" data-copy="tryDemo"></button>
+          <p class="form-hint" data-copy="demoNote"></p>
+        </div>
+        <div id="sign-up-pane" role="tabpanel" aria-labelledby="tab-sign-up" hidden>
+          <form id="signup-form" novalidate>
+            <div class="entry-field entry-labeled"><span class="field-title" data-copy="emailLabel"></span>
+              <div class="entry-box"><span data-icon="mail" aria-hidden="true"></span>
+                <input id="signup-email" name="email" type="email" maxlength="80" autocomplete="off" data-aria="emailLabel" required></div></div>
+            <fieldset class="choice signup-card">
+              <legend class="signup-legend"><span data-copy="voiceLabel"></span></legend>
+              <div class="choice-items signup-options">
+                <label><input class="sr-only" type="radio" name="voice" value="male" required><span data-icon="check" class="setup-check"></span><span data-copy="voiceMale"></span></label>
+                <label><input class="sr-only" type="radio" name="voice" value="female" required><span data-icon="check" class="setup-check"></span><span data-copy="voiceFemale"></span></label>
+              </div>
+            </fieldset>
+            <fieldset class="choice signup-card">
+              <legend class="signup-legend"><span data-copy="appLanguageLabel"></span></legend>
+              <div class="choice-items signup-options">
+                <label><input class="sr-only" type="radio" name="language" value="en" required><span data-icon="check" class="setup-check"></span><span>English</span></label>
+                <label><input class="sr-only" type="radio" name="language" value="ms" required><span data-icon="check" class="setup-check"></span><span>Bahasa Melayu</span></label>
+                <label><input class="sr-only" type="radio" name="language" value="zh" required><span data-icon="check" class="setup-check"></span><span>中文</span></label>
+              </div>
+            </fieldset>
+            <div class="entry-field entry-labeled"><span class="field-title" data-copy="passwordLabel"></span>
+              <div class="entry-box"><span data-icon="lock" aria-hidden="true"></span>
+                <input id="signup-password" name="password" type="password" maxlength="60" autocomplete="new-password" data-aria="passwordLabel" required></div></div>
+            <div class="entry-field entry-labeled"><span class="field-title" data-copy="confirmLabel"></span>
+              <div class="entry-box"><span data-icon="lock" aria-hidden="true"></span>
+                <input id="signup-confirm" name="confirm" type="password" maxlength="60" autocomplete="new-password" data-aria="confirmLabel" required
+                  aria-describedby="signup-confirm-note"></div>
+              <span class="form-hint signup-error" id="signup-confirm-note" role="status" hidden data-copy="passwordMismatch"></span></div>
+            <button class="primary" id="signup-submit" type="submit" data-copy="signUpButton"></button>
+            <p class="form-hint" data-copy="signUpNote"></p>
+          </form>
+        </div>
       </div>
     </section>
     <section id="setup" class="onboarding setup" aria-labelledby="setup-title" hidden>

@@ -145,6 +145,13 @@
     return contact;
   }
 
+  async function removeCaregiver() {
+    const current = await caregiver();
+    if (!current) return null;
+    await post('partner-delete', { partner: current.id });
+    return null;
+  }
+
   function pauseDemo() {
     if (!demoPaused) demoGeneration++;
     demoPaused = true;
@@ -504,7 +511,7 @@
   }
 
   window.MyWordsServices = {
-    backend: { session, suggest, consent, savedDetails, feedback, review, post, pauseDemo, logout, caregiver, saveCaregiver,
+    backend: { session, suggest, consent, savedDetails, feedback, review, post, pauseDemo, logout, caregiver, saveCaregiver, removeCaregiver,
       resumeDemo: () => { demoPaused = false; } },
     speech: { record, speechLanguage, supported: recordingSupported },
     localAudio: { chime, stopChime, speak, stopSpeech },

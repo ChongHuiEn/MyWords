@@ -216,8 +216,10 @@ button.talk-button:hover { background: color-mix(in srgb, var(--hero), #0a2114 1
 }
 .quick-button[data-tone="urgent"] .quick-icon { color: inherit; }
 .quick-button[data-tone="urgent"] .quick-label { line-height: 1.15; }
-.urgent-tile-hint { visibility: hidden; font-size: .73em; }
-.quick-button[data-tone="urgent"][aria-pressed="true"] .urgent-tile-hint { visibility: visible; }
+/* Take the hidden hint out of the layout so "Urgent help" sits centred;
+   it only occupies space when the tile is active. */
+.urgent-tile-hint { display: none; font-size: .73em; }
+.quick-button[data-tone="urgent"][aria-pressed="true"] .urgent-tile-hint { display: block; }
 .quick-icon {
   display: grid; place-items: center; color: var(--pandan-ink); width: 2.55rem; height: 2.55rem; flex: none;
 }
@@ -422,7 +424,9 @@ button.candidate-option:focus-visible { outline: 3px solid var(--focus); outline
   width: .75rem; height: .75rem;
 }
 .settings-session { margin-block-start: 1.25rem; padding-block-start: 1rem; border-block-start: 1px solid var(--line); }
-.log-out { color: var(--urgent-ink); background: var(--paper); border-color: var(--urgent-edge); transition-duration: 165ms; }
+/* "Person to call" sits outside the settings grid; give it the same panel gap. */
+#settings > .settings-panel:last-of-type { margin-block-start: 1rem; }
+.log-out, .secondary.log-out { display: inline-flex; justify-content: center; align-items: center; min-height: 3.25rem; padding: .55rem .83rem; border: 1px solid var(--urgent-edge); border-radius: .7rem; font-size: 1.01rem; font-weight: 720; color: var(--urgent-ink); background: var(--paper); transition-duration: 165ms; }
 .log-out:hover { color: var(--urgent-ink); background: var(--urgent-bg); border-color: var(--urgent-edge); }
 
 @media (max-width: 580px) {
