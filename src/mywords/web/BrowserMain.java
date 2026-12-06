@@ -57,8 +57,11 @@ public final class BrowserMain implements AutoCloseable {
         boolean ilmuAvailableInV1 = v1 && hybrid != BrowserApp.LOCAL_ONLY;
         BrowserSpeech.Transcriber asr = ilmuAvailableInV1 ? geminiSpeech(files) : null;
         if (v1) System.out.println("V1 Talk: " + (asr == null ? "Gemini ASR disabled" : "Gemini Configuration C armed for consented Talk"));
-        BrowserTts tts = new BrowserTts(ilmuAvailableInV1 && AIHelper.hasIlmuSpeechConfig()
-                ? ai::synthesizeSpeech : null);
+        boolean onlineVoice = ilmuAvailableInV1 && AIHelper.hasIlmuSpeechConfig();
+        BrowserTts tts = new BrowserTts(onlineVoice ? ai::synthesizeSpeech : null);
+        // Say which voice is used, so a teammate can see why sentences sound like the computer's own voice.
+        if (v1) System.out.println("V1 Voice: " + (onlineVoice ? "ILMU Malaysian voice ready"
+                : "ILMU voice off, using this computer's voices (check AI_ENDPOINT in config.txt and start with hybrid online)"));
         BrowserMain browser = start(Path.of(v1 ? "v1/index.html" : "MyWords.html"),
                 files, ai, port, online, hybrid, verifier, v1, asr, asr == null ? null : refinement(files), tts);
         Runtime.getRuntime().addShutdownHook(new Thread(browser::close));
@@ -222,8 +225,9 @@ public final class BrowserMain implements AutoCloseable {
         }
         String type = switch (path) {
             case "/", "/index.html" -> "text/html";
-            case "/styles.css", "/onboarding.css" -> "text/css";
-            case "/copy.js", "/services.js", "/playback.js", "/onboarding.js", "/app.js", "/recorder.js" -> "text/javascript";
+            case "/styles.css", "/onboarding.css", "/signup.css" -> "text/css";
+            case "/copy.js", "/services.js", "/playback.js", "/onboarding.js", "/app.js", "/recorder.js",
+                    "/signup.js" -> "text/javascript";
             default -> null;
         };
         if (type == null) {
