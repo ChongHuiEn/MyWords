@@ -7,6 +7,7 @@
     brand: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M8 10h8m-8 3h5"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="m9.3 3-.5 2.4-2 .9-2.1-1.1-2.1 3.7L4.3 11v2l-1.7 2.1 2.1 3.7 2.1-1.1 2 .9.5 2.4h5.4l.5-2.4 2-.9 2.1 1.1 2.1-3.7-1.7-2.1v-2l1.7-2.1-2.1-3.7-2.1 1.1-2-.9-.5-2.4Z"/>',
     home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+    phone: '<path d="M5 3h3l2 5-2.5 1.5a11 11 0 0 0 5 5L14 12l5 2v3a2 2 0 0 1-2 2A15 15 0 0 1 3 5a2 2 0 0 1 2-2"/>',
     mic: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/>',
     bell: '<path class="call-bell-body" d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8m-8 11a2 2 0 0 0 4 0"/>'
       + '<path class="call-bell-lines" stroke-width="1.35" d="M3.9 4.1A8 8 0 0 0 2.5 8M2.4 2.4A11 11 0 0 0 .4 8M20.1 4.1A8 8 0 0 1 21.5 8M21.6 2.4A11 11 0 0 1 23.6 8"/>',
@@ -207,7 +208,9 @@
       : hasResults ? 'choose' : result?.failed ? 'findingFailed' : state.retryCount ? 'noNewResults' : 'noMatches';
     const offlineExhausted = result?.assistance === 'offline' && !hasResults;
     const canRetry = result?.action !== 'clarify' && !offlineExhausted && state.retryCount < 2;
-    const hint = hasResults ? 'chooseHint' : result?.action !== 'clarify' ? 'tryHint' : '';
+    // No sentence found: never leave the communicator at a dead end (judge UX fix, Dec 2026).
+    const noSentence = !hasResults && result?.action !== 'clarify';
+    const hint = hasResults ? 'chooseHint' : noSentence ? 'noMatchesSayOwn' : '';
     const status = result?.retryFailed ? 'retryFailed' : result?.failed ? 'serverUnavailable'
       : result?.assistance === 'offline' && state.sharing === 'allowed' ? 'aiUnavailable' : '';
     const message = result?.message && result.action !== 'fallback' ? `<p class="status-text">${escape(result.message)}</p>` : '';
@@ -227,7 +230,8 @@
         ${state.candidates.map((_, index) => `<div class="candidate-slot" id="slot-${index}">${candidateCard(index)}</div>`).join('')}
       </div>` : ''}
       <div class="result-actions">
-        ${canRetry ? button('retry', 'reject-all', hasResults ? 'secondary' : 'primary', '', 'id="retry"') : ''}
+        ${noSentence ? button('sayOwnWords', 'speak-own', 'primary', 'speaker') : ''}
+        ${canRetry ? button('retry', 'reject-all', 'secondary', '', 'id="retry"') : ''}
         ${button('talkAgain', 'talk-again', 'secondary', 'mic')}
       </div>
       <div class="result-playback">
@@ -848,14 +852,14 @@
           <h2 id="profile-title" tabindex="-1" data-copy="personalization">${t('personalization')}</h2>
           ${choices('speechVoice', 'voicePreference', named(['male', 'female']))}
           <div>
-            <p id="ai-consent-note" class="form-hint" data-copy="aiConsentNote">${t('aiConsentNote')}</p>
             <label class="checkbox-label"><input type="checkbox" name="aiAssistance" id="ai-consent-control" aria-describedby="ai-consent-note"
               ${aiConsent === true ? 'checked' : ''}><span data-copy="aiAssistance">${t('aiAssistance')}</span></label>
+            <p id="ai-consent-note" class="form-hint" data-copy="aiConsentNote">${t('aiConsentNote')}</p>
           </div>
           <div id="tts-control">
-            <p id="tts-note" class="form-hint" data-copy="ttsSharing">${t('ttsSharing')}</p>
             <label class="checkbox-label"><input type="checkbox" name="onlineSpeech" aria-describedby="tts-note"
               ${onlineSpeechConsent === true ? 'checked' : ''}><span data-copy="ttsAllow">${t('ttsAllow')}</span></label>
+            <p id="tts-note" class="form-hint" data-copy="ttsSharing">${t('ttsSharing')}</p>
           </div>
           <div class="actions">${button('previewVoice', 'preview-voice', 'secondary', 'speaker', 'id="preview-voice"')}</div>
           <p id="preview-status" class="status-text" hidden></p>
@@ -868,6 +872,20 @@
           <p id="settings-data-status" class="status-text" hidden></p>
         </section>
       </div>
+      <section class="settings-panel" aria-labelledby="caregiver-title">
+        <h2 id="caregiver-title">${t('caregiverTitle')}</h2>
+        <p class="form-hint" id="caregiver-hint">${t('caregiverHint')}</p>
+        <form id="caregiver-form" class="caregiver-fields" aria-describedby="caregiver-hint">
+          <label class="field" for="caregiver-name">${t('caregiverName')}
+            <input id="caregiver-name" name="name" maxlength="60" autocomplete="off" required></label>
+          <label class="field" for="caregiver-phone">${t('caregiverPhone')}
+            <input id="caregiver-phone" name="phone" type="tel" inputmode="tel" maxlength="24" placeholder="012-345 6789" required></label>
+          <div class="actions"><button type="submit" class="primary">${t('caregiverSave')}</button>
+            <button type="button" class="secondary" id="caregiver-edit" hidden data-copy="caregiverEdit">${t('caregiverEdit')}</button>
+            <button type="button" class="log-out" id="caregiver-remove" hidden data-copy="caregiverRemove">${t('caregiverRemove')}</button></div>
+          <p id="caregiver-status" class="status-text" role="status" hidden></p>
+        </form>
+      </section>
       <div class="settings-session">${button('logOut', 'log-out', 'secondary log-out', 'logout', 'id="log-out"')}</div>`;
     updateVoicePreview();
     updateDataControls();
@@ -965,6 +983,7 @@
     if (state.route === next) return;
     const previous = state.route;
     state.route = next;
+    if (next === 'home') refreshCaregiver();
     const entering = next === 'welcome' || next === 'setup';
     if (entering) {
       stopTalkGuide();
@@ -1152,7 +1171,83 @@
     }
   };
 
+  function showPhoneButton(contact) {
+    const link = $('phone-call');
+    link.hidden = !contact;
+    if (!contact) return;
+    link.href = 'tel:' + contact.phone.replace(/[^0-9+]/g, '');
+    $('phone-call-label').textContent = `${t('phoneCall')} ${contact.name}`;
+    $('phone-call-number').textContent = contact.phone;
+  }
+
+  async function refreshCaregiver() {
+    try {
+      const contact = await backend.caregiver();
+      showPhoneButton(contact);
+      const hasContact = Boolean(contact);
+      const edit = $('caregiver-edit');
+      const remove = $('caregiver-remove');
+      if (edit) edit.hidden = !hasContact;
+      if (remove) remove.hidden = !hasContact;
+      if (state.route === 'settings' && $('caregiver-form') && contact) {
+        $('caregiver-name').value = contact.name;
+        $('caregiver-phone').value = contact.phone;
+      }
+    } catch {
+      // Without the Java server the chime still works; the phone button stays hidden.
+    }
+  }
+
+  async function removeCaregiver(confirming = false) {
+    const status = $('caregiver-status');
+    const remove = $('caregiver-remove');
+    if (!confirming) {
+      // First click: ask inside the page (no browser dialog).
+      remove.textContent = t('caregiverRemoveYes');
+      remove.dataset.confirming = 'true';
+      status.textContent = t('caregiverRemoveConfirm');
+      status.hidden = false;
+      return;
+    }
+    remove.disabled = true;
+    try {
+      await backend.removeCaregiver();
+      showPhoneButton(null);
+      $('caregiver-name').value = '';
+      $('caregiver-phone').value = '';
+      $('caregiver-edit').hidden = true;
+      remove.hidden = true;
+      status.textContent = t('caregiverCleared');
+    } catch (error) {
+      status.textContent = error.serverMessage || t('serverUnavailable');
+    } finally {
+      status.hidden = false;
+      remove.disabled = false;
+      remove.textContent = t('caregiverRemove');
+      delete remove.dataset.confirming;
+    }
+  }
+
+  async function saveCaregiver(form) {
+    const status = $('caregiver-status');
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      const contact = await backend.saveCaregiver(form.elements.name.value.trim(), form.elements.phone.value.trim());
+      showPhoneButton(contact);
+      $('caregiver-edit').hidden = !contact;
+      $('caregiver-remove').hidden = !contact;
+      status.textContent = t('caregiverSaved');
+    } catch (error) {
+      status.textContent = error.serverMessage || t('serverUnavailable');
+    } finally {
+      status.hidden = false;
+      submit.disabled = false;
+    }
+  }
+
   async function loadSettings() {
+    refreshCaregiver();
     const panel = $('profile-title');
     try {
       const [details, history] = await Promise.all([backend.savedDetails(), backend.feedback()]);
@@ -1212,9 +1307,23 @@
       generate();
     } else if (form.id === 'feedback-form') {
       finishFeedback(form);
+    } else if (form.id === 'caregiver-form') {
+      saveCaregiver(form);
     }
   });
   $('call').addEventListener('click', call);
+  // The settings panels are re-rendered with innerHTML, so listen on the
+  // document instead of the (disposable) buttons.
+  document.addEventListener('click', event => {
+    const target = event.target.closest('#caregiver-edit, #caregiver-remove');
+    if (!target) return;
+    if (target.id === 'caregiver-edit') {
+      $('caregiver-name').focus();
+      $('caregiver-status').hidden = true;
+    } else {
+      removeCaregiver(target.dataset.confirming === 'true');
+    }
+  });
   document.querySelector('.brand').addEventListener('click', event => {
     if (state.route !== 'home') return;
     event.preventDefault();
