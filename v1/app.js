@@ -1,1376 +1,801 @@
+// MyWords v17 interface: the little you, Talk/Type, Quick say, Emergency (up to 5 contacts), settings drawer.
+// Screens follow MyWords_UIUX_v17. All sentence making, speech and contacts go through services.js -> Java.
 (() => {
-  const copy = window.MyWordsCopy;
-  const { backend, speech, localAudio, localData, quickPhrase } = window.MyWordsServices;
-  const playback = window.MyWordsPlayback;
-  const $ = id => document.getElementById(id);
-  const paths = {
-    brand: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M8 10h8m-8 3h5"/>',
-    settings: '<circle cx="12" cy="12" r="3"/><path d="m9.3 3-.5 2.4-2 .9-2.1-1.1-2.1 3.7L4.3 11v2l-1.7 2.1 2.1 3.7 2.1-1.1 2 .9.5 2.4h5.4l.5-2.4 2-.9 2.1 1.1 2.1-3.7-1.7-2.1v-2l1.7-2.1-2.1-3.7-2.1 1.1-2-.9-.5-2.4Z"/>',
-    home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
-    phone: '<path d="M5 3h3l2 5-2.5 1.5a11 11 0 0 0 5 5L14 12l5 2v3a2 2 0 0 1-2 2A15 15 0 0 1 3 5a2 2 0 0 1 2-2"/>',
-    mic: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/>',
-    bell: '<path class="call-bell-body" d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8m-8 11a2 2 0 0 0 4 0"/>'
-      + '<path class="call-bell-lines" stroke-width="1.35" d="M3.9 4.1A8 8 0 0 0 2.5 8M2.4 2.4A11 11 0 0 0 .4 8M20.1 4.1A8 8 0 0 1 21.5 8M21.6 2.4A11 11 0 0 1 23.6 8"/>',
-    keyboard: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M6 9.5h.01m4 0h.01m4 0h.01m4 0h.01m-12 4h.01m4 0h4m4 0h.01"/>',
-    water: '<path d="M5 4h14l-1.6 15a1 1 0 0 1-1 .9H7.6a1 1 0 0 1-1-.9Z"/><path d="M6 10c2-1.6 4-1.6 6 0s4 1.6 6 0"/>',
-    hungry: '<path d="M3 12h18a9 9 0 0 1-18 0zm5 9h8M9 4c-2 2 2 3 0 5m6-5c-2 2 2 3 0 5"/>',
-    toilet: '<path d="M3.5 3.5h7v9h-7zm7 7h9a1 1 0 0 1 0 2h-9m9 0A6 6 0 0 1 14 18.5h-1v2.5H7l1.3-4.3a6 6 0 0 1-4.8-4.2M6 6h2"/>',
-    help: '<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7h-.5a6 6 0 0 1-4.4-2l-4.5-5a1.6 1.6 0 0 1 2.3-2.2L8 15"/>',
-    urgentHelp: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3.5h.01"/>',
-    pain: '<circle cx="9" cy="5" r="3"/><path d="M2.5 21v-3.5a6.5 6.5 0 0 1 11.6-4M6 21v-4m5 4v-3m8-8-2.5 4.5h4L18 19"/>',
-    yes: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
-    no: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>',
-    check: '<path d="m5 12 4.5 4.5L19 7"/>',
-    close: '<path d="m6 6 12 12m0-12L6 18"/>',
-    lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
-    logout: '<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m7-12 4 4-4 4m4-4H8"/>',
-    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
-    speaker: '<path d="M11 4 6 8H3v8h3l5 4zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
-    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>'
-  };
-  const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
-  const escape = value => String(value).replace(/[&<>"']/g, match => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[match]);
-  const languages = [['en', 'English'], ['ms', 'Bahasa Melayu'], ['zh', '中文']];
-  const warmNeeds = new Set(['hungry', 'help', 'pain']);
-  const bars = [18, 31, 51, 72, 42, 65, 112, 88, 52, 77, 48, 24, 36, 16];
-  const settings = localData.preferences();
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let callNoticeTimer;
-  let hasSavedDetails = false;
-  let demoPaused = localData.demoPaused();
-  let remembered = 0;
-  let aiConsent = localData.aiConsent();
-  let onlineSpeechConsent = localData.speechConsent();
-  const transient = [];
-  const state = {
-    route: '', mode: 'idle', words: '', composerHint: '', candidates: [], rejections: [], selected: -1, final: null,
-    feedback: null, quick: '', audio: null, call: '', callRun: 0, voice: null, voiceRun: 0,
-    search: null, result: null, sharing: aiConsent === true ? 'allowed' : 'offline', transcript: null, retryCount: 0, talkGuide: false
-  };
-  const t = key => copy.translate(key, settings.language);
-  const lang = language => copy.locales[language] || copy.locales.en;
-  const text = id => $(id)?.value.trim() || '';
-  const button = (key, action, style = 'secondary', glyph = '', extra = '') =>
-    `<button type="button" class="${style}" data-action="${action}" ${extra}>${glyph ? icon(glyph) : ''}<span data-copy="${key}">${t(key)}</span></button>`;
+/* ================= words shown on screen (EN / BM / 中文) ================= */
+const T={
+en:{meetH:["Hi, I'm the little you.","Say a few words. I'll finish the sentence.","Need help? One tap.","Now make me look like you."],meetP:["When words get stuck, I help you say what you mean.","Talk or type, even mixed English, BM and Chinese. Then I say it out loud for you.","Press Emergency and I call your main person straight away. Nothing else to press.","You can change this any time from the menu."],demoWords:["Boboi","birthday","call"],callingWho:n=>`Calling ${n}…`,meet:["Hi! I'm the little you.","When words get stuck, talk or type a few. I'll turn them into a full sentence and say it for you.","First, make me look like you!"],thatsMe:"That's me!",skin:"Skin",hairL:"Hair",colour:"Colour",glassesL:"Glasses",hairs:["Short","Long","Bun","Tudung","A little"],no:"No",yes:"Yes",changeLook:"Change how I look",skip:"Skip",ofN:(a,b)=>`${a} of ${b}`,next:"Next",getStarted:"Get started",haveAccount:"I already have an account",replay:"Show the introduction again",
+ i1h:"The words are still there. They just get stuck.",i1p:"After a stroke, many people know exactly what they mean but can't find the words. MyWords helps you say it.",
+ i2h:"A few words become a full sentence.",i2p:"Talk or type what you can, even mixed English, BM and Chinese. Pick the sentence you mean and MyWords says it out loud.",i2w2:"birthday",i2w3:"call",i2s:"I want to call Boboi to say happy birthday.",
+ i3h:"Help is one tap away.",i3p:"The red Emergency button calls the person you trust most. It works without internet.",hello:"Hi, <b>Mei</b>",online:"Online",homeTitle:"What do you want to say?",homeSub:"Talk or type a few words. Short is fine.",
+ talk:"Talk",talkSub:"Say a few words",type:"Type",typeSub:"Write a few words",startHere:"Start with either one",
+ emergency:"Emergency",emCalls:n=>`One tap calls ${n.split(' · ')[0]}`,recent:"Said recently",
+ listenTitle:"I'm listening…",listenSub:"Say a few words, then tap Done.",heardPh:"Your words will show here",done:"Done",cancel:"Cancel",back:"Back",
+ typeTitle:"Type a few words",typeHint:"Spelling does not need to be right.",typePh:"e.g. Boboi birthday call",yourWords:"Tap to add your words:",make:"Make sentences",
+ chooseTitle:"Which one did you mean?",chooseSub:"Tap one and MyWords will say it out loud.",asIs:"Say my words as they are",tryAgain:"None of these, try again",
+ speaking:"Saying it out loud…",said:"Said ✓",repeat:"Say again",wrong:"Not right",finish:"Done",
+ phrasesTitle:"Ready sentences",phrasesSub:"Tap to say. Works without internet.",savedGroup:"Saved by you",everydayGroup:"Everyday",
+ wordsTitle:"My words",wordsSub:"Names and words only you use. MyWords will understand them in your sentences.",addWord:"Add a word",wordPh:"Word, e.g. Boboi",meaningPh:"Means, e.g. my youngest son",save:"Save word",wordSaved:"Word saved",
+ emTitle:"Emergency contacts",emSub:"Pressing Emergency calls your main contact straight away. Up to 5 people.",orCall:"Or call someone else",mainTag:"Main contact",callNow:n=>`Call ${n} now`,others:"Other contacts",call:"Call",makeMain:"Make main",
+ addContact:n=>`Add a contact (${n} of 5)`,full:"5 of 5 contacts",chime:"Play a loud sound",chimeSub:"To get the attention of someone nearby",chimed:"Sound played",calling:"Calling…",endCall:"End call",
+ tSay:"Say",tPhrases:"Sentences",tWords:"My words",tSos:"Emergency",
+ settings:"Settings",signedIn:"Demo account",logout:"Log out",language:"Language",voice:"Voice",female:"Female",male:"Male",textSize:"Text size",normal:"Normal",large:"Large",larger:"Larger",
+ aiTitle:"Sentence suggestions",aiOn:"On. Your words are sent to ILMU, a Malaysian AI, to make sentences.",aiOff:"Off. Only your saved sentences are used.",manageContacts:"Emergency contacts",
+ privacy:"Student demo. Use made-up names only. All data is deleted at the end of December 2026.",
+ heard:["Boboi","…","birthday","…","call"],
+ recentList:["I want some kopi O, less sugar.","My left leg hurts more today."],
+ saved:["Boboi is my youngest son.","I want some kopi O, less sugar.","Please speak slowly. I understand you."],
+ everyday:["I'm thirsty.","I need to go to the toilet.","I'm in pain. Please help me.","I'm tired. I want to rest.","Thank you."]},
+ms:{meetH:["Hai, saya si kecil anda.","Sebut sedikit. Saya habiskan ayatnya.","Perlu bantuan? Satu tekan.","Sekarang, buat saya nampak macam anda."],meetP:["Bila perkataan tersekat, saya bantu anda sebut apa yang anda maksudkan.","Cakap atau taip, campur English, BM dan Cina pun boleh. Kemudian saya sebutkan dengan kuat.","Tekan Kecemasan dan saya terus telefon orang utama anda. Tiada butang lain.","Anda boleh tukar bila-bila masa dari menu."],demoWords:["Boboi","hari jadi","telefon"],callingWho:n=>`Menelefon ${n}…`,meet:["Hai! Saya si kecil anda.","Bila perkataan tersekat, cakap atau taip sedikit. Saya jadikan ayat penuh dan sebutkan untuk anda.","Mula-mula, buat saya nampak macam anda!"],thatsMe:"Itulah saya!",skin:"Kulit",hairL:"Rambut",colour:"Warna",glassesL:"Cermin mata",hairs:["Pendek","Panjang","Sanggul","Tudung","Sedikit"],no:"Tidak",yes:"Ya",changeLook:"Tukar rupa saya",skip:"Langkau",ofN:(a,b)=>`${a} daripada ${b}`,next:"Seterusnya",getStarted:"Mula",haveAccount:"Saya sudah ada akaun",replay:"Tunjuk pengenalan semula",
+ i1h:"Perkataan masih ada. Cuma tersekat.",i1p:"Selepas strok, ramai orang tahu apa yang mereka maksudkan tetapi tak dapat cari perkataannya. MyWords bantu anda menyebutnya.",
+ i2h:"Beberapa perkataan jadi ayat penuh.",i2p:"Cakap atau taip apa yang anda boleh, campur English, BM dan Cina pun boleh. Pilih ayat yang anda maksudkan dan MyWords akan sebutkannya.",i2w2:"hari jadi",i2w3:"telefon",i2s:"Saya nak telefon Boboi untuk ucap selamat hari jadi.",
+ i3h:"Bantuan hanya satu tekan.",i3p:"Butang merah Kecemasan menelefon orang yang paling anda percaya. Boleh guna tanpa internet.",hello:"Hai, <b>Mei</b>",online:"Dalam talian",homeTitle:"Apa yang anda mahu cakap?",homeSub:"Cakap atau taip beberapa perkataan. Pendek pun tak apa.",
+ talk:"Cakap",talkSub:"Sebut beberapa perkataan",type:"Taip",typeSub:"Tulis beberapa perkataan",startHere:"Mula dengan salah satu",
+ emergency:"Kecemasan",emCalls:n=>`Satu tekan, terus telefon ${n.split(' · ')[0]}`,recent:"Baru disebut",
+ listenTitle:"Saya sedang dengar…",listenSub:"Sebut beberapa perkataan, kemudian tekan Siap.",heardPh:"Perkataan anda akan muncul di sini",done:"Siap",cancel:"Batal",back:"Kembali",
+ typeTitle:"Taip beberapa perkataan",typeHint:"Ejaan tak perlu betul.",typePh:"cth. Boboi hari jadi telefon",yourWords:"Tekan untuk tambah perkataan anda:",make:"Buat ayat",
+ chooseTitle:"Yang mana maksud anda?",chooseSub:"Tekan satu dan MyWords akan sebut dengan kuat.",asIs:"Sebut perkataan saya seperti asal",tryAgain:"Bukan semua ini, cuba lagi",
+ speaking:"Sedang menyebut…",said:"Sudah disebut ✓",repeat:"Sebut lagi",wrong:"Bukan ini",finish:"Siap",
+ phrasesTitle:"Ayat sedia",phrasesSub:"Tekan untuk sebut. Boleh guna tanpa internet.",savedGroup:"Disimpan oleh anda",everydayGroup:"Harian",
+ wordsTitle:"Perkataan saya",wordsSub:"Nama dan perkataan yang hanya anda guna. MyWords akan faham dalam ayat anda.",addWord:"Tambah perkataan",wordPh:"Perkataan, cth. Boboi",meaningPh:"Maksud, cth. anak bongsu saya",save:"Simpan",wordSaved:"Perkataan disimpan",
+ emTitle:"Orang untuk kecemasan",emSub:"Tekan Kecemasan dan orang utama anda terus ditelefon. Sehingga 5 orang.",orCall:"Atau telefon orang lain",mainTag:"Orang utama",callNow:n=>`Telefon ${n} sekarang`,others:"Orang lain",call:"Telefon",makeMain:"Jadikan utama",
+ addContact:n=>`Tambah orang (${n} daripada 5)`,full:"5 daripada 5 orang",chime:"Mainkan bunyi kuat",chimeSub:"Untuk menarik perhatian orang berdekatan",chimed:"Bunyi dimainkan",calling:"Memanggil…",endCall:"Tamat panggilan",
+ tSay:"Cakap",tPhrases:"Ayat",tWords:"Perkataan",tSos:"Kecemasan",
+ settings:"Tetapan",signedIn:"Akaun demo",logout:"Log keluar",language:"Bahasa",voice:"Suara",female:"Perempuan",male:"Lelaki",textSize:"Saiz tulisan",normal:"Biasa",large:"Besar",larger:"Lebih besar",
+ aiTitle:"Cadangan ayat",aiOn:"Hidup. Perkataan anda dihantar ke ILMU, AI Malaysia, untuk membuat ayat.",aiOff:"Mati. Hanya ayat yang disimpan digunakan.",manageContacts:"Orang untuk kecemasan",
+ privacy:"Demo pelajar. Guna nama rekaan sahaja. Semua data dipadam pada akhir Disember 2026.",
+ heard:["Boboi","…","hari jadi","…","telefon"],
+ recentList:["Saya nak kopi O, kurang manis.","Kaki kiri saya lebih sakit hari ini."],
+ saved:["Boboi ialah anak bongsu saya.","Saya nak kopi O, kurang manis.","Tolong cakap perlahan. Saya faham."],
+ everyday:["Saya dahaga.","Saya perlu ke tandas.","Saya sakit. Tolong saya.","Saya penat. Saya nak rehat.","Terima kasih."]},
+zh:{meetH:["嗨，我是小小的你。","说几个字，我帮你把话说完。","需要帮忙？按一下就好。","现在，把我打扮成你吧。"],meetP:["话卡住的时候，我帮你把想说的说出来。","说话或打字都可以，英文、马来文、中文混着也行。然后我帮你大声念出来。","按「紧急求助」，我马上打给你最重要的人，不用再按别的。","之后随时可以在菜单里改。"],demoWords:["Boboi","生日","电话"],callingWho:n=>`正在打给 ${n}…`,meet:["嗨！我是小小的你。","话卡住的时候，说几个字或打几个字，我帮你变成完整的一句话，再帮你说出来。","先把我打扮成你的样子吧！"],thatsMe:"这就是我！",skin:"肤色",hairL:"发型",colour:"颜色",glassesL:"眼镜",hairs:["短发","长发","发髻","头巾","少少头发"],no:"不戴",yes:"戴",changeLook:"换我的样子",skip:"跳过",ofN:(a,b)=>`第 ${a} / ${b} 页`,next:"下一步",getStarted:"开始使用",haveAccount:"我已经有帐号",replay:"重看介绍",
+ i1h:"话都在心里，只是说不出来。",i1p:"中风后，很多人很清楚自己想说什么，却找不到那个词。MyWords 帮你把话说出来。",
+ i2h:"几个字，变成一句完整的话。",i2p:"说或打你想到的字，英文、马来文、中文混着也可以。选出你想说的那一句，MyWords 帮你念出来。",i2w2:"生日",i2w3:"电话",i2s:"我想打电话给 Boboi，祝他生日快乐。",
+ i3h:"求助，只要按一下。",i3p:"红色的「紧急求助」按钮会打给你最信任的人，没网络也可以用。",hello:"你好，<b>Mei</b>",online:"在线",homeTitle:"你想说什么？",homeSub:"说话或打字都可以，几个字就好。",
+ talk:"说话",talkSub:"说几个字",type:"打字",typeSub:"写几个字",startHere:"选一个开始",
+ emergency:"紧急求助",emCalls:n=>`按一下就打给 ${n.split(' · ')[0]}`,recent:"最近说过",
+ listenTitle:"我在听…",listenSub:"说几个字，然后按「说完了」。",heardPh:"你说的字会出现在这里",done:"说完了",cancel:"取消",back:"返回",
+ typeTitle:"打几个字",typeHint:"写错字也没关系。",typePh:"例如：Boboi 生日 电话",yourWords:"按一下加入你的词：",make:"帮我组成句子",
+ chooseTitle:"你是想说哪一句？",chooseSub:"按一下，MyWords 会帮你念出来。",asIs:"直接念我写的字",tryAgain:"都不对，重新来",
+ speaking:"正在念出来…",said:"已经念好 ✓",repeat:"再念一次",wrong:"不对",finish:"完成",
+ phrasesTitle:"现成的句子",phrasesSub:"按一下就念出来，没网络也可以用。",savedGroup:"你存的",everydayGroup:"日常",
+ wordsTitle:"我的词",wordsSub:"只有你会用的名字和说法，MyWords 会在句子里看懂它们。",addWord:"加一个词",wordPh:"词，例如 Boboi",meaningPh:"意思，例如 我最小的儿子",save:"保存",wordSaved:"已保存",
+ emTitle:"紧急联系人",emSub:"一按「紧急求助」就会直接打给主要联系人。最多 5 位。",orCall:"或者打给其他人",mainTag:"主要联系人",callNow:n=>`现在打给 ${n}`,others:"其他联系人",call:"打电话",makeMain:"设为主要",
+ addContact:n=>`加联系人（${n}/5）`,full:"已满 5 位联系人",chime:"播放大声提示音",chimeSub:"提醒附近的人过来",chimed:"已播放提示音",calling:"正在打电话…",endCall:"挂断",
+ tSay:"说话",tPhrases:"句子",tWords:"我的词",tSos:"紧急",
+ settings:"设置",signedIn:"演示帐号",logout:"登出",language:"语言",voice:"声音",female:"女声",male:"男声",textSize:"字体大小",normal:"一般",large:"大",larger:"更大",
+ aiTitle:"句子建议",aiOn:"开着。你的字会传给马来西亚 AI「ILMU」来组成句子。",aiOff:"关着。只用你存好的句子。",manageContacts:"紧急联系人",
+ privacy:"学生演示版。请只用虚构的名字。所有资料会在 2026 年 12 月底删除。",
+ heard:["Boboi","…","生日","…","电话"],
+ recentList:["我要一杯咖啡乌，少糖。","我的左脚今天比较痛。"],
+ saved:["Boboi 是我最小的儿子。","我要一杯咖啡乌，少糖。","请说慢一点，我听得懂。"],
+ everyday:["我口渴。","我要去厕所。","我很痛，请帮我。","我累了，想休息。","谢谢你。"]}};
+Object.assign(T.en,{
+ typeInstead:"Type instead",quick:["water","toilet","pain","home","doctor","tired"],
+ speakIn:"Speak in",saveIt:"⭐ Save",savedOk:"Saved to your sentences",deleted:"Deleted",del:"Delete",
+ aiOffNote:"Sentence suggestions are off, so these come from your saved sentences.",offlineNote:"No internet. Showing your saved sentences.",
+ cancelHint:"Pressed by mistake? Tap Cancel.",speakingFor:"MyWords is speaking for you:",
+ emMsg:"Hello, this is Mei. I had a stroke and can't speak well. I need help now. I am at home, 12 Jalan Melati, Petaling Jaya.",
+ smsSent:n=>`📍 Your location was sent to ${n} by SMS`,noAnswer:n=>`No answer? Call ${n}`,e999:"Call 999 (ambulance, police)",
+ skinNames:["Light","Medium","Tan","Dark"],colourNames:["Black","Brown","Grey","Maroon","Teal"]});
+Object.assign(T.ms,{
+ typeInstead:"Taip saja",quick:["air","tandas","sakit","rumah","doktor","penat"],
+ speakIn:"Sebut dalam",saveIt:"⭐ Simpan",savedOk:"Disimpan dalam ayat anda",deleted:"Dipadam",del:"Padam",
+ aiOffNote:"Cadangan ayat dimatikan, jadi ini daripada ayat yang anda simpan.",offlineNote:"Tiada internet. Menunjukkan ayat yang anda simpan.",
+ cancelHint:"Tertekan tak sengaja? Tekan Batal.",speakingFor:"MyWords sedang bercakap untuk anda:",
+ emMsg:"Helo, ini Mei. Saya kena strok dan susah bercakap. Saya perlukan bantuan sekarang. Saya di rumah, 12 Jalan Melati, Petaling Jaya.",
+ smsSent:n=>`📍 Lokasi anda dihantar kepada ${n} melalui SMS`,noAnswer:n=>`Tiada jawapan? Telefon ${n}`,e999:"Telefon 999 (ambulans, polis)",
+ skinNames:["Cerah","Sederhana","Sawo matang","Gelap"],colourNames:["Hitam","Perang","Kelabu","Merah tua","Biru hijau"]});
+Object.assign(T.zh,{
+ typeInstead:"改用打字",quick:["水","厕所","痛","回家","医生","累"],
+ speakIn:"用这个语言说",saveIt:"⭐ 保存",savedOk:"已存到你的句子",deleted:"已删除",del:"删除",
+ aiOffNote:"句子建议已关，这些来自你存的句子。",offlineNote:"没有网络，先显示你存的句子。",
+ cancelHint:"按错了？按「取消」。",speakingFor:"MyWords 正在帮你说：",
+ emMsg:"你好，我是 Mei。我中风了，说话不方便。我现在需要帮忙。我在家，地址是 Petaling Jaya, Jalan Melati 12 号。",
+ smsSent:n=>`📍 已用短信把你的位置发给 ${n}`,noAnswer:n=>`没人接？打给 ${n}`,e999:"打 999（救护车、警察）",
+ skinNames:["白皙","中等","小麦色","深色"],colourNames:["黑色","棕色","灰色","酒红","青色"]});
+T.en.meetP[2]="Press Emergency. After 3 seconds I call your main person and tell them you need help.";
+T.ms.meetP[2]="Tekan Kecemasan. Selepas 3 saat saya telefon orang utama anda dan beritahu mereka anda perlukan bantuan.";
+T.zh.meetP[2]="按「紧急求助」，3 秒后我会打给你最重要的人，并帮你告诉他们你需要帮忙。";
+T.en.emSub="Emergency calls your main contact after a 3-second countdown, and MyWords tells them you need help. Up to 5 people.";
+T.ms.emSub="Selepas kiraan 3 saat, Kecemasan menelefon orang utama anda dan MyWords beritahu mereka anda perlukan bantuan. Sehingga 5 orang.";
+T.zh.emSub="按「紧急求助」倒数 3 秒后会打给主要联系人，MyWords 会帮你说你需要帮忙。最多 5 位。";
+T.en.meetH.splice(3,0,"First, tell me about you.");T.en.meetP.splice(3,0,"So I can say your name when I speak for you.");
+T.ms.meetH.splice(3,0,"Mula-mula, beritahu saya tentang anda.");T.ms.meetP.splice(3,0,"Supaya saya boleh sebut nama anda bila bercakap untuk anda.");
+T.zh.meetH.splice(3,0,"先告诉我你是谁。");T.zh.meetP.splice(3,0,"这样我帮你说话时，可以说出你的名字。");
+Object.assign(T.en,{yourName:"Your name",namePh:"e.g. Mei",genderL:"I am",genders:["Male","Female"],
+ consent:"I agree that MyWords can save my name, my words and my emergency contacts, send the words I type or say to ILMU (a Malaysian AI) to make sentences, and share my location with my emergency contacts when I press Emergency. Student demo: all data is deleted at the end of December 2026.",
+ needInfo:"Enter your name, choose one, and tick the box to continue."});
+Object.assign(T.ms,{yourName:"Nama anda",namePh:"cth. Mei",genderL:"Saya",genders:["Lelaki","Perempuan"],
+ consent:"Saya bersetuju MyWords menyimpan nama, perkataan dan orang untuk kecemasan saya, menghantar perkataan yang saya taip atau sebut ke ILMU (AI Malaysia) untuk membuat ayat, dan berkongsi lokasi saya dengan orang untuk kecemasan bila saya tekan Kecemasan. Demo pelajar: semua data dipadam pada akhir Disember 2026.",
+ needInfo:"Masukkan nama, pilih satu, dan tandakan kotak untuk teruskan."});
+Object.assign(T.zh,{yourName:"你的名字",namePh:"例如：Mei",genderL:"性别",genders:["男","女"],
+ consent:"我同意 MyWords 保存我的名字、我的词和紧急联系人；把我打的字或说的话传给马来西亚 AI「ILMU」来组成句子；在我按「紧急求助」时，把我的位置发给紧急联系人。学生演示版：所有资料会在 2026 年 12 月底删除。",
+ needInfo:"请填名字、选性别，并勾选同意，才能继续。"});
+Object.assign(T.en,{quickTitle:"Quick say",mySent:"My sentences",everydayShort:["Thirsty","Toilet","Pain","Tired","Thank you"]});
+Object.assign(T.ms,{quickTitle:"Sebut cepat",mySent:"Ayat saya",everydayShort:["Dahaga","Tandas","Sakit","Penat","Terima kasih"]});
+Object.assign(T.zh,{quickTitle:"快速说",mySent:"我的句子",everydayShort:["口渴","厕所","痛","累","谢谢"]});
+T.en.homeHi=n=>`Hi ${n}! What do you want to say?`;
+T.ms.homeHi=n=>`Hai ${n}! Apa yang anda mahu cakap?`;
+T.zh.homeHi=n=>`${n}，你好！你想说什么？`;
 
-  function announce(message) {
-    $('notice').textContent = message;
+/* ---------- wording for the live app (real backend, honest about what happens) ---------- */
+Object.assign(T.en,{
+ wordsSub:"Names and words only you use. They show up as quick words when you type.",
+ consent:"I agree that MyWords can save my name and my emergency contacts on this demo, send the words I type to ILMU (a Malaysian AI) and my voice to Google Gemini to make sentences, and play sentences with an online voice. Student demo: use made-up names only. All data is deleted at the end of December 2026.",
+ emSub:"Emergency counts down 3 seconds, then opens your phone to call your main contact. MyWords shows and can say out loud what you need. Up to 5 people.",
+ i3p:"The red Emergency button calls the person you trust most.",
+ privacy:"Student demo. Use made-up names only. All data is deleted at the end of December 2026.",
+ aiOn:"On. Your words go to ILMU (and your voice to Google Gemini) to make sentences.",aiOff:"Off. Only saved and ready sentences are used. Talk is off.",
+ ttsTitle:"Natural Malaysian voice",ttsOn:"On. The sentence you choose is sent to ILMU to be read aloud.",ttsOff:"Off. Your phone's own voice reads it.",
+ listenTitle:"I'm listening…",listenSub:"Say a few words, then tap Done.",startingMic:"Getting the microphone ready…",processing:"Working out your words…",
+ emMsg:"Hello, this is Mei. I had a stroke and can't speak well. I need help now.",
+ sayAloud:"🔊 Say it out loud",sendSms:"✉️ Send as a text",noContacts:"Add the person to call first.",
+ noMain:"No emergency contact yet",addFirst:"Add the person you trust most. Emergency will call them.",
+ addContactTitle:"Add a contact",cNamePh:"Name, e.g. Lin",cRolePh:"Who, e.g. Daughter",remove:"Remove",removeSure:"Tap again to remove",callShort:"Call",
+ finding:"Finding sentences…",noMatches:"No sentence found. You can say your own words.",
+ serverUnavailable:"MyWords could not reach its service. Your own words and Quick say still work.",
+ talkNeedsAi:"Talk needs Sentence suggestions on (menu). You can type instead.",
+ savedEmpty:"Nothing saved yet. Tap ⭐ Save after MyWords speaks.",recentEmpty:"Nothing said yet.",
+ sourceAi:"AI suggestion",sourceSaved:"Your sentence",sourceLocal:"Ready sentence",
+ noMoreRetry:"No more new ideas. Try different words.",newLang:"Making sentences in this language…",
+ contactSaved:"Contact saved",aiDownNote:"AI suggestions are not available right now. These are ready and saved sentences.",contactRemoved:"Contact removed"});
+Object.assign(T.ms,{
+ wordsSub:"Nama dan perkataan yang hanya anda guna. Ia muncul sebagai perkataan pantas bila anda menaip.",
+ consent:"Saya bersetuju MyWords menyimpan nama dan orang untuk kecemasan saya dalam demo ini, menghantar perkataan yang saya taip ke ILMU (AI Malaysia) dan suara saya ke Google Gemini untuk membuat ayat, serta membaca ayat dengan suara dalam talian. Demo pelajar: guna nama rekaan sahaja. Semua data dipadam pada akhir Disember 2026.",
+ emSub:"Kecemasan mengira 3 saat, kemudian membuka telefon untuk memanggil orang utama anda. MyWords menunjukkan dan boleh menyebut apa yang anda perlukan. Sehingga 5 orang.",
+ i3p:"Butang merah Kecemasan menelefon orang yang paling anda percaya.",
+ aiOn:"Hidup. Perkataan anda dihantar ke ILMU (dan suara ke Google Gemini) untuk membuat ayat.",aiOff:"Mati. Hanya ayat simpanan dan ayat sedia digunakan. Cakap dimatikan.",
+ ttsTitle:"Suara Malaysia semula jadi",ttsOn:"Hidup. Ayat yang anda pilih dihantar ke ILMU untuk dibacakan.",ttsOff:"Mati. Suara telefon anda yang membaca.",
+ startingMic:"Menyediakan mikrofon…",processing:"Sedang memahami perkataan anda…",
+ emMsg:"Helo, ini Mei. Saya kena strok dan susah bercakap. Saya perlukan bantuan sekarang.",
+ sayAloud:"🔊 Sebut dengan kuat",sendSms:"✉️ Hantar SMS",noContacts:"Tambah orang untuk dihubungi dahulu.",
+ noMain:"Belum ada orang untuk kecemasan",addFirst:"Tambah orang yang paling anda percaya. Kecemasan akan menelefon mereka.",
+ addContactTitle:"Tambah orang",cNamePh:"Nama, cth. Lin",cRolePh:"Siapa, cth. Anak perempuan",remove:"Padam",removeSure:"Tekan lagi untuk padam",callShort:"Telefon",
+ finding:"Sedang mencari ayat…",noMatches:"Tiada ayat dijumpai. Anda boleh sebut perkataan sendiri.",
+ serverUnavailable:"MyWords tidak dapat menghubungi perkhidmatannya. Perkataan sendiri dan Sebut cepat masih boleh digunakan.",
+ talkNeedsAi:"Cakap perlukan Cadangan ayat dihidupkan (menu). Anda boleh menaip.",
+ savedEmpty:"Belum ada yang disimpan. Tekan ⭐ Simpan selepas MyWords bercakap.",recentEmpty:"Belum ada yang disebut.",
+ sourceAi:"Cadangan AI",sourceSaved:"Ayat anda",sourceLocal:"Ayat sedia",
+ noMoreRetry:"Tiada idea baharu. Cuba perkataan lain.",newLang:"Membuat ayat dalam bahasa ini…",
+ contactSaved:"Orang disimpan",aiDownNote:"Cadangan AI tiada buat masa ini. Ini ayat sedia dan ayat simpanan.",contactRemoved:"Orang dipadam"});
+Object.assign(T.zh,{
+ wordsSub:"只有你会用的名字和说法。打字时会变成快捷词，按一下就能加进去。",
+ consent:"我同意 MyWords 在这个演示里保存我的名字和紧急联系人；把我打的字传给马来西亚 AI「ILMU」、把我的声音传给 Google Gemini 来组成句子；并用在线声音念出句子。学生演示版：请只用虚构的名字。所有资料会在 2026 年 12 月底删除。",
+ emSub:"按「紧急求助」倒数 3 秒后，会打开手机拨号给主要联系人。MyWords 会显示并可以大声说出你需要帮忙。最多 5 位。",
+ i3p:"红色的「紧急求助」按钮会打给你最信任的人。",
+ aiOn:"开着。你的字会传给 ILMU（声音传给 Google Gemini）来组成句子。",aiOff:"关着。只用存好的句子和现成句子，「说话」暂停。",
+ ttsTitle:"自然的马来西亚声音",ttsOn:"开着。你选的句子会传给 ILMU 念出来。",ttsOff:"关着。用手机自己的声音念。",
+ startingMic:"正在准备麦克风…",processing:"正在听懂你说的话…",
+ emMsg:"你好，我是 Mei。我中风了，说话不方便。我现在需要帮忙。",
+ sayAloud:"🔊 大声说出来",sendSms:"✉️ 发短信",noContacts:"请先加一位紧急联系人。",
+ noMain:"还没有紧急联系人",addFirst:"加上你最信任的人，「紧急求助」会打给他们。",
+ addContactTitle:"加联系人",cNamePh:"名字，例如 阿琳",cRolePh:"关系，例如 女儿",remove:"删除",removeSure:"再按一次确认删除",callShort:"打电话",
+ finding:"正在找句子…",noMatches:"找不到句子，你可以直接说自己的话。",
+ serverUnavailable:"MyWords 连不上服务。你自己的话和「快速说」仍然可以用。",
+ talkNeedsAi:"「说话」需要先在菜单打开「句子建议」。你可以先打字。",
+ savedEmpty:"还没有存句子。MyWords 说完后按 ⭐ 保存。",recentEmpty:"还没有说过。",
+ sourceAi:"AI 建议",sourceSaved:"你的句子",sourceLocal:"现成句子",
+ noMoreRetry:"没有新的想法了，换几个字试试。",newLang:"正在用这个语言组成句子…",
+ contactSaved:"已保存联系人",aiDownNote:"AI 建议暂时不能用，这些是现成和你存的句子。",contactRemoved:"已删除联系人"});
+T.en.meetP[2]="Press Emergency. After 3 seconds I call your main person and show them you need help.";
+T.ms.meetP[2]="Tekan Kecemasan. Selepas 3 saat saya telefon orang utama anda dan tunjukkan anda perlukan bantuan.";
+T.zh.meetP[2]="按「紧急求助」，3 秒后我会打给你最重要的人，并帮你说你需要帮忙。";
+
+/* ================================================================
+   Live app: the v17 screens wired to the Java backend
+   (services.js = suggestions, voice, consent, contacts; playback.js = read aloud)
+   ================================================================ */
+const { backend, speech, localData } = window.MyWordsServices;
+const playback = window.MyWordsPlayback;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SIZES = { regular: '1', large: '1.15', largest: '1.3' };
+const SIZE_OF = { '1': 'regular', '1.15': 'large', '1.3': 'largest' };
+
+/* ---------- saved on this device ---------- */
+const store = {
+  get(name, fallback) { try { const v = JSON.parse(localStorage.getItem('mywords-v1:' + name)); return v ?? fallback; } catch { return fallback; } },
+  set(name, value) { return localData.write(name, value); }
+};
+const settings = localData.preferences();           // language, suggestionLanguage, size, theme, speechVoice
+let lang = settings.language;
+let voice = settings.speechVoice === 'female' ? 'f' : 'm';
+let me = store.get('me', {});                         // { name, gender, look, introDone }
+let aiConsent = localData.aiConsent();
+let ttsConsent = localData.speechConsent();
+let savedExtra = store.get('saved', []);
+let recentSaid = store.get('recent', []);
+let dict = store.get('dict', null) || [
+  { w: 'Boboi', m: 'my youngest son' }, { w: 'kopi O', m: 'black coffee with sugar' }, { w: 'Ah Ma', m: 'my grandmother' }];
+let contacts = [];                                    // [{id,name,role,phone,category}] main contact first
+let sessionPartner = '';                              // partner the suggestions are made for; never deleted
+
+const t = k => T[lang][k];
+const uName = () => me.name || 'Mei';
+const emText = () => t('emMsg').replace('Mei', uName());
+const saveMe = () => store.set('me', me);
+function savePrefs() {
+  settings.language = lang;
+  settings.speechVoice = voice === 'f' ? 'female' : 'male';
+  store.set('preferences', settings);
+}
+
+/* ---------- the little you ---------- */
+const SKINS = ["#F7D7BF", "#E9B48E", "#C68863", "#8D5A3B"], COLOURS = ["#1E1A17", "#5A3A22", "#A7A7A7", "#8C2F39", "#2D6E7E"], HAIRS = ["short", "long", "bun", "tudung", "little"];
+let look = Object.assign({ skin: SKINS[1], hair: "bun", color: COLOURS[0], glasses: true }, me.look || {});
+function avatarSVG(L) {
+  const sk = L.skin, hc = L.color, tud = L.hair === "tudung", ink = "#2B2118";
+  const o = `stroke="${ink}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
+  let back = "", front = "";
+  if (L.hair === "long") back = `<path d="M27 62c-3-26 12-42 33-42s36 16 33 42l4 42c1 6-6 9-10 4l-5-38H38l-5 38c-4 5-11 2-10-4z" fill="${hc}" ${o}/>`;
+  if (tud) back = `<path d="M60 15c-24 0-40 19-40 44 0 13 4 23 9 31-10 6-15 15-17 28h96c-2-13-7-22-17-28 5-8 9-18 9-31 0-25-16-44-40-44z" fill="${hc}" ${o}/>`;
+  if (L.hair === "short" || L.hair === "long") front = `<path d="M28 58c-3-23 12-37 32-37s36 13 33 36c-4-4-8-8-13-10l-2 6-6-8c-6 3-12 3-18 0l-4 7-4-6c-7 3-13 7-18 12z" fill="${hc}" ${o}/>`;
+  if (L.hair === "bun") front = `<circle cx="60" cy="18" r="10" fill="${hc}" ${o}/><path d="M28 58c-2-22 12-35 32-35s35 12 33 35c-7-9-19-14-33-14s-25 5-32 14z" fill="${hc}" ${o}/>`;
+  if (L.hair === "little") front = `<path d="M30 63c-4-8-2-18 5-23M90 63c4-8 2-18-5-23" stroke="${ink}" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M30 63c-4-8-2-18 5-23M90 63c4-8 2-18-5-23" stroke="${hc}" stroke-width="6" stroke-linecap="round" fill="none"/>`;
+  if (tud) front = `<path d="M29 54c6-18 17-27 31-27s25 9 31 27c-8-8-19-12-31-12s-23 4-31 12z" fill="${hc}" ${o}/>`;
+  const ears = tud ? "" : `<circle cx="29" cy="64" r="6" fill="${sk}" ${o}/><circle cx="91" cy="64" r="6" fill="${sk}" ${o}/>`;
+  const neck = tud ? "" : `<rect x="52" y="88" width="16" height="18" rx="5" fill="${sk}" ${o}/>`;
+  const specs = L.glasses ? `<g fill="#fff" fill-opacity=".25" stroke="${ink}" stroke-width="2.8"><circle cx="47" cy="63" r="9.5"/><circle cx="73" cy="63" r="9.5"/><path d="M56.5 63h7" fill="none"/></g>` : "";
+  return `<svg viewBox="0 0 120 140" aria-hidden="true"><g filter="url(#crayon)">
+    <path d="M17 140c1-22 19-35 43-35s42 13 43 35" fill="#7DB8F2" ${o}/>${back}${neck}
+    <path d="M50 106l10 9 10-9" fill="none" stroke="${ink}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${ears}
+    <path d="M60 32c19 0 32 12 32 30 0 19-13 31-32 31S28 81 28 62c0-18 13-30 32-30z" fill="${sk}" ${o}/>
+    <ellipse cx="40" cy="74" rx="6" ry="4" fill="#FF8F80" opacity=".55"/><ellipse cx="80" cy="74" rx="6" ry="4" fill="#FF8F80" opacity=".55"/>
+    <path d="M41 51q6-3 11 0M68 51q6-3 11 0" stroke="${ink}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <g class="eyes"><g class="pupils"><ellipse cx="47" cy="63" rx="3.2" ry="4" fill="${ink}"/><ellipse cx="73" cy="63" rx="3.2" ry="4" fill="${ink}"/><circle cx="48.2" cy="61.6" r="1.1" fill="#fff"/><circle cx="74.2" cy="61.6" r="1.1" fill="#fff"/></g></g>${specs}
+    <path class="m-shut" d="M52 78q8 6 16 0" stroke="${ink}" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path class="m-open" d="M52 77q8-1 16 0q-1 9-8 9t-8-9z" fill="#C0473F" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>${front}
+    <g class="ear-waves" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"><path d="M101 55q6 10 0 20"/><path d="M108 49q10 16 0 32"/></g>
+  </g></svg>`;
+}
+function drawAvatars() { document.querySelectorAll("[data-av]").forEach(el => el.innerHTML = avatarSVG(look)); if ($("quick").children.length) renderLists(); lookAt(); }
+function burst(id) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const host = $(id);
+  for (let i = 0; i < 12; i++) {
+    const d = document.createElement("i"); d.className = "burst"; const a = i / 12 * Math.PI * 2, r = 70 + Math.random() * 30;
+    d.style.setProperty("--x", Math.cos(a) * r + "px"); d.style.setProperty("--y", Math.sin(a) * r + "px"); host.appendChild(d); setTimeout(() => d.remove(), 900);
   }
+}
+function mood(id, state) { const el = $(id); el.classList.remove("speaking", "listening", "thinking", "happy"); void el.offsetWidth; if (state) el.classList.add(state); }
 
-  function applyPreferences() {
-    const root = document.documentElement;
-    root.lang = lang(settings.language);
-    root.dataset.theme = settings.theme;
-    root.dataset.size = settings.size;
-    for (const node of document.querySelectorAll('[data-copy]')) node.textContent = t(node.dataset.copy);
-    for (const node of document.querySelectorAll('[data-aria]')) node.setAttribute('aria-label', t(node.dataset.aria));
-    $('quick-stop').innerHTML = icon('stop') + t('stop');
-    updateNav();
-  }
+/* the little you looks at your mouse / at the button you tap */
+let ptr = null, eyeRAF = 0, glanceT = 0;
+function lookAt() {
+  eyeRAF = 0;
+  document.querySelectorAll("[data-av]").forEach(av => {
+    const g = av.querySelector(".pupils"); if (!g) return;
+    const r = av.getBoundingClientRect(); if (!r.width) return;
+    if (!ptr) { g.style.transform = ""; return; }
+    const dx = ptr.x - (r.left + r.width * .5), dy = ptr.y - (r.top + r.height * .45), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 120) * 3.2;
+    g.style.transform = `translate(${(dx / d * k).toFixed(2)}px,${(dy / d * k).toFixed(2)}px)`;
+  });
+}
+function glance(x, y) { clearTimeout(glanceT); ptr = { x, y }; lookAt(); glanceT = setTimeout(() => { ptr = null; lookAt(); }, 1100); }
+addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; clearTimeout(glanceT); ptr = { x: e.clientX, y: e.clientY }; if (!eyeRAF) eyeRAF = requestAnimationFrame(lookAt); }, { passive: true });
+addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse") return;
+  const el = e.target.closest("button,input,textarea,label,.say-row");
+  if (el) { const r = el.getBoundingClientRect(); glance(r.left + r.width / 2, r.top + r.height / 2); } else glance(e.clientX, e.clientY);
+}, { passive: true });
+document.documentElement.addEventListener("mouseleave", () => { ptr = null; lookAt(); });
 
-  function updateNav() {
-    const home = state.route === 'settings';
-    const nav = $('nav-action');
-    nav.href = home ? '#home' : '#settings';
-    nav.innerHTML = icon(home ? 'home' : 'settings') + t(home ? 'home' : 'settings');
-  }
+/* hand-drawn quick-say icons */
+const INK = "#2B2118", IO = `stroke="${INK}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"`;
+const QICON = [
+  () => `<path d="M24 5c-6 9-13 17-13 26a13 13 0 0 0 26 0c0-9-7-17-13-26z" fill="#8EC5FF" ${IO}/><path d="M17 31a8 8 0 0 0 5 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`,
+  () => `<rect x="13" y="5" width="22" height="11" rx="3" fill="#EEF4FA" ${IO}/><path d="M9 20h30c0 9-6 15-13 15h-4c-7 0-13-6-13-15z" fill="#fff" ${IO}/><path d="M18 34l-2 8h16l-2-8" fill="#EEF4FA" ${IO}/><path d="M14 20q10 5 20 0" fill="none" ${IO}/>`,
+  () => `<circle cx="24" cy="26" r="16" fill="${look.skin}" ${IO}/><g transform="rotate(-20 30 14)"><rect x="21" y="11" width="18" height="7" rx="3" fill="#FFE3B3" ${IO}/></g><path d="M15 25l4 2-4 2M33 25l-4 2 4 2" fill="none" ${IO}/><path d="M18 37q6-5 12 0" fill="none" ${IO}/><ellipse cx="14" cy="32" rx="3" ry="2" fill="#FF8F80" opacity=".5"/><ellipse cx="34" cy="32" rx="3" ry="2" fill="#FF8F80" opacity=".5"/>`,
+  () => `<circle cx="22" cy="27" r="15" fill="${look.skin}" ${IO}/><path d="M14 26q3 3 6 0M24 26q3 3 6 0" fill="none" ${IO}/><ellipse cx="22" cy="35" rx="3" ry="2.4" fill="#C0473F" ${IO}/><path d="M33 6h7l-7 7h7M38 16h4l-4 4h4" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`,
+  () => `<path d="M24 41S7 31 7 19a8.5 8.5 0 0 1 17-3 8.5 8.5 0 0 1 17 3c0 12-17 22-17 22z" fill="#FF8F80" ${IO}/><path d="M13 19a4 4 0 0 1 4-4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`,
+  () => `<path d="M24.0 9.0 L28.4 19.9 L40.2 20.7 L31.1 28.3 L34.0 39.8 L24.0 33.5 L14.0 39.8 L16.9 28.3 L7.8 20.7 L19.6 19.9z" fill="#FFC83D" ${IO}/>`
+];
+const qicon = i => `<svg viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#crayon)">${QICON[i]()}</g></svg>`;
+const spk = '<span class="spk"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></span>';
 
-  function panelHeading(title, hint, closeKey = 'close', action = 'close') {
-    return `<div class="panel-heading">
-      <div><h2 id="work-title" tabindex="-1">${t(title)}</h2>${hint ? `<p id="work-hint">${t(hint)}</p>` : ''}</div>
-      ${button(closeKey, action, 'quiet', 'close', 'data-panel-close')}
-    </div>`;
-  }
+/* ---------- rendering ---------- */
+function paint() {
+  document.documentElement.lang = { en: "en-MY", ms: "ms-MY", zh: "zh-MY" }[lang];
+  document.querySelectorAll("[data-t]").forEach(el => { const v = t(el.dataset.t); if (typeof v === "string") el.textContent = v; });
+  document.querySelectorAll("[data-tp]").forEach(el => el.placeholder = t(el.dataset.tp));
+  $("homeHi").textContent = t("homeHi")(uName());
+  const main = contacts[0];
+  $("sosSub").textContent = main ? t("emCalls")(main.name) : t("noContacts");
+  renderLists(); renderDict(); renderChips(); renderContacts();
+  $("who").innerHTML = `<span class="pic">${esc(uName()[0].toUpperCase())}</span><div><b>${esc(uName())}</b><br><small>${t("signedIn")}</small></div><button class="mini" id="logout">${t("logout")}</button>`;
+  $("aiToggle").setAttribute("aria-checked", aiConsent === true); $("aiText").textContent = aiConsent === true ? t("aiOn") : t("aiOff");
+  $("ttsToggle").setAttribute("aria-checked", ttsConsent === true); $("ttsText").textContent = ttsConsent === true ? t("ttsOn") : t("ttsOff");
+  if (view === "listen") listenText();
+  if (view === "choose") renderChoose();
+}
+function row(s) { return `<button class="say-row" data-say="${esc(s)}">${spk}<span class="txt">${esc(s)}</span></button>`; }
+function renderLists() {
+  $("quick").innerHTML = t("everyday").map((s, i) => `<button class="qt" data-say="${esc(s)}" data-fixed="1"><span class="qi">${qicon(i)}</span><span>${esc(t("everydayShort")[i])}</span></button>`).join("")
+    + `<button class="qt more" id="openSheet" aria-haspopup="dialog"><span class="qi">${qicon(5)}</span><span>${esc(t("mySent"))}</span></button>`;
+  const saved = [...savedExtra];
+  $("savedList").innerHTML = saved.length ? saved.map(row).join("") : `<p class="empty">${t("savedEmpty")}</p>`;
+  $("recentList").innerHTML = recentSaid.length ? recentSaid.slice(0, 3).map(row).join("") : `<p class="empty">${t("recentEmpty")}</p>`;
+}
+function renderDict(nw) {
+  $("dictList").innerHTML = dict.map((d, i) => `<div class="dict${i === nw ? " new" : ""}"><div><b>${esc(d.w)}</b><br><span>${esc(d.m || "")}</span></div><button class="del" data-del="${i}" aria-label="${t("del")} ${esc(d.w)}">✕</button></div>`).join("");
+}
+function renderChips() {
+  $("chips").innerHTML = [...new Set([...dict.map(d => d.w), ...t("quick")])].map(w => `<button class="chip" data-chip="${esc(w)}">${esc(w)}</button>`).join("");
+}
+function remember(s) { recentSaid = [s, ...recentSaid.filter(x => x !== s)].slice(0, 5); store.set('recent', recentSaid); renderLists(); }
+function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 2200); }
 
-  function loadingDots() {
-    return '<span class="loading-dots" aria-hidden="true"><i class="loading-dot"></i><i class="loading-dot"></i><i class="loading-dot"></i></span>';
-  }
+/* ---------- navigation (‹ › history, bottom tabs) ---------- */
+let tab = "home", view = "home", hist = ["home"], hpos = 0, navMoving = false;
+function show(id, push) {
+  if (view === "listen" && id !== "listen") cancelVoice();
+  if (view === "choose" && id !== "choose" && id !== "speak") cancelSearch();
+  if (id !== "speak") playback.stop();
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("on", "push"));
+  const el = $("v-" + id); el.classList.add("on"); if (push) el.classList.add("push");
+  view = id; $("main").scrollTop = 0;
+  if (!navMoving) { hist = hist.slice(0, hpos + 1); if (hist[hpos] !== id) { hist.push(id); hpos++; } }
+  updateNav();
+}
+function goTab(name) {
+  tab = name;
+  document.querySelectorAll(".tab").forEach(b => b.dataset.tab === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  show(name);
+}
+function updateNav() { $("navBack").disabled = hpos <= 0; $("navFwd").disabled = hpos >= hist.length - 1; }
+function navGo(d) {
+  const n = hpos + d; if (n < 0 || n >= hist.length) return;
+  let id = hist[n];
+  if (id === "listen") id = "home";                 // never re-open the microphone by going back
+  if (id === "speak" && !$("bubble").textContent) id = "home";
+  hpos = n; navMoving = true;
+  if (id === "home" || id === "words") goTab(id); else show(id, true);
+  if (id === "choose") renderChoose();
+  navMoving = false; updateNav();
+}
 
-  function idlePanel() {
-    const listening = state.mode === 'recording';
-    const pending = ['voice-starting', 'voice-processing'].includes(state.mode);
-    const label = listening ? 'recording' : state.mode === 'voice-starting' ? 'voiceStarting'
-      : pending ? 'voiceProcessing' : 'talk';
-    const hint = listening ? 'recordingHint' : pending ? '' : 'talkHint';
-    const tag = pending ? 'div' : 'button';
-    const control = pending ? 'id="talk-status" tabindex="-1" role="group"'
-      : 'id="talk" type="button" data-action="talk" aria-describedby="talk-description"';
-    const wave = bars.map((height, index) => `<i style="--bar:${height}px;--delay:${index * -95}ms"></i>`).join('');
-    return `<div class="talk-wrap" data-guide="${state.mode === 'idle' && state.talkGuide}">
-      <${tag} class="talk-button" ${control} data-recording="${listening}" aria-labelledby="talk-label">
-        <span class="talk-glyph">${icon(listening ? 'stop' : 'mic')}</span>
-        <span class="talk-text"><strong id="talk-label">${t(label)}</strong>
-        ${hint ? `<small id="talk-description">${listening ? '<i class="record-dot" aria-hidden="true"></i>' : ''}${t(hint)}</small>` : loadingDots()}</span>
-        ${listening ? `<span class="wave" aria-hidden="true">${wave}</span>` : ''}
-      </${tag}></div>
-      <div class="${pending ? 'voice-actions' : ''}">
-        <button type="button" class="type-button" id="type" data-action="type">
-          ${icon('keyboard')}<span>${t('typed')}</span>
-        </button>
-        ${pending ? button('cancel', 'cancel-voice', 'quiet') : ''}
-      </div>`;
-  }
-
-  function composePanel(editing) {
-    const title = editing ? 'editSentence' : ['transcribed', 'voiceLong', 'voiceLimit'].includes(state.composerHint) ? 'transcript' : 'typeTitle';
-    const hint = editing ? 'editSentenceHint' : state.composerHint;
-    return `<form id="compose-form" class="work-panel">
-      ${panelHeading(title, hint, editing ? 'cancel' : 'close', editing ? 'cancel-edit' : 'close')}
-      <label class="field" for="words">${t('words')}
-        <textarea id="words" name="words" maxlength="${editing ? 500 : 300}" aria-describedby="words-error" placeholder="${t('placeholder')}">${escape(editing ? state.final.text : state.words)}</textarea>
-      </label>
-      <p id="words-error" class="error" hidden></p>
-      <div class="actions">
-        <button type="submit" class="primary">${t(editing ? 'editDone' : 'find')}</button>
-        ${editing ? '' : button('ownWords', 'manual', 'quiet')}
-        ${!editing && state.composerHint.startsWith('voice') ? button('talkAgain', 'talk-again', 'secondary', 'mic') : ''}
-        ${!editing && state.transcript && state.words !== state.transcript.raw
-          ? button('restoreTranscript', 'restore-transcript', 'quiet') : ''}
-      </div>
-    </form>`;
-  }
-
-  function loadingPanel() {
-    return `<div class="work-panel loading-panel">
-      <h2 id="work-title" tabindex="-1">${t('finding')}${loadingDots()}</h2>
-      <div class="actions">${button('editWords', 'edit-words', 'secondary')}${button('talkAgain', 'talk-again', 'quiet', 'mic')}</div>
-    </div>`;
-  }
-
-  function feedbackPanel() {
-    if (state.feedback === null) return '';
-    const candidate = state.candidates[state.feedback];
-    return `<form class="feedback-panel" id="feedback-form" aria-labelledby="feedback-title">
-      <h3 id="feedback-title" tabindex="-1">${t('feedbackTitle')}</h3>
-      <blockquote lang="${lang(candidate.language)}">${escape(candidate.text)}</blockquote>
-      <div class="settings-columns">
-        <label class="field">${t('reason')}<select name="reason"><option value="">${t('noReason')}</option>
-          ${['wrongMeaning', 'wrongWords', 'other'].map(key => `<option value="${key}">${t(key)}</option>`).join('')}
-        </select></label>
-        <label class="field">${t('correction')}<input name="correction" type="text" maxlength="500"></label>
-      </div>
-      <label class="checkbox-label"><input name="remember" type="checkbox">${t('remember')}</label>
-      <div class="actions"><button type="submit" class="primary" ${state.rejections[state.feedback]?.pending ? 'disabled' : ''}>${t('feedbackDone')}</button>${button('cancel', 'skip-feedback', 'secondary')}</div>
-    </form>`;
-  }
-
-  function candidateCard(index) {
-    const item = state.candidates[index];
-    const rejection = state.rejections[index];
-    const target = `data-index="${index}"`;
-    if (rejection) {
-      return `<div class="dismissed-card">
-        <span class="dismissal-status">${t(rejection.notice || 'rejected')}</span>
-        ${button('undo', 'undo-rejection', 'quiet', '', `${target} id="undo-${index}" ${rejection.pending ? 'disabled' : ''} aria-label="${t('undo')}: ${escape(item.text)}"`)}
-        ${rejection.hasFeedback ? '' : button('addReason', 'rejection-reason', 'quiet', '', `${target} id="reason-${index}" aria-expanded="${state.feedback === index}" aria-controls="reason-region" aria-label="${t('addReason')}: ${escape(item.text)}"`)}
-      </div>`;
-    }
-    const selected = state.selected === index;
-    return `<div class="candidate" ${target} data-selected="${selected}">
-      <button type="button" class="candidate-option" id="candidate-${index}" data-action="speak-candidate"
-        ${target} aria-pressed="${selected}">
-        <span class="candidate-speaker">${icon('speaker')}</span>
-        <span class="candidate-text" lang="${lang(item.language)}">${escape(item.text)}</span>
-        <span class="sr-only"> · ${t('speak')}</span>
-      </button>
-      ${button('notRight', 'reject', 'quiet reject-button', '', `${target} aria-label="${t('notRight')}: ${escape(item.text)}"`)}
-    </div>`;
-  }
-
-  function transcriptPanel(review) {
-    const heard = state.transcript && state.words === state.transcript.refined;
-    return `<details class="transcript-panel" id="spoken-words">
-      <summary id="transcript-edit">
-        <span class="heard"><strong>${t(heard ? 'heard' : 'words')}</strong> ${escape(state.words)}</span>
-        <span class="edit-label">${t('edit')}</span>
-      </summary>
-      <form id="spoken-words-form" class="feedback-panel">
-        <label class="field" for="words">${t('words')}
-          <textarea id="words" name="words" maxlength="300" aria-describedby="words-error">${escape(state.words)}</textarea>
-        </label>
-        <p id="words-error" class="error" hidden></p>
-        <div class="actions">
-          <button type="submit" class="primary">${t('find')}</button>
-          ${button('ownWords', 'speak-own', 'quiet', 'speaker')}
-          ${state.transcript && state.words !== state.transcript.raw ? button('restoreTranscript', 'restore-transcript', 'quiet') : ''}
-          ${review ? `<button type="button" class="quiet" data-action="use-transcript-correction">
-            ${t('useTranscriptCorrection')} ${escape(review.word)}</button>` : ''}
-        </div>
-      </form>
-    </details>`;
-  }
-
-  function resultPanel() {
-    const hasResults = state.candidates.length > 0;
-    const result = state.result;
-    const review = state.transcript?.raw === state.words && state.transcript.review;
-    const title = result?.action === 'clarify' ? 'clarifyResult'
-      : hasResults ? 'choose' : result?.failed ? 'findingFailed' : state.retryCount ? 'noNewResults' : 'noMatches';
-    const offlineExhausted = result?.assistance === 'offline' && !hasResults;
-    const canRetry = result?.action !== 'clarify' && !offlineExhausted && state.retryCount < 2;
-    // No sentence found: never leave the communicator at a dead end (judge UX fix, Dec 2026).
-    const noSentence = !hasResults && result?.action !== 'clarify';
-    const hint = hasResults ? 'chooseHint' : noSentence ? 'noMatchesSayOwn' : '';
-    const status = result?.retryFailed ? 'retryFailed' : result?.failed ? 'serverUnavailable'
-      : result?.assistance === 'offline' && state.sharing === 'allowed' ? 'aiUnavailable' : '';
-    const message = result?.message && result.action !== 'fallback' ? `<p class="status-text">${escape(result.message)}</p>` : '';
-    const answers = result?.answers?.length ? `<div class="actions">${result.answers.map((phrase, index) =>
-      `<button class="secondary" type="button" data-action="clarify-answer" data-index="${index}">${escape(phrase)}</button>`).join('')}</div>` : '';
-    return `<div class="work-panel results-panel">
-      <div class="results-heading">
-        <h2 id="work-title" tabindex="-1">${t(title)}</h2>
-        ${button('back', 'close', 'quiet', '', `aria-label="${t('close')}"`)}
-        <p id="work-hint" ${hint ? '' : 'hidden'}>${hint ? t(hint) : ''}</p>
-      </div>
-      ${message}
-      ${status ? `<p class="status-text">${t(status)}</p>` : ''}
-      ${answers}
-      ${transcriptPanel(review)}
-      ${hasResults ? `<div id="candidate-list" class="candidates" role="group" aria-labelledby="work-title">
-        ${state.candidates.map((_, index) => `<div class="candidate-slot" id="slot-${index}">${candidateCard(index)}</div>`).join('')}
-      </div>` : ''}
-      <div class="result-actions">
-        ${noSentence ? button('sayOwnWords', 'speak-own', 'primary', 'speaker') : ''}
-        ${canRetry ? button('retry', 'reject-all', 'secondary', '', 'id="retry"') : ''}
-        ${button('talkAgain', 'talk-again', 'secondary', 'mic')}
-      </div>
-      <div class="result-playback">
-        <p id="final-status" class="status-text"></p>
-        ${button('stop', 'stop-result', 'quiet stop-audio', 'stop', 'id="stop-result" data-reserved="true" disabled')}
-        ${hasResults ? button('editSentence', 'edit-sentence', 'quiet', '', 'id="edit-sentence" data-reserved="true" disabled') : ''}
-      </div>
-      ${hasResults && !canRetry ? `<p class="form-hint">${t('tryHint')}</p>` : ''}
-      <div id="reason-region" ${state.feedback === null ? 'hidden' : ''}>${feedbackPanel()}</div>
-    </div>`;
-  }
-
-  function readyPanel() {
-    return `<div class="work-panel">
-      ${panelHeading('ready', 'sayHint')}
-      <p class="final-line" lang="${lang(state.final.language)}">${escape(state.final.text)}</p>
-      <div class="actions">
-        ${button('speak', 'speak-final', 'primary', 'speaker', 'id="speak-final"')}
-        ${button('editSentence', 'edit-sentence', 'secondary', '', 'id="edit-sentence"')}
-        ${button('editWords', 'edit-words', 'quiet')}
-      </div>
-      <p id="final-status" class="status-text" hidden></p>
-    </div>`;
-  }
-
-  function renderCommunication(focus) {
-    const markup = {
-      idle: idlePanel, recording: idlePanel, 'voice-starting': idlePanel, 'voice-processing': idlePanel,
-      compose: () => composePanel(false), editing: () => composePanel(true),
-      loading: loadingPanel, results: resultPanel, ready: readyPanel
-    };
-    $('home-title').classList.toggle('sr-only', !['idle', 'recording', 'voice-starting', 'voice-processing'].includes(state.mode));
-    $('communication').innerHTML = markup[state.mode]();
-    updateResultSummary();
-    updateAudioUI();
-    if (focus) $(focus)?.focus();
-  }
-
-  function setMode(mode, focus = 'work-title') {
-    const enteringResults = state.mode === 'loading' && mode === 'results';
-    state.talkGuide = mode === 'idle' && state.mode !== 'idle' && state.route === 'home'
-      && !reducedMotion.matches && !state.audio?.active;
-    state.mode = mode;
-    renderCommunication(focus);
-    if (enteringResults) $('candidate-list')?.classList.add('candidates-enter');
-  }
-
-  function currentCandidate() {
-    return state.mode === 'ready' ? state.final : state.candidates[state.selected];
-  }
-
-  function rememberRejection(candidate) {
-    const item = { input: state.words, text: candidate.text };
-    transient.push(item);
-    if (transient.length > 30) transient.shift();
-    return item;
-  }
-
-  function dismissFeedback() {
-    state.feedback = null;
-  }
-
-  function cancelVoice() {
-    state.voiceRun++;
-    state.voice?.cancel();
-    state.voice = null;
-  }
-
-  function startTalk() {
-    if (state.mode === 'recording') {
-      state.voice?.stop();
-    } else if (state.mode === 'idle') {
-      startNewTalk();
-    }
-  }
-
-  function startNewTalk() {
-    if (urgentActive() || state.rejections.some(item => item?.pending)) return;
-    cancelSearch();
-    if (aiConsent !== true) {
-      if (state.transcript) state.words = '';
-      state.transcript = null;
-      compose('aiConsentRequired', 'work-title');
-      return;
-    }
-    listen();
-  }
-
-  function listen() {
-    stopAudio();
-    stopCall();
-    dismissFeedback();
-    Object.assign(state, { words: '', transcript: null, result: null, final: null,
-      candidates: [], rejections: [], selected: -1, retryCount: 0 });
-    const run = ++state.voiceRun;
-    setMode('voice-starting', 'talk-status');
-    state.voice = speech.record(active => {
-      if (run !== state.voiceRun) return;
-      setMode(active ? 'recording' : 'voice-processing', active ? 'talk' : 'talk-status');
-      announce(t(active ? 'recordingHint' : 'voiceProcessing'));
-    }, (transcript, hint, versions) => {
-      if (run !== state.voiceRun) return;
-      state.voice = null;
-      const focus = $('communication').contains(document.activeElement);
-      if (transcript) {
-        state.words = transcript;
-        state.transcript = versions || { raw: transcript, refined: transcript };
-      }
-      state.composerHint = hint;
-      if (transcript && hint === 'transcribed') {
-        generate({ focus: focus ? 'work-title' : '' });
-      } else {
-        setMode('compose', focus ? 'work-title' : '');
-        announce(transcript ? `${t(hint)} ${transcript}` : t(hint));
-      }
-    }, signal => backend.consent(true, signal));
-  }
-
-  function cancelSearch() {
-    if (!state.search) return;
-    const { controller, turn } = state.search;
-    state.search = null;
-    controller.abort();
-    backend.post('v1-cancel', { turn }).catch(() => {});
-  }
-
-  function compose(hint = '', focus = 'words') {
-    cancelVoice();
-    cancelSearch();
-    dismissFeedback();
-    stopAudio();
-    state.composerHint = hint;
-    setMode('compose', focus);
-  }
-
-  function readWords(limit) {
-    const input = $('spoken-words')?.open === false ? null : $('words');
-    const value = input ? text('words') : state.words;
-    const problem = !value ? 'empty' : value.length > limit ? 'shortenWords' : '';
-    if (!problem) return value;
-    if (input) {
-      $('words-error').hidden = false;
-      $('words-error').textContent = t(problem);
-      input.setAttribute('aria-invalid', 'true');
-      input.focus();
-    }
-    announce(t(problem));
-    return '';
-  }
-
-  async function generate({ focus = 'work-title', retry = false } = {}) {
-    if (state.search || state.rejections.some(item => item?.pending)) return;
-    const value = retry ? state.words : readWords(300);
-    if (!value) return;
-    if (value !== state.words) state.retryCount = 0;
-    const previous = retry ? { result: state.result, rejections: state.rejections, selected: state.selected } : null;
-    dismissFeedback();
-    state.words = value;
-    state.selected = -1;
-    state.rejections = [];
-    stopAudio();
-    const search = { controller: new AbortController(), turn: crypto.randomUUID() };
-    state.search = search;
-    setMode('loading', focus);
-    announce(t('finding'));
-    try {
-      const result = await backend.suggest(value.replace(/[\r\n\t]+/g, ' '), settings,
-        state.sharing, search.turn, search.controller.signal);
-      if (state.search !== search) return;
-      state.result = result;
-      if (previous) {
-        state.candidates.forEach((candidate, index) => {
-          if (!previous.rejections[index]) rememberRejection(candidate);
-        });
-        state.retryCount++;
-      }
-    } catch {
-      if (state.search !== search) return;
-      if (previous) {
-        const restoreFocus = $('communication').contains(document.activeElement);
-        Object.assign(state, previous);
-        state.result = { ...previous.result, retryFailed: true };
-        state.search = null;
-        setMode('results', restoreFocus ? 'work-title' : '');
-        announce(t('retryFailed'));
-        return;
-      }
-      state.result = { failed: true, candidates: [] };
-    }
-    state.search = null;
-    showResults();
-  }
-
-  function sentenceKey(text) {
-    return text.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ').replace(/[.。]+$/, '');
-  }
-
-  function showResults() {
-    const focus = $('communication').contains(document.activeElement);
-    const dismissed = new Set(transient.filter(item => item.input === state.words).map(item => sentenceKey(item.text)));
-    state.candidates = state.result.candidates.filter(item => !dismissed.has(sentenceKey(item.text)));
-    setMode('results', focus ? 'work-title' : '');
-    announce($('work-title').textContent);
-  }
-
-  function selectCandidate(index) {
-    state.selected = index;
-    for (const card of $('communication').querySelectorAll('.candidate')) {
-      const selected = Number(card.dataset.index) === index;
-      card.dataset.selected = String(selected);
-      card.querySelector('button.candidate-option')?.setAttribute('aria-pressed', String(selected));
-    }
-    updateAudioUI();
-  }
-
-  function useOwnWords() {
-    const value = readWords(500);
-    if (!value) return;
-    dismissFeedback();
-    state.words = value;
-    state.final = { text: value, language: speech.speechLanguage(value, settings.language) };
-    stopAudio();
-    setMode('ready');
-  }
-
-  function startEdit() {
-    const candidate = currentCandidate();
-    if (!candidate) return;
-    dismissFeedback();
-    stopAudio();
-    state.editFrom = state.mode;
-    state.final = candidate;
-    setMode('editing', 'words');
-  }
-
-  function confirmEdit() {
-    const value = readWords(500);
-    if (!value) return;
-    state.final = { text: value, language: speech.speechLanguage(value, settings.language) };
-    setMode('ready');
-  }
-
-  function rejectOne(index) {
-    if (state.rejections[index]) return;
-    const wasSelected = state.selected === index;
-    if (wasSelected) {
-      state.selected = -1;
-      if (state.audio?.origin === 'final') stopAudio();
-    }
-    state.rejections[index] = { record: rememberRejection(state.candidates[index]), wasSelected };
-    refreshCandidate(index, `undo-${index}`);
-    announce(t('rejected'));
-  }
-
-  function refreshCandidate(index, focus) {
-    $(`slot-${index}`).innerHTML = candidateCard(index);
-    updateResultSummary();
-    updateAudioUI();
-    $(focus)?.focus({ preventScroll: true });
-  }
-
-  function updateResultSummary() {
-    if (!$('candidate-list')) return;
-    const allDismissed = state.rejections.filter(Boolean).length === state.candidates.length;
-    $('work-title').textContent = t(allDismissed ? 'allDismissed' : 'choose');
-    const hint = allDismissed ? ($('retry') ? 'noMatchesHint' : 'tryHint') : 'chooseHint';
-    $('work-hint').textContent = t(hint);
-    const retry = $('retry');
-    if (retry) retry.className = allDismissed ? 'primary' : 'secondary';
-  }
-
-  function updateReasonRegion(focus) {
-    const region = $('reason-region');
-    region.hidden = state.feedback === null;
-    region.innerHTML = feedbackPanel();
-    for (const reason of $('candidate-list').querySelectorAll('[data-action="rejection-reason"]')) {
-      reason.setAttribute('aria-expanded', String(state.feedback === Number(reason.dataset.index)));
-    }
-    $(focus)?.focus();
-  }
-
-  function reviewFields(index) {
-    return { request: state.result.request, index: state.candidates[index].index };
-  }
-
-  async function finishFeedback(form) {
-    const index = state.feedback;
-    if (index === null) return;
-    const rejection = state.rejections[index];
-    if (rejection.pending) return;
-    const details = form && new FormData(form);
-    let message = details?.get('reason') || details?.get('correction') ? 'feedbackUsed' : '';
-    if (details?.has('remember')) {
-      rejection.pending = true;
-      form.querySelector('[type="submit"]').disabled = true;
-      refreshCandidate(index);
-      try {
-        rejection.receipt ??= crypto.randomUUID();
-        const result = await backend.review('v1-reject', {
-          ...reviewFields(index), receipt: rejection.receipt, remember: true, reason: details.get('reason'), correction: details.get('correction')
-        });
-        if (!result.remembered) throw new Error('Feedback not retained');
-        rejection.remembered = true;
-        if (state.rejections[index] === rejection) remembered++;
-        message = 'feedbackSaved';
-      } catch {
-        message = 'feedbackFailed';
-        // A response can be lost after Java has saved the record. Undo still checks Java.
-        rejection.maybeSaved = true;
-      } finally {
-        rejection.pending = false;
-      }
-    }
-    if (state.rejections[index] !== rejection || state.mode !== 'results' || state.route !== 'home') return;
-    dismissFeedback();
-    if (message) {
-      rejection.notice = message;
-      rejection.hasFeedback = message !== 'feedbackFailed';
-      refreshCandidate(index);
-      announce(t(message));
-    }
-    updateReasonRegion(rejection.hasFeedback ? `undo-${index}` : `reason-${index}`);
-  }
-
-  async function undoRejection(index) {
-    const rejection = state.rejections[index];
-    if (!rejection || rejection.pending) return;
-    const { record, wasSelected, remembered: saved, maybeSaved } = rejection;
-    if (saved || maybeSaved) {
-      rejection.pending = true;
-      refreshCandidate(index);
-      try {
-        await backend.review('v1-undo', { receipt: rejection.receipt });
-        if (saved && state.rejections[index] === rejection) remembered = Math.max(0, remembered - 1);
-      } catch {
-        rejection.notice = 'undoFailed';
-        return;
-      } finally {
-        rejection.pending = false;
-        if (state.rejections[index] === rejection && state.mode === 'results' && state.route === 'home') {
-          refreshCandidate(index, `undo-${index}`);
-          if (rejection.notice === 'undoFailed') announce(t('undoFailed'));
-        }
-      }
-    }
-    const sessionIndex = transient.indexOf(record);
-    if (sessionIndex !== -1) transient.splice(sessionIndex, 1);
-    if (state.rejections[index] !== rejection) return;
-    delete state.rejections[index];
-    if (state.feedback === index) dismissFeedback();
-    if (wasSelected && state.selected === -1) state.selected = index;
-    if (state.mode !== 'results' || state.route !== 'home') return;
-    updateReasonRegion();
-    refreshCandidate(index, `candidate-${index}`);
-    $(`slot-${index}`).firstElementChild.classList.add('candidate-restored');
-    announce(t('restored'));
-  }
-
-  function rejectAll() {
-    if (state.search || state.retryCount >= 2 || state.rejections.some(item => item?.pending)) return;
-    generate({ retry: true });
-  }
-
-  function renderQuickNeeds() {
-    const grid = $('quick-grid');
-    const output = $('quick-output');
-    grid.innerHTML = copy.needs.map(key => {
-      const urgent = key === 'urgentHelp';
-      const tone = urgent ? 'urgent' : warmNeeds.has(key) ? 'warm' : 'green';
-      const detail = urgent ? `<small class="urgent-tile-hint" aria-hidden="true">${t('tapToStop')}</small>` : '';
-      return `<button class="quick-button" type="button" data-action="quick" data-need="${key}" data-tone="${tone}" aria-pressed="false">
-        <span class="quick-icon">${icon(key)}</span><span class="quick-label">${t(key)}${detail}</span>
-        <span class="quick-check" aria-hidden="true">${icon('check')}</span>
-      </button>`;
-    }).join('');
-    grid.append(output);
-  }
-
-  function placeQuickOutput() {
-    if (!state.quick) return;
-    const grid = $('quick-grid');
-    const columns = Number(getComputedStyle(grid).getPropertyValue('--quick-columns'));
-    const rowEnd = Math.min(Math.ceil((copy.needs.indexOf(state.quick) + 1) / columns) * columns, copy.needs.length);
-    const anchor = grid.querySelectorAll('.quick-button')[rowEnd - 1];
-    const output = $('quick-output');
-    if (anchor.nextElementSibling !== output) anchor.after(output);
-  }
-
-  function playbackStatus(sound) {
-    if (sound.engine === 'device' && sound.status === 'speaking') return 'speakingDevice';
-    if (sound.engine === 'device' && sound.status === 'spoken') return 'spokenDevice';
-    if (sound.engine === 'online' && sound.status === 'spoken') return 'spokenOnline';
-    return sound.status;
-  }
-
-  function updateVoicePreview() {
-    const control = $('preview-voice');
-    if (!control) return;
-    const sound = state.audio?.origin === 'preview' ? state.audio : null;
-    control.innerHTML = icon(sound?.active ? 'stop' : 'speaker')
-      + t(sound?.active ? 'stopPreview' : 'previewVoice');
-    const status = $('preview-status');
-    status.hidden = !sound;
-    status.textContent = sound ? t(playbackStatus(sound)) : '';
-  }
-
-  function updateAudioUI() {
-    const sound = state.audio;
-    const quick = sound?.origin === 'quick';
-    const final = sound?.origin === 'final';
-    for (const control of $('quick-grid').querySelectorAll('.quick-button')) {
-      const selected = state.quick === control.dataset.need;
-      const urgent = control.dataset.need === 'urgentHelp';
-      const pressed = selected && (!urgent || sound?.active);
-      control.setAttribute('aria-pressed', String(pressed));
-      if (urgent) {
-        control.setAttribute('aria-label', pressed ? `${t('urgentHelp')} · ${t('tapToStop')}` : t('urgentHelp'));
-      }
-      if (selected && quick) control.setAttribute('aria-describedby', 'quick-phrase quick-status');
-      else control.removeAttribute('aria-describedby');
-    }
-    const output = $('quick-output');
-    output.hidden = !quick;
-    if (quick) {
-      placeQuickOutput();
-      $('quick-phrase').lang = lang(sound.language);
-      $('quick-phrase').textContent = sound.text;
-      const status = sound.status === 'audioUnavailable'
-        ? (sound.need === 'urgentHelp' ? 'urgentUnavailable' : 'voiceUnavailable') : playbackStatus(sound);
-      $('quick-status').textContent = t(status);
-    }
-    const stop = $('quick-stop');
-    const canStopHere = quick && sound.active && sound.need !== 'urgentHelp';
-    const returnFocus = document.activeElement === stop && !canStopHere;
-    stop.hidden = !canStopHere;
-    if (returnFocus) $('quick-grid').querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
-    const speak = $('speak-final');
-    if (speak) {
-      const playing = final && sound.active;
-      speak.disabled = !currentCandidate();
-      speak.dataset.playing = String(playing);
-      speak.setAttribute('aria-label', t(playing ? 'stop' : 'speak'));
-      speak.innerHTML = icon(playing ? 'stop' : 'speaker') + t(playing ? 'stopShort' : 'speak');
-    }
-    const edit = $('edit-sentence');
-    if (edit) {
-      edit.disabled = !currentCandidate();
-      if ($('stop-result')) edit.dataset.reserved = String(edit.disabled);
-    }
-    const finalStatus = $('final-status');
-    if (finalStatus) {
-      const status = final && $('stop-result') && sound.status === 'audioUnavailable' ? 'voiceUnavailable' : final ? playbackStatus(sound) : '';
-      finalStatus.textContent = final ? t(status) : '';
-      if (!$('stop-result')) finalStatus.hidden = !final;
-    }
-    for (const card of $('communication').querySelectorAll('.candidate')) {
-      const selected = Number(card.dataset.index) === state.selected;
-      const status = selected && final && currentCandidate()?.text === sound.text ? sound.status : '';
-      card.dataset.playback = status;
-      const control = card.querySelector('.candidate-option');
-      if (status) control.setAttribute('aria-describedby', 'final-status');
-      else control.removeAttribute('aria-describedby');
-    }
-    const resultStop = $('stop-result');
-    if (resultStop) {
-      const playing = final && sound.active;
-      const failed = final && sound.status === 'audioUnavailable';
-      if (!playing && !failed && document.activeElement === resultStop) {
-        ($(`candidate-${state.selected}`) || $('transcript-edit')).focus({ preventScroll: true });
-      }
-      resultStop.closest('.result-playback').dataset.active = String(playing || failed);
-      resultStop.disabled = !playing && !failed;
-      resultStop.dataset.reserved = String(resultStop.disabled);
-      const label = failed ? 'retryPlayback' : 'stop';
-      resultStop.innerHTML = icon(failed ? 'speaker' : 'stop') + t(label);
-    }
-    updateVoicePreview();
-  }
-
-  function urgentActive() {
-    return state.audio?.need === 'urgentHelp' && state.audio.active;
-  }
-
-  function updateAiConsent(decision) {
-    aiConsent = decision;
-    state.sharing = decision === true ? 'allowed' : 'offline';
-    const control = $('ai-consent-control');
-    if (control) control.checked = decision === true;
-    if (decision !== true && (state.search || state.voice)) compose('aiConsentRequired', 'work-title');
-    if (decision !== null) backend.consent(decision).catch(() => {});
-  }
-
-  function updateSpeechConsent(decision) {
-    onlineSpeechConsent = decision;
-    const control = $('tts-control')?.querySelector('input');
-    if (control) control.checked = decision === true;
-    const sound = state.audio;
-    if (decision !== true && sound?.active && sound.online && sound.engine !== 'device') stopAudio(true);
-  }
-
-  function reportConsentSave(saved) {
-    if (state.route === 'settings') settingsNotice(saved ? 'preferenceSaved' : 'localUnavailable');
-    else if (!saved) announce(t('localUnavailable'));
-  }
-
-  function playPhrase(origin, phrase) {
-    if (!phrase || urgentActive()
-        || (state.audio?.active && state.audio.origin === origin && state.audio.text === phrase.text)) return;
-    const urgent = phrase.need === 'urgentHelp';
-    stopTalkGuide();
-    stopCall();
-    const sound = { ...phrase, origin, voice: settings.speechVoice, status: 'audioPreparing', active: true,
-      online: !urgent && onlineSpeechConsent === true && navigator.onLine };
-    state.quick = phrase.need || '';
-    state.audio = sound;
-    updateAudioUI();
-    announce(origin === 'quick' ? `${t(sound.status)} ${sound.text}` : t(sound.status));
-    const update = (status, engine) => {
-      if (state.audio !== sound) return;
-      sound.status = status;
-      sound.engine = engine;
-      sound.active = status === 'speaking' || status === 'audioUsingDevice' || status === 'urgentPlaying';
-      updateAudioUI();
-      const statusText = t(playbackStatus(sound));
-      announce(origin === 'quick' ? `${statusText} ${sound.text}` : statusText);
-    };
-    if (urgent) playback.urgent(sound, update);
-    else playback.speak(sound, sound.online, update);
-  }
-
-  function stopAudio(report = false, cancelUrgent = false) {
-    if (!state.audio || (urgentActive() && !cancelUrgent)) return;
-    playback.stop();
-    const sound = state.audio;
-    if (report) {
-      sound.status = 'audioStopped';
-      sound.active = false;
-      announce(t('audioStopped'));
+/* ---------- Talk: real recording, sent to Java for speech-to-text ---------- */
+let voiceJob = null, voiceRun = 0, voiceMode = "idle";
+function listenText() {
+  const titles = { starting: t("startingMic"), recording: t("listenTitle"), processing: t("processing") };
+  $("listenTitle").textContent = titles[voiceMode] || t("listenTitle");
+  $("listenSub").textContent = voiceMode === "recording" ? t("listenSub") : "";
+  $("listenWave").classList.toggle("idle", voiceMode !== "recording");
+  $("listenDone").disabled = voiceMode !== "recording";
+  if (voiceMode !== "done") $("heard").innerHTML = `<span class="${voiceMode === "processing" ? "proc" : "ph"}">${voiceMode === "processing" ? t("processing") : t("heardPh")}</span>`;
+}
+function cancelVoice() { voiceRun++; voiceJob?.cancel(); voiceJob = null; voiceMode = "idle"; }
+function startTalk() {
+  if (aiConsent !== true) { openType(t("talkNeedsAi")); return; }
+  playback.stop();
+  show("listen", true); mood("avListen", "listening");
+  const run = ++voiceRun; voiceMode = "starting"; listenText();
+  voiceJob = speech.record(active => {
+    if (run !== voiceRun) return;
+    voiceMode = active ? "recording" : "processing"; listenText();
+    mood("avListen", active ? "listening" : "thinking");
+  }, (transcript, hint) => {
+    if (run !== voiceRun) return;
+    voiceJob = null; voiceMode = "done";
+    if (transcript && hint === "transcribed") {
+      $("heard").innerHTML = transcript.split(/\s+/).map((w, i) => `<span class="w" style="animation-delay:${i * 80}ms">${esc(w)}</span>`).join(" ");
+      mood("avListen", "happy");
+      setTimeout(() => { if (view === "listen") choose(transcript); }, 700);
     } else {
-      if (sound.origin === 'quick') state.quick = '';
-      state.audio = null;
+      openType(window.MyWordsCopy.translate(hint, lang), transcript);
     }
-    updateAudioUI();
-  }
+  }, signal => backend.consent(true, signal));
+}
 
-  function updateCall() {
-    const ringing = state.call === 'calling';
-    const active = ringing || state.call === 'callStarting';
-    const label = t(active ? 'calling' : 'call');
-    const detail = active ? t('tapToStop') : state.call === 'callFailed' ? t('callFailed') : '';
-    const callButton = $('call');
-    callButton.dataset.active = String(active);
-    callButton.dataset.ringing = String(ringing);
-    callButton.setAttribute('aria-label', active ? `${label} ${detail}` : label);
-    $('call-label').textContent = label;
-    $('call-detail').textContent = detail;
-    $('call-detail').hidden = !detail;
-  }
+/* ---------- Type ---------- */
+function openType(note, words) {
+  show("type", true);
+  $("typeNote").hidden = !note; $("typeNote").textContent = note || "";
+  if (words != null) $("typed").value = words;
+  $("typed").focus();
+}
 
-  function stopCall(report = false) {
-    clearTimeout(callNoticeTimer);
-    if (!state.call) return;
-    state.callRun++;
-    localAudio.stopChime();
-    state.call = '';
-    updateCall();
-    if (report) announce(t('audioStopped'));
+/* ---------- Choose: real sentence suggestions from Java ---------- */
+let lastWords = "", search = null, result = null, retryCount = 0;
+const dismissed = new Map();          // words -> Set of sentences the person already passed over
+const keyOf = s => s.normalize("NFC").toLowerCase().trim().replace(/\s+/g, " ").replace(/[.。!！]+$/, "");
+function cancelSearch() {
+  if (!search) return;
+  const { controller, turn } = search; search = null; controller.abort();
+  backend.post("v1-cancel", { turn }).catch(() => {});
+}
+async function choose(words, { retry = false } = {}) {
+  words = words.replace(/[\r\n\t]+/g, " ").trim().slice(0, 300);
+  if (!words) return;
+  if (!retry) { retryCount = 0; if (words !== lastWords) dismissed.delete(words); }
+  lastWords = words;
+  cancelSearch();
+  const job = { controller: new AbortController(), turn: crypto.randomUUID() };
+  search = job; result = null;
+  if (view !== "choose") show("choose", true);
+  mood("avChoose", "thinking"); renderChoose();
+  try {
+    const settingsNow = { language: lang, suggestionLanguage: settings.suggestionLanguage };
+    const r = await backend.suggest(words, settingsNow, aiConsent === true ? "allowed" : "offline", job.turn, job.controller.signal);
+    if (search !== job) return;
+    result = r;
+  } catch (e) {
+    if (search !== job) return;
+    result = { failed: true, candidates: [], answers: [] };
   }
-
-  function call() {
-    if (urgentActive()) return;
-    if (['callStarting', 'calling'].includes(state.call)) { stopCall(true); return; }
-    clearTimeout(callNoticeTimer);
-    stopTalkGuide();
-    if (state.audio?.active) stopAudio(true);
-    const run = ++state.callRun;
-    state.call = 'callStarting';
-    updateCall();
-    localAudio.chime(status => {
-      if (run !== state.callRun) return;
-      state.call = status === 'callSent' ? '' : status;
-      updateCall();
-      announce(t(status));
-      if (status === 'callFailed') callNoticeTimer = setTimeout(stopCall, 1800);
-    });
+  search = null;
+  mood("avChoose", "");
+  renderChoose();
+}
+function visibleCandidates() {
+  const gone = dismissed.get(lastWords) || new Set();
+  return (result?.candidates || []).filter(c => !gone.has(keyOf(c.text)));
+}
+function renderChoose() {
+  const loading = !!search;
+  const list = loading ? [] : visibleCandidates();
+  $("chooseTitle").textContent = loading ? t("finding") : list.length ? t("chooseTitle") : t("noMatches");
+  $("chooseSub").textContent = loading ? "" : list.length ? t("chooseSub") : "";
+  let note = "";
+  if (!loading && result) {
+    if (result.failed) note = t("serverUnavailable");
+    else if (aiConsent !== true) note = t("aiOffNote");
+    else if (result.assistance === "offline") note = navigator.onLine ? t("aiDownNote") : t("offlineNote");
+    if (result.message && result.action !== "fallback") note = result.message + (note ? " " + note : "");
   }
+  $("chooseNote").hidden = !note; $("chooseNote").textContent = note;
+  const answers = !loading && result?.answers?.length ? result.answers : [];
+  $("clarify").hidden = !answers.length;
+  $("clarify").innerHTML = answers.map(a => `<button class="chip" data-answer="${esc(a)}">${esc(a)}</button>`).join("");
+  const src = { AI: "sourceAi", SAVED: "sourceSaved", LOCAL: "sourceLocal", BUILTIN: "sourceLocal" };
+  $("cards").innerHTML = loading
+    ? `<div class="loading" role="status"><i></i><i></i><i></i></div>`
+    : list.map(c => `<button class="card" data-say="${esc(c.text)}" data-lang="${c.language || ""}">${spk}<span><span lang="${{ en: "en-MY", ms: "ms-MY", zh: "zh-MY" }[c.language] || ""}">${esc(c.text)}</span><span class="src">${t(src[c.source] || "sourceLocal")}</span></span></button>`).join("")
+      + `<button class="card plain" data-say="${esc(lastWords)}"><span>${t("asIs")}<span class="note">“${esc(lastWords)}”</span></span></button>`;
+  $("tryAgain").hidden = loading;
+}
+function tryAgain() {
+  if (search) return;
+  if (retryCount >= 2 || !result || result.failed || result.assistance === "offline") { openType(t("noMoreRetry"), lastWords); return; }
+  const gone = dismissed.get(lastWords) || new Set();
+  visibleCandidates().forEach(c => gone.add(keyOf(c.text)));
+  dismissed.set(lastWords, gone);
+  retryCount++;
+  choose(lastWords, { retry: true });
+}
 
-  function choices(key, label, options) {
-    return `<fieldset class="choice"><legend data-copy="${label}">${t(label)}</legend>
-      <div class="segment-track" style="--segments:${options.length}">
-        ${options.map(([value, name, copyKey]) => `<label><input class="sr-only" type="radio" id="${key}-${value}" name="${key}" value="${value}" ${settings[key] === value ? 'checked' : ''}>${icon('check')}<span ${copyKey ? `data-copy="${copyKey}"` : ''}>${name}</span></label>`).join('')}
-      </div>
-    </fieldset>`;
-  }
-
-  function renderSettings() {
-    const named = keys => keys.map(key => [key, t(key), key]);
-    $('settings').innerHTML = `
-      <div class="settings-intro"><h1 id="settings-title" tabindex="-1" data-copy="settings">${t('settings')}</h1><p data-copy="settingsIntro">${t('settingsIntro')}</p><p id="settings-status" class="status-text" hidden></p></div>
-      <div class="settings-grid">
-        <section class="settings-panel" aria-labelledby="appearance-title">
-          <h2 id="appearance-title" data-copy="appearance">${t('appearance')}</h2>
-          <div class="settings-columns">
-            ${choices('size', 'size', named(['regular', 'large', 'largest']))}
-            ${choices('theme', 'theme', named(['light', 'dark']))}
-          </div>
-        </section>
-        <section class="settings-panel" aria-labelledby="language-title">
-          <h2 id="language-title" data-copy="language">${t('language')}</h2>
-          <div class="settings-columns">
-            ${choices('language', 'interfaceLanguage', [['en', 'English'], ['ms', 'Melayu'], ['zh', '中文']])}
-            <label class="field"><span data-copy="suggestionLanguage">${t('suggestionLanguage')}</span><select name="suggestionLanguage">
-              ${[['match', t('match'), 'match'], ...languages, ['mix', t('rojak'), 'rojak']].map(([key, label, copyKey]) => `<option value="${key}" ${copyKey ? `data-copy="${copyKey}"` : ''} ${settings.suggestionLanguage === key ? 'selected' : ''}>${label}</option>`).join('')}
-            </select></label>
-          </div>
-        </section>
-        <section class="settings-panel" aria-labelledby="profile-title">
-          <h2 id="profile-title" tabindex="-1" data-copy="personalization">${t('personalization')}</h2>
-          ${choices('speechVoice', 'voicePreference', named(['male', 'female']))}
-          <div>
-            <label class="checkbox-label"><input type="checkbox" name="aiAssistance" id="ai-consent-control" aria-describedby="ai-consent-note"
-              ${aiConsent === true ? 'checked' : ''}><span data-copy="aiAssistance">${t('aiAssistance')}</span></label>
-            <p id="ai-consent-note" class="form-hint" data-copy="aiConsentNote">${t('aiConsentNote')}</p>
-          </div>
-          <div id="tts-control">
-            <label class="checkbox-label"><input type="checkbox" name="onlineSpeech" aria-describedby="tts-note"
-              ${onlineSpeechConsent === true ? 'checked' : ''}><span data-copy="ttsAllow">${t('ttsAllow')}</span></label>
-            <p id="tts-note" class="form-hint" data-copy="ttsSharing">${t('ttsSharing')}</p>
-          </div>
-          <div class="actions">${button('previewVoice', 'preview-voice', 'secondary', 'speaker', 'id="preview-voice"')}</div>
-          <p id="preview-status" class="status-text" hidden></p>
-          <div id="settings-data-actions" class="actions" hidden>
-            ${button('profileClear', 'confirm-profile', 'quiet', '', 'id="confirm-profile" hidden')}
-            ${button('feedbackClear', 'confirm-clear-feedback', 'quiet', '', 'id="confirm-clear-feedback" hidden')}
-          </div>
-          <div id="profile-confirmation" class="feedback-panel" hidden></div>
-          <div id="feedback-confirmation" class="feedback-panel" hidden></div>
-          <p id="settings-data-status" class="status-text" hidden></p>
-        </section>
-      </div>
-      <section class="settings-panel" aria-labelledby="caregiver-title">
-        <h2 id="caregiver-title">${t('caregiverTitle')}</h2>
-        <p class="form-hint" id="caregiver-hint">${t('caregiverHint')}</p>
-        <form id="caregiver-form" class="caregiver-fields" aria-describedby="caregiver-hint">
-          <label class="field" for="caregiver-name">${t('caregiverName')}
-            <input id="caregiver-name" name="name" maxlength="60" autocomplete="off" required></label>
-          <label class="field" for="caregiver-phone">${t('caregiverPhone')}
-            <input id="caregiver-phone" name="phone" type="tel" inputmode="tel" maxlength="24" placeholder="012-345 6789" required></label>
-          <div class="actions"><button type="submit" class="primary">${t('caregiverSave')}</button>
-            <button type="button" class="secondary" id="caregiver-edit" hidden data-copy="caregiverEdit">${t('caregiverEdit')}</button>
-            <button type="button" class="log-out" id="caregiver-remove" hidden data-copy="caregiverRemove">${t('caregiverRemove')}</button></div>
-          <p id="caregiver-status" class="status-text" role="status" hidden></p>
-        </form>
-      </section>
-      <div class="settings-session">${button('logOut', 'log-out', 'secondary log-out', 'logout', 'id="log-out"')}</div>`;
-    updateVoicePreview();
-    updateDataControls();
-  }
-
-  function updateDataControls() {
-    $('confirm-profile').hidden = !hasSavedDetails;
-    $('confirm-clear-feedback').hidden = !remembered;
-    $('settings-data-actions').hidden = !hasSavedDetails && !remembered;
-  }
-
-  function settingsNotice(key, id = 'settings-status') {
-    $(id).textContent = t(key);
-    $(id).hidden = false;
-    announce(t(key));
-  }
-
-  function clearConfirmation(kind, open) {
-    const box = $(`${kind}-confirmation`);
-    const trigger = kind === 'profile' ? 'confirm-profile' : 'confirm-clear-feedback';
-    box.hidden = !open;
-    if (open) {
-      const heading = `${kind}-confirm-heading`;
-      box.innerHTML = `<h3 id="${heading}" tabindex="-1" data-copy="${kind === 'profile' ? 'confirmClear' : 'confirmFeedbackClear'}">${t(kind === 'profile' ? 'confirmClear' : 'confirmFeedbackClear')}</h3>
-      <div class="actions">${button('clearYes', `clear-${kind}`, 'primary')}${button('cancel', `cancel-clear-${kind}`, 'secondary')}</div>`;
-      $(heading).focus();
-    } else {
-      $(trigger).focus();
-    }
-  }
-
-  function changeSetting(control) {
-    const field = control.name;
-    if (field === 'speechVoice' && state.audio?.active) stopAudio(true);
-    settings[field] = control.value;
-    const saved = localData.write('preferences', settings);
-    applyPreferences();
-    if (field === 'language') {
-      updateVoicePreview();
-      renderQuickNeeds();
-      renderCommunication();
-      updateCall();
-      $(`language-${control.value}`).focus();
-    }
-    settingsNotice(saved ? 'preferenceSaved' : 'localUnavailable');
-  }
-
-  function resetDemo() {
-    cancelSearch();
-    cancelVoice();
-    stopAudio(false, true);
-    stopCall();
-    stopTalkGuide();
-    demoPaused = true;
-    backend.pauseDemo();
-    localData.setDemoPaused(true);
-    hasSavedDetails = false;
-    remembered = 0;
-    transient.length = 0;
-    Object.assign(state, { words: '', composerHint: '', transcript: null, candidates: [], rejections: [],
-      selected: -1, result: null, final: null, feedback: null, quick: '', retryCount: 0, editFrom: undefined });
-    setMode('idle', '');
-    $('settings').replaceChildren();
-    announce('');
-    location.hash = 'welcome';
-    route();
-  }
-
-  const resetSetup = window.MyWordsOnboarding.panel({
-    choices: () => ({ ai: aiConsent, voice: onlineSpeechConsent }),
-    save: (ai, voice) => {
-      const aiSaved = localData.saveAiConsent(ai);
-      const voiceSaved = localData.saveSpeechConsent(voice);
-      updateAiConsent(ai);
-      updateSpeechConsent(voice);
-      reportConsentSave(aiSaved && voiceSaved);
-    },
-    open: routeName => {
-      if (demoPaused && routeName !== 'welcome') {
-        demoPaused = false;
-        backend.resumeDemo();
-        localData.setDemoPaused(false);
-      }
-      location.hash = routeName;
-      route();
-    }
+/* ---------- Speak: read the chosen sentence out loud ---------- */
+let saying = null;            // { text, language, fixed }
+function say(text, language, fixed) {
+  $("sheet").classList.remove("on");
+  language = language || speech.speechLanguage(text, lang);
+  saying = { text, language, fixed: !!fixed };
+  show("speak", true);
+  const b = $("bubble"); b.textContent = text; b.style.animation = "none"; void b.offsetWidth; b.style.animation = "";
+  $("saveSay").setAttribute("aria-pressed", savedExtra.includes(text));
+  seg("out", ["en", "ms", "zh"].includes(language) ? language : lang);
+  remember(text);
+  speakNow();
+}
+function speakNow() {
+  const job = saying; if (!job) return;
+  playback.stop();
+  mood("avSpeak", ""); $("speakStatus").textContent = t("speaking");
+  const online = ttsConsent === true && navigator.onLine;
+  const phrase = { text: job.text, language: job.language, voice: voice === "f" ? "female" : "male", origin: job.fixed ? "quick" : "final" };
+  playback.speak(phrase, online, status => {
+    if (saying !== job) return;
+    if (status === "speaking" || status === "audioUsingDevice") { mood("avSpeak", "speaking"); $("speakStatus").textContent = t("speaking"); }
+    else if (status === "spoken") { mood("avSpeak", "happy"); burst("avSpeak"); $("speakStatus").textContent = t("said"); }
+    else if (status === "audioUnavailable") { mood("avSpeak", ""); $("speakStatus").textContent = window.MyWordsCopy.translate("voiceUnavailable", lang); }
   });
-
-  function route(initial = false) {
-    const requested = location.hash.slice(1);
-    const complete = aiConsent !== null && onlineSpeechConsent !== null;
-    let next = requested === 'settings' ? 'settings' : 'home';
-    if (requested === 'welcome' || !complete) next = !complete && requested === 'setup' ? 'setup' : 'welcome';
-    if (demoPaused) next = 'welcome';
-    if (state.route === next) return;
-    const previous = state.route;
-    state.route = next;
-    if (next === 'home') refreshCaregiver();
-    const entering = next === 'welcome' || next === 'setup';
-    if (entering) {
-      stopTalkGuide();
-      stopAudio(false, true);
-      stopCall();
-      cancelVoice();
-      cancelSearch();
-      if (state.mode.startsWith('voice-') || state.mode === 'recording') setMode('idle', '');
-      if (state.mode === 'loading') compose('', '');
-      if (next === 'setup') resetSetup();
-    } else if (previous !== 'home' && previous !== 'settings' && previous !== 'setup') {
-      backend.consent(aiConsent === true).catch(() => {});
-    }
-    if (next === 'settings') {
-      stopTalkGuide();
-      stopCall();
-      if ($('compose-form') && state.mode === 'compose') state.words = $('words').value;
-      dismissFeedback();
-      stopAudio(false, true);
-      cancelVoice();
-      if (state.mode.startsWith('voice-') || state.mode === 'recording') setMode('idle', '');
-      if (state.mode === 'loading') compose('', '');
-      renderSettings();
-      loadSettings();
-    } else if (next === 'home') {
-      if (state.audio?.origin === 'preview') stopAudio();
-      state.talkGuide = state.mode === 'idle' && !reducedMotion.matches && !state.audio?.active;
-      if (state.mode !== 'editing') renderCommunication();
-      $('home').classList.toggle('setup-arrival', previous === 'setup');
-    }
-    for (const page of ['home', 'settings', 'welcome', 'setup']) $(page).hidden = page !== next;
-    document.querySelector('.site-header').hidden = entering;
-    document.querySelector('.site-footer').hidden = entering;
-    updateNav();
-    if (!initial) {
-      window.scrollTo(0, 0);
-      const heading = next === 'home' && $('home-title').classList.contains('sr-only') ? 'work-title' : `${next}-title`;
-      $(heading)?.focus({ preventScroll: true });
-    }
+}
+/* "Speak in": ready sentences switch language directly; other sentences are made again in that language */
+function speakIn(to) {
+  if (!saying) return;
+  const pools = L => [...T[L].everyday, ...T[L].saved, ...T[L].recentList];
+  for (const L of ["en", "ms", "zh"]) {
+    const i = pools(L).indexOf(saying.text);
+    if (i > -1) { say(pools(to)[i], to, true); return; }
   }
+  settings.suggestionLanguage = to; savePrefs();
+  if (lastWords) { toast(t("newLang")); choose(lastWords); }
+}
 
-  const actions = {
-    talk: startTalk,
-    'cancel-voice': () => {
-      cancelVoice();
-      setMode('idle', 'talk');
-    },
-    'talk-again': startNewTalk,
-    type: () => {
-      state.transcript = null;
-      compose();
-    },
-    close: () => {
-      if (state.rejections.some(item => item?.pending)) return;
-      cancelVoice();
-      cancelSearch();
-      if (state.mode === 'compose' && $('words')) state.words = $('words').value;
-      dismissFeedback();
-      stopAudio();
-      if (state.transcript) {
-        state.transcript = null;
-        state.words = '';
-        state.result = null;
-        state.final = null;
-        state.candidates = [];
-      }
-      setMode('idle', 'talk');
-    },
-    'restore-transcript': () => {
-      if (!state.transcript || state.rejections.some(item => item?.pending)) return;
-      const input = $('words');
-      if (!input) return;
-      input.value = state.transcript.raw;
-      input.focus();
-      input?.dispatchEvent(new Event('input', { bubbles: true }));
-    },
-    'use-transcript-correction': () => {
-      const proposed = state.transcript?.review;
-      const input = $('words');
-      if (!proposed || !input || input.value !== state.transcript.raw
-          || state.rejections.some(item => item?.pending)) return;
-      input.value = proposed.text;
-      generate();
-    },
-    'speak-candidate': control => {
-      const index = Number(control.dataset.index);
-      if (state.rejections[index]) return;
-      selectCandidate(index);
-      playPhrase('final', currentCandidate());
-    },
-    'speak-own': () => {
-      const value = readWords(500);
-      if (!value) return;
-      selectCandidate(-1);
-      playPhrase('final', { text: value, language: speech.speechLanguage(value, settings.language) });
-    },
-    'stop-result': () => {
-      const sound = state.audio;
-      if (sound?.origin !== 'final') return;
-      if (sound.active) stopAudio(true);
-      else if (sound.status === 'audioUnavailable') playPhrase('final', sound);
-    },
-    manual: useOwnWords,
-    'edit-words': () => compose(),
-    'edit-sentence': startEdit,
-    'cancel-edit': () => setMode(state.editFrom),
-    'reject-all': rejectAll,
-    'skip-feedback': () => finishFeedback(),
-    reject: control => rejectOne(Number(control.dataset.index)),
-    'undo-rejection': control => undoRejection(Number(control.dataset.index)),
-    'rejection-reason': control => {
-      const index = Number(control.dataset.index);
-      state.feedback = state.feedback === index ? null : index;
-      updateReasonRegion(state.feedback === null ? `reason-${index}` : 'feedback-title');
-    },
-    'speak-final': () => {
-      if (state.audio?.origin === 'final' && state.audio.active) stopAudio(true);
-      else if (currentCandidate()) {
-        playPhrase('final', currentCandidate());
-      }
-    },
-    'preview-voice': () => {
-      if (state.audio?.origin === 'preview' && state.audio.active) stopAudio(true);
-      else playPhrase('preview', { text: quickPhrase('water', settings.language), language: settings.language });
-    },
-    'clarify-answer': control => {
-      state.words = state.result.answers[Number(control.dataset.index)];
-      compose();
-    },
-    quick: control => {
-      const need = control.dataset.need;
-      if (urgentActive()) {
-        if (need === 'urgentHelp') stopAudio(true, true);
-        return;
-      }
-      if (state.voice) {
-        cancelVoice();
-        setMode('idle', '');
-      }
-      playPhrase('quick', { need, text: quickPhrase(need, settings.language), language: settings.language });
-    },
-    'log-out': () => {
-      resetDemo();
-      backend.logout().catch(() => {});
-    },
-    'confirm-profile': () => clearConfirmation('profile', true),
-    'cancel-clear-profile': () => clearConfirmation('profile', false),
-    'clear-profile': async control => {
-      control.disabled = true;
-      try {
-        await backend.savedDetails(true);
-        if (!control.isConnected || state.route !== 'settings') return;
-        hasSavedDetails = false;
-        $('profile-confirmation').hidden = true;
-        updateDataControls();
-        $('profile-title').focus();
-        settingsNotice('profileCleared', 'settings-data-status');
-      } catch {
-        if (control.isConnected && state.route === 'settings') settingsNotice('serverUnavailable', 'settings-data-status');
-      } finally {
-        control.disabled = false;
-      }
-    },
-    'confirm-clear-feedback': () => clearConfirmation('feedback', true),
-    'cancel-clear-feedback': () => clearConfirmation('feedback', false),
-    'clear-feedback': async control => {
-      control.disabled = true;
-      try {
-        await backend.feedback(true);
-        if (!control.isConnected || state.route !== 'settings') return;
-        remembered = 0;
-        transient.length = 0;
-        for (const rejection of state.rejections) {
-          if (rejection) rejection.remembered = rejection.maybeSaved = false;
-        }
-        $('feedback-confirmation').hidden = true;
-        updateDataControls();
-        $('profile-title').focus();
-        settingsNotice('feedbackCleared', 'settings-data-status');
-      } catch {
-        if (control.isConnected && state.route === 'settings') settingsNotice('serverUnavailable', 'settings-data-status');
-      } finally {
-        control.disabled = false;
-      }
+/* ---------- Emergency contacts (stored by Java, up to 5, main first) ---------- */
+async function loadContacts() {
+  try {
+    const s = await backend.session(); sessionPartner = s.partner;
+    const { user } = await backend.post("session");
+    const all = [];
+    for (const [category, people] of Object.entries(user?.members || {})) {
+      for (const p of people) if (p.phone) all.push({ id: p.id, name: p.name, role: p.role && p.role !== category && p.role !== "Emergency contact" ? p.role : "", phone: p.phone, category });
     }
-  };
+    all.sort((a, b) => (b.id === user.callTarget) - (a.id === user.callTarget));
+    contacts = all.slice(0, 5);
+  } catch { /* server not reachable: keep what we had */ }
+  paint();
+}
+const initial = n => esc((n || "?").trim()[0].toUpperCase());
+const tel = c => "tel:" + c.phone.replace(/[^0-9+]/g, "");
+function renderContacts() {
+  const m = contacts[0];
+  $("mainContact").classList.toggle("none", !m);
+  $("mainContact").innerHTML = m
+    ? `<div class="face">${initial(m.name)}</div><b>${esc(m.name)}</b><small class="sub">${m.role ? esc(m.role) + " · " : ""}${esc(m.phone)}</small><br><span class="tag">${t("mainTag")}</span>
+       <div class="acts"><a href="${tel(m)}">${t("callShort")}</a><button data-remove="${m.id}">${t("remove")}</button></div>`
+    : `<div class="face">☎️</div><b>${t("noMain")}</b><p class="sub" style="margin-top:6px">${t("addFirst")}</p>`;
+  $("othersH").hidden = contacts.length < 2;
+  $("otherContacts").innerHTML = contacts.slice(1).map((c, i) => `<div class="contact"><span class="pic">${initial(c.name)}</span><div><b>${esc(c.name)}</b> <small>${esc(c.role)}</small><br><small>${esc(c.phone)}</small>
+      <div class="acts"><button data-main="${c.id}">${t("makeMain")}</button><a href="${tel(c)}">${t("callShort")}</a><button data-remove="${c.id}">${t("remove")}</button></div></div></div>`).join("")
+    + `<button class="add" id="addContact" ${contacts.length >= 5 ? "disabled" : ""}>${contacts.length >= 5 ? t("full") : "+ " + t("addContact")(contacts.length)}</button>`;
+}
+async function contactAction(action, fields, okMsg) {
+  try { await backend.session(); await backend.post(action, fields); if (okMsg) toast(okMsg); }
+  catch (e) { toast(e.serverMessage || t("serverUnavailable")); throw e; }
+  finally { await loadContacts(); }
+}
 
-  function showPhoneButton(contact) {
-    const link = $('phone-call');
-    link.hidden = !contact;
-    if (!contact) return;
-    link.href = 'tel:' + contact.phone.replace(/[^0-9+]/g, '');
-    $('phone-call-label').textContent = `${t('phoneCall')} ${contact.name}`;
-    $('phone-call-number').textContent = contact.phone;
+/* ---------- Emergency call: 3-second countdown, then the phone dials ---------- */
+let callIdx = 0, callT = [], siren = null;
+function stopCallTimers() { callT.forEach(clearTimeout); callT = []; playback.stop(); }
+function closeCall() { stopCallTimers(); stopSiren(); $("calling").classList.remove("on"); }
+function callPerson(i, now) {
+  if (!contacts.length && i !== "999") { toast(t("noContacts")); show("sos", true); return; }
+  stopCallTimers(); callIdx = i;
+  const c = i === "999" ? { name: "999", phone: "999" } : contacts[i];
+  $("callingFace").textContent = i === "999" ? "🚑" : (c.name[0] || "?").toUpperCase();
+  $("callingName").textContent = c.name; $("callingNum").textContent = c.phone;
+  $("calling").classList.add("on");
+  if (now) { connect(c); return; }
+  startSiren(3.2); if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]);
+  $("calling").dataset.state = "count"; let n = 3; $("countNum").textContent = n; $("cancelCall").focus();
+  const tick = () => { n--; if (n <= 0) connect(c); else { $("countNum").textContent = n; callT.push(setTimeout(tick, 1000)); } };
+  callT.push(setTimeout(tick, 1000));
+}
+function connect(c) {
+  stopSiren();
+  $("calling").dataset.state = "call";
+  $("emMsg").textContent = emText();
+  const sms = callIdx !== "999";
+  $("smsLink").hidden = !sms;
+  if (sms) $("smsLink").href = "sms:" + c.phone.replace(/[^0-9+]/g, "") + "?body=" + encodeURIComponent(emText());
+  $("callOthers").innerHTML = contacts.map((o, j) => j === callIdx ? "" : `<button data-switch="${j}">${esc(o.name)}</button>`).join("")
+    + (callIdx === "999" ? "" : `<button data-switch="999">🚑 999</button>`);
+  const nx = typeof callIdx === "number" && callIdx + 1 < contacts.length ? callIdx + 1 : null;
+  $("callNext").hidden = nx === null;
+  if (nx !== null) { $("callNext").textContent = t("noAnswer")(contacts[nx].name); $("callNext").onclick = () => callPerson(nx, true); }
+  $("hang").focus();
+  location.href = "tel:" + c.phone.replace(/[^0-9+]/g, "");   // the phone's own dialer makes the call
+}
+function sayEmergency() {
+  playback.stop();
+  playback.speak({ text: emText(), language: lang, voice: voice === "f" ? "female" : "male", origin: "quick" }, ttsConsent === true && navigator.onLine, () => {});
+}
+/* two-tone wailing siren, made in the browser (no sound file needed) */
+function startSiren(sec) {
+  stopSiren();
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)(), t0 = ac.currentTime;
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = "sawtooth"; o2.type = "square"; f.type = "lowpass"; f.frequency.value = 2600;
+    for (let x = 0; x < sec; x += 0.9) {
+      o.frequency.setValueAtTime(650, t0 + x); o.frequency.linearRampToValueAtTime(1350, t0 + x + 0.45); o.frequency.linearRampToValueAtTime(650, t0 + x + 0.9);
+      o2.frequency.setValueAtTime(325, t0 + x); o2.frequency.linearRampToValueAtTime(675, t0 + x + 0.45); o2.frequency.linearRampToValueAtTime(325, t0 + x + 0.9);
+    }
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.32, t0 + 0.06);
+    g.gain.setValueAtTime(0.32, t0 + sec - 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t0 + sec);
+    o.connect(f); o2.connect(f); f.connect(g).connect(ac.destination);
+    o.start(t0); o2.start(t0); o.stop(t0 + sec + 0.05); o2.stop(t0 + sec + 0.05);
+    o.onended = () => { try { ac.close(); } catch (e) {} };
+    siren = { ac, o, o2 };
+  } catch (e) {}
+}
+function stopSiren() { if (!siren) return; try { siren.o.stop(); siren.o2.stop(); siren.ac.close(); } catch (e) {} siren = null; }
+
+/* ---------- consent (AI suggestions + online voice) ---------- */
+function setAi(on) {
+  aiConsent = on; localData.saveAiConsent(on);
+  backend.consent(on).catch(() => {});
+  paint();
+}
+function setTts(on) { ttsConsent = on; localData.saveSpeechConsent(on); paint(); }
+
+/* ---------- events ---------- */
+$("goTalk").onclick = startTalk;
+$("goType").onclick = () => openType("", null);
+$("listenDone").onclick = () => voiceJob?.stop();
+$("listenType").onclick = () => { cancelVoice(); openType("", null); };
+$("listenCancel").onclick = () => { cancelVoice(); goTab("home"); };
+$("makeBtn").onclick = () => {
+  const v = $("typed").value.trim();
+  if (v) choose(v);
+  else { $("typed").focus(); $("typed").animate([{ transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "none" }], { duration: 250 }); }
+};
+$("tryAgain").onclick = tryAgain;
+$("repeat").onclick = speakNow;
+$("wrong").onclick = () => {
+  if (lastWords && result && !result.failed && saying) {
+    const gone = dismissed.get(lastWords) || new Set(); gone.add(keyOf(saying.text)); dismissed.set(lastWords, gone);
+    show("choose", true); renderChoose();
+  } else goTab("home");
+};
+$("finish").onclick = () => { saying = null; $("bubble").textContent = ""; goTab(tab); };
+$("homeSos").onclick = () => callPerson(0);
+$("hang").onclick = $("cancelCall").onclick = () => closeCall();
+$("sayAloud").onclick = sayEmergency;
+$("loud").onclick = () => { playback.stop(); startSiren(5); toast(t("chimed")); };
+$("chime").onclick = () => { const b = $("chime"); b.classList.remove("ring"); void b.offsetWidth; b.classList.add("ring"); startSiren(3); toast(t("chimed")); };
+$("navBack").onclick = () => navGo(-1); $("navFwd").onclick = () => navGo(1);
+$("saveSay").onclick = () => {
+  const s = $("bubble").textContent;
+  if (!savedExtra.includes(s)) { savedExtra.unshift(s); savedExtra = savedExtra.slice(0, 30); store.set('saved', savedExtra); renderLists(); }
+  $("saveSay").setAttribute("aria-pressed", "true"); toast(t("savedOk"));
+};
+$("saveWord").onclick = () => {
+  const w = $("newWord").value.trim(), m = $("newMeaning").value.trim();
+  if (!w) { $("newWord").focus(); return; }
+  dict.unshift({ w, m }); dict = dict.slice(0, 50); store.set('dict', dict); $("newWord").value = $("newMeaning").value = "";
+  renderDict(0); renderChips(); toast(t("wordSaved"));
+};
+$("contactForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, err = $("contactErr"); err.hidden = true;
+  const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+  try {
+    const reply = await (async () => { await backend.session(); return backend.post("partner-add", {
+      name: f.elements.name.value.trim(), role: f.elements.role.value.trim() || "Emergency contact",
+      phone: f.elements.phone.value.trim(), category: "Family", callPhrase: "", tone: "" }); })();
+    if (!contacts.length && reply.partnerId) await backend.post("call-target", { partner: reply.partnerId });
+    f.reset(); f.hidden = true; toast(t("contactSaved"));
+  } catch (ex) { err.textContent = ex.serverMessage || t("serverUnavailable"); err.hidden = false; }
+  finally { btn.disabled = false; loadContacts(); }
+});
+$("contactCancel").onclick = () => { $("contactForm").reset(); $("contactForm").hidden = true; };
+
+document.addEventListener("click", async e => {
+  if (e.target.closest("#openSheet")) { $("sheet").classList.add("on"); setTimeout(() => $("sheetClose").focus(), 50); return; }
+  if (e.target === $("sheet") || e.target.closest("#sheetClose")) { $("sheet").classList.remove("on"); return; }
+  if (e.target.closest("#logout")) { logout(); return; }
+  if (e.target.closest("#addContact")) { $("contactForm").hidden = false; $("contactForm").elements.name.focus(); return; }
+  const ch = e.target.closest("[data-chip]"); if (ch) { const ta = $("typed"); ta.value = (ta.value.trim() + " " + ch.dataset.chip).trim(); return; }
+  const an = e.target.closest("[data-answer]"); if (an) { $("typed").value = an.dataset.answer; choose(an.dataset.answer); return; }
+  const dl = e.target.closest("[data-del]"); if (dl) { dict.splice(+dl.dataset.del, 1); store.set('dict', dict); renderDict(); renderChips(); toast(t("deleted")); return; }
+  const s = e.target.closest("[data-say]"); if (s) { say(s.dataset.say, s.dataset.fixed ? lang : s.dataset.lang, !!s.dataset.fixed); return; }
+  const tb = e.target.closest("[data-tab]"); if (tb) { goTab(tb.dataset.tab); return; }
+  const sw = e.target.closest("[data-switch]"); if (sw) { callPerson(sw.dataset.switch === "999" ? "999" : +sw.dataset.switch, true); return; }
+  const mk = e.target.closest("[data-main]");
+  if (mk) { const c = contacts.find(x => x.id === mk.dataset.main); contactAction("call-target", { partner: mk.dataset.main }, t("mainTag") + ": " + (c?.name || "")).catch(() => {}); return; }
+  const rm = e.target.closest("[data-remove]");
+  if (rm) {
+    if (rm.dataset.remove === sessionPartner) return;
+    if (rm.dataset.sure !== "1") { rm.dataset.sure = "1"; rm.textContent = t("removeSure"); rm.classList.add("danger"); return; }
+    contactAction("partner-delete", { partner: rm.dataset.remove }, t("contactRemoved")).catch(() => {});
   }
+});
 
-  async function refreshCaregiver() {
-    try {
-      const contact = await backend.caregiver();
-      showPhoneButton(contact);
-      const hasContact = Boolean(contact);
-      const edit = $('caregiver-edit');
-      const remove = $('caregiver-remove');
-      if (edit) edit.hidden = !hasContact;
-      if (remove) remove.hidden = !hasContact;
-      if (state.route === 'settings' && $('caregiver-form') && contact) {
-        $('caregiver-name').value = contact.name;
-        $('caregiver-phone').value = contact.phone;
-      }
-    } catch {
-      // Without the Java server the chime still works; the phone button stays hidden.
-    }
-  }
+/* drawer */
+function drawer(open) { $("app").classList.toggle("open", open); $("menu").setAttribute("aria-expanded", open); if (open) $("closeMenu").focus(); }
+$("menu").onclick = () => drawer(true); $("closeMenu").onclick = $("scrim").onclick = () => drawer(false);
+addEventListener("keydown", e => { if (e.key === "Escape") { drawer(false); closeCall(); $("sheet").classList.remove("on"); } });
+$("toContacts").onclick = () => { drawer(false); show("sos", true); loadContacts(); };
+$("aiToggle").onclick = () => setAi(aiConsent !== true);
+$("ttsToggle").onclick = () => setTts(ttsConsent !== true);
+function seg(group, val) { document.querySelectorAll(`[data-group="${group}"] button`).forEach(b => b.setAttribute("aria-pressed", b.dataset.v === val)); }
+document.querySelectorAll("[data-group] button").forEach(b => b.onclick = () => {
+  const g = b.parentElement.dataset.group, v = b.dataset.v; seg(g, v);
+  if (g === "lang") { lang = v; settings.suggestionLanguage = "match"; savePrefs(); paint(); meetPaint(); }
+  if (g === "out") speakIn(v);
+  if (g === "voice") { voice = v; savePrefs(); }
+  if (g === "size") { document.documentElement.style.setProperty("--s", v); settings.size = SIZE_OF[v]; savePrefs(); }
+});
 
-  async function removeCaregiver(confirming = false) {
-    const status = $('caregiver-status');
-    const remove = $('caregiver-remove');
-    if (!confirming) {
-      // First click: ask inside the page (no browser dialog).
-      remove.textContent = t('caregiverRemoveYes');
-      remove.dataset.confirming = 'true';
-      status.textContent = t('caregiverRemoveConfirm');
-      status.hidden = false;
-      return;
-    }
-    remove.disabled = true;
-    try {
-      await backend.removeCaregiver();
-      showPhoneButton(null);
-      $('caregiver-name').value = '';
-      $('caregiver-phone').value = '';
-      $('caregiver-edit').hidden = true;
-      remove.hidden = true;
-      status.textContent = t('caregiverCleared');
-    } catch (error) {
-      status.textContent = error.serverMessage || t('serverUnavailable');
-    } finally {
-      status.hidden = false;
-      remove.disabled = false;
-      remove.textContent = t('caregiverRemove');
-      delete remove.dataset.confirming;
-    }
-  }
+/* log out: ends the demo session on the server; the introduction shows again */
+function logout() {
+  drawer(false); cancelVoice(); cancelSearch(); closeCall(); playback.stop();
+  localData.setDemoPaused(true);
+  backend.logout().catch(() => {});
+  me.introDone = false; saveMe();
+  contacts = []; result = null; lastWords = "";
+  goTab("home"); hist = ["home"]; hpos = 0; updateNav();
+  step = 0; $("meet").classList.remove("gone"); $("meet").removeAttribute("aria-hidden"); meetPaint();
+}
 
-  async function saveCaregiver(form) {
-    const status = $('caregiver-status');
-    const submit = form.querySelector('[type="submit"]');
-    submit.disabled = true;
-    try {
-      const contact = await backend.saveCaregiver(form.elements.name.value.trim(), form.elements.phone.value.trim());
-      showPhoneButton(contact);
-      $('caregiver-edit').hidden = !contact;
-      $('caregiver-remove').hidden = !contact;
-      status.textContent = t('caregiverSaved');
-    } catch (error) {
-      status.textContent = error.serverMessage || t('serverUnavailable');
-    } finally {
-      status.hidden = false;
-      submit.disabled = false;
-    }
-  }
+/* ---------- MEET: the little you introduces the app ---------- */
+let step = 0, loop = [], gender = me.gender || "";
+const STEPS = 5, PROFILE = 3;
+function clearLoop() { loop.forEach(clearTimeout); loop = []; }
+function reveal(el, text) {
+  const zh = lang === "zh", parts = zh ? [...text] : text.split(/(?<= )/), gap = zh ? 40 : 90;
+  el.innerHTML = parts.map((w, i) => `<span class="wd" style="animation-delay:${i * gap}ms">${esc(w)}</span>`).join("");
+}
+function demo() {
+  const box = $("demoWords"), bub = $("meetSay");
+  box.classList.remove("fly"); box.innerHTML = ""; bub.classList.remove("show"); mood("avMeet", "");
+  t("demoWords").forEach((w, i) => loop.push(setTimeout(() => box.insertAdjacentHTML("beforeend", `<span class="dw">${esc(w)}</span>`), 400 + i * 500)));
+  loop.push(setTimeout(() => box.classList.add("fly"), 2100));
+  loop.push(setTimeout(() => { bub.textContent = t("i2s"); bub.classList.add("show"); mood("avMeet", "speaking"); }, 2600));
+  loop.push(setTimeout(() => { mood("avMeet", "happy"); burst("avMeet"); }, 4800));
+  loop.push(setTimeout(demo, 7000));
+}
+function renderGender() { $("pGender").innerHTML = ["m", "f"].map((g, i) => `<button type="button" data-g="${g}" aria-pressed="${gender === g}">${t("genders")[i]}</button>`).join(""); }
+function checkProfile() {
+  const ok = !!($("pName").value.trim() && gender && $("pConsent").checked);
+  $("meetNext").disabled = step === PROFILE && !ok; $("pNeed").hidden = step !== PROFILE || ok;
+}
+function swatch(list, key, box, names) {
+  $(box).innerHTML = list.map((c, i) => `<button class="sw-btn" style="background:${c}" aria-label="${names[i]}" title="${names[i]}" aria-pressed="${look[key] === c}" data-k="${key}" data-v="${c}"></button>`).join("");
+}
+function buildOptions() {
+  swatch(SKINS, "skin", "optSkin", t("skinNames")); swatch(COLOURS, "color", "optColour", t("colourNames"));
+  $("optHair").innerHTML = HAIRS.map((h, i) => `<button class="pick" data-k="hair" data-v="${h}" aria-pressed="${look.hair === h}">${t("hairs")[i]}</button>`).join("");
+  $("optGlasses").innerHTML = [[false, "no"], [true, "yes"]].map(([v, k]) => `<button class="pick" data-k="glasses" data-v="${v}" aria-pressed="${look.glasses === v}">${t(k)}</button>`).join("");
+}
+function meetPaint() {
+  if ($("meet").classList.contains("gone")) return;
+  clearLoop();
+  $("meet").dataset.step = step;
+  reveal($("meetH"), t("meetH")[step]); $("meetP").textContent = t("meetP")[step];
+  $("meetNext").textContent = step === STEPS - 1 ? t("thatsMe") : t("next");
+  $("meetBar").style.width = ((step + 1) / STEPS * 100) + "%";
+  $("profile").classList.toggle("on", step === PROFILE); $("meet").classList.toggle("profiling", step === PROFILE);
+  $("meetSkip").style.visibility = step === PROFILE ? "hidden" : ""; renderGender(); checkProfile();
+  $("builder").classList.toggle("on", step === STEPS - 1); $("meet").classList.toggle("building", step === STEPS - 1); buildOptions();
+  $("demoCalling").textContent = t("callingWho")(contacts[0]?.name || t("demoWords")[0]);
+  mood("avMeet", step === 0 ? "happy" : "");
+  if (step === 1) demo();
+}
+function finishProfile() {
+  me.name = $("pName").value.trim(); me.gender = gender; saveMe();
+  // The consent box covers AI suggestions, voice-to-text and the online voice.
+  if (localData.demoPaused()) { localData.setDemoPaused(false); backend.resumeDemo(); }
+  aiConsent = true; ttsConsent = true;
+  localData.saveAiConsent(true); localData.saveSpeechConsent(true);
+  backend.consent(true).catch(() => {});
+  loadContacts();
+}
+function closeMeet() {
+  clearLoop();
+  me.look = look; me.introDone = true; saveMe();
+  $("meet").classList.add("gone"); $("meet").setAttribute("aria-hidden", "true");
+  drawAvatars(); paint();
+  setTimeout(() => { mood("avHome", "happy"); burst("avHome"); }, 500); $("goTalk").focus();
+}
+$("pGender").addEventListener("click", e => {
+  const b = e.target.closest("[data-g]"); if (!b) return;
+  gender = b.dataset.g; voice = gender; seg("voice", gender); savePrefs();
+  look.hair = gender === "m" ? "short" : "bun";
+  renderGender(); drawAvatars(); mood("avMeet", "happy"); checkProfile();
+});
+$("pName").addEventListener("input", checkProfile); $("pConsent").addEventListener("change", checkProfile);
+$("builder").addEventListener("click", e => {
+  const b = e.target.closest("[data-k]"); if (!b) return;
+  let v = b.dataset.v; if (b.dataset.k === "glasses") v = v === "true";
+  look[b.dataset.k] = v; buildOptions(); drawAvatars(); mood("avMeet", "happy");
+});
+$("meetNext").onclick = () => {
+  if (step === PROFILE) { if ($("meetNext").disabled) return; finishProfile(); paint(); }
+  if (step < STEPS - 1) { step++; meetPaint(); } else closeMeet();
+};
+$("meetSkip").onclick = () => {
+  const ready = me.name && aiConsent !== null && !localData.demoPaused();
+  if (step < PROFILE && !ready) { step = PROFILE; meetPaint(); } else closeMeet();
+};
+function openMeet(at) { drawer(false); step = at; $("meet").classList.remove("gone"); $("meet").removeAttribute("aria-hidden"); meetPaint(); }
+$("changeLook").onclick = () => openMeet(STEPS - 1);
+$("replayIntro").onclick = () => openMeet(0);
 
-  async function loadSettings() {
-    refreshCaregiver();
-    const panel = $('profile-title');
-    try {
-      const [details, history] = await Promise.all([backend.savedDetails(), backend.feedback()]);
-      if (!panel.isConnected || state.route !== 'settings') return;
-      hasSavedDetails = details.hasSavedDetails;
-      remembered = history.count;
-      updateDataControls();
-    } catch {
-      if (panel.isConnected && state.route === 'settings') settingsNotice('serverUnavailable', 'settings-data-status');
-    }
-  }
+/* ---------- keep in step with other tabs / connection ---------- */
+addEventListener("online", () => { if (aiConsent !== null && !localData.demoPaused()) backend.consent(aiConsent === true).catch(() => {}); });
+addEventListener("pagehide", () => { cancelVoice(); cancelSearch(); playback.stop(); stopSiren(); });
 
-  function stopTalkGuide() {
-    state.talkGuide = false;
-    $('talk')?.parentElement.setAttribute('data-guide', 'false');
-  }
-
-  $('communication').addEventListener('pointerdown', event => {
-    if (event.target.closest('#talk')) stopTalkGuide();
-  });
-  $('communication').addEventListener('keydown', event => {
-    if (event.target.id === 'talk' && ['Enter', ' '].includes(event.key)) stopTalkGuide();
-  });
-  $('communication').addEventListener('animationend', event => {
-    if (event.animationName === 'talk-invitation') stopTalkGuide();
-  });
-  $('main').addEventListener('click', event => {
-    const action = event.target.closest('[data-action]');
-    if (action) actions[action.dataset.action](action);
-  });
-  $('main').addEventListener('change', event => {
-    const control = event.target;
-    if (control.name === 'onlineSpeech') {
-      updateSpeechConsent(control.checked);
-      reportConsentSave(localData.saveSpeechConsent(control.checked));
-    } else if (control.name === 'aiAssistance') {
-      updateAiConsent(control.checked);
-      reportConsentSave(localData.saveAiConsent(control.checked));
-    } else if (Object.hasOwn(settings, control.name)) {
-      changeSetting(control);
-    }
-  });
-  $('main').addEventListener('input', event => {
-    if (event.target.id !== 'words') return;
-    event.target.removeAttribute('aria-invalid');
-    $('words-error').hidden = true;
-    const correction = $('communication').querySelector('[data-action="use-transcript-correction"]');
-    if (correction) correction.disabled = event.target.value !== state.transcript.raw;
-  });
-  $('main').addEventListener('submit', event => {
-    event.preventDefault();
-    const form = event.target;
-    if (form.id === 'compose-form') {
-      if (state.mode === 'editing') confirmEdit();
-      else generate();
-    } else if (form.id === 'spoken-words-form') {
-      generate();
-    } else if (form.id === 'feedback-form') {
-      finishFeedback(form);
-    } else if (form.id === 'caregiver-form') {
-      saveCaregiver(form);
-    }
-  });
-  $('call').addEventListener('click', call);
-  // The settings panels are re-rendered with innerHTML, so listen on the
-  // document instead of the (disposable) buttons.
-  document.addEventListener('click', event => {
-    const target = event.target.closest('#caregiver-edit, #caregiver-remove');
-    if (!target) return;
-    if (target.id === 'caregiver-edit') {
-      $('caregiver-name').focus();
-      $('caregiver-status').hidden = true;
-    } else {
-      removeCaregiver(target.dataset.confirming === 'true');
-    }
-  });
-  document.querySelector('.brand').addEventListener('click', event => {
-    if (state.route !== 'home') return;
-    event.preventDefault();
-    window.scrollTo(0, 0);
-    ($('work-title') || $('home-title')).focus({ preventScroll: true });
-  });
-  $('quick-stop').addEventListener('click', () => {
-    stopAudio(true);
-    $('quick-grid').querySelector('[aria-pressed="true"]')?.focus();
-  });
-  document.querySelector('.skip').addEventListener('click', event => {
-    event.preventDefault();
-    $('main').focus();
-  });
-  window.addEventListener('hashchange', () => route());
-  window.addEventListener('online', () => {
-    if (demoPaused) backend.logout().catch(() => {});
-    else if (aiConsent !== null && ['home', 'settings'].includes(state.route)) backend.consent(aiConsent).catch(() => {});
-  });
-  window.addEventListener('storage', event => {
-    if (event.storageArea !== localStorage) return;
-    if (event.key === localData.demoPausedStorageKey && localData.demoPaused() && !demoPaused) {
-      resetDemo();
-      return;
-    }
-    if (event.key === localData.speechConsentStorageKey || event.key === null) updateSpeechConsent(localData.speechConsent());
-    if (event.key === localData.aiConsentStorageKey || event.key === null) {
-      const decision = localData.aiConsent();
-      updateAiConsent(decision);
-      if (decision === null && ['home', 'settings'].includes(state.route)) backend.consent(false).catch(() => {});
-    }
-  });
-  window.addEventListener('resize', placeQuickOutput);
-  reducedMotion.addEventListener('change', event => {
-    if (event.matches) stopTalkGuide();
-  });
-  window.addEventListener('pagehide', () => {
-    stopTalkGuide();
-    cancelVoice();
-    cancelSearch();
-    stopAudio(false, true);
-    stopCall();
-  });
-  for (const node of document.querySelectorAll('[data-icon]')) node.innerHTML = icon(node.dataset.icon);
-  applyPreferences();
-  renderQuickNeeds();
-  updateCall();
-  route(true);
-  if (demoPaused && navigator.onLine) backend.logout().catch(() => {});
+/* ---------- start ---------- */
+seg("lang", lang); seg("voice", voice); seg("size", SIZES[settings.size] || "1"); seg("out", lang);
+document.documentElement.style.setProperty("--s", SIZES[settings.size] || "1");
+$("pName").value = me.name || ""; $("pConsent").checked = false;
+drawAvatars(); paint();
+const needsIntro = !me.introDone || !me.name || aiConsent === null || localData.demoPaused();
+if (needsIntro) { step = 0; meetPaint(); }
+else { $("meet").classList.add("gone"); $("meet").setAttribute("aria-hidden", "true"); loadContacts(); }
+if (localData.demoPaused() && navigator.onLine) backend.logout().catch(() => {});
 })();
