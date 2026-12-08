@@ -11,4 +11,9 @@ if [ -n "$AI_API_KEY" ]; then
   } > config.txt
 fi
 mkdir -p data
-exec java -cp out mywords.web.BrowserMain --no-open
+# MYWORDS_UI=classic brings back the old MyWords.html page; default is the v1 interface.
+# AI suggestions stay off online unless the host sets MYWORDS_AI_ONLINE=true (privacy note: "AI off until turned on").
+v1=true
+[ "$MYWORDS_UI" = "classic" ] && v1=false
+exec java -Dmywords.v1="$v1" -Dmywords.hybrid.online="${MYWORDS_AI_ONLINE:-false}" \
+    -cp out mywords.web.BrowserMain --no-open
