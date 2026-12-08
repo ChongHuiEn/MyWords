@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.Semaphore;
 import mywords.ai.AIHelper;
+import mywords.ai.GenerationRequest;
 import mywords.ai.V1Trace;
 import mywords.app.AppController;
 import mywords.app.RequestSnapshot;
@@ -47,6 +48,7 @@ final class BrowserApp {
     private final HybridEngine hybrid;
     private final HybridProvider provider;
     private final HybridVerifier verifier;
+    private final MemoryManager memoryManager = new MemoryManager();
     private final Semaphore providerSlot = new Semaphore(1);
     private final Session[] sessions = new Session[20];
     private int sessionCount;
@@ -59,6 +61,10 @@ final class BrowserApp {
     @FunctionalInterface
     interface HybridProvider {
         String ask(String keywords, Language language) throws AIServiceException;
+
+        default String ask(GenerationRequest request, Language language) throws AIServiceException {
+            return ask(request.getKeywords(), language);
+        }
     }
 
     @FunctionalInterface
@@ -69,7 +75,8 @@ final class BrowserApp {
     static final HybridProvider LOCAL_ONLY = (keywords, language) -> null;
 
     private record HybridRequest(Session session, ConversationPartner partner, String keywords,
-                                 String id, HybridEngine.Turn turn, boolean v1) {}
+                                 String id, HybridEngine.Turn turn, boolean v1,
+                                 GenerationRequest memoryRequest) {}
 
     private static final class Session {
         final String token;
@@ -600,7 +607,20 @@ final class BrowserApp {
             V1Trace.record("initial-route", turn.action());
             boolean offerOnline = checkOffer && "fallback".equals(turn.action())
                     && hybrid.begin(revision, modelKeywords, language, true).modelNeeded();
-            request = new HybridRequest(session, partner, keywords, BrowserRecords.token(), turn, useV1);
+            String requestId = BrowserRecords.token();
+            GenerationRequest memoryRequest = null;
+            if (useV1 && share) {
+                Phrase[] phraseCandidates = files.getPhrases(session.profile, partner.getPartnerId());
+                Feedback[] feedbackCandidates = files.getFeedback(session.profile, partner.getPartnerId());
+                Phrase[] allowedPhrases = memoryManager.selectPhrases(modelKeywords, partner.getContextCode(),
+                        phraseCandidates, MemoryManager.MAX_PHRASES);
+                Feedback[] allowedFeedback = memoryManager.selectFeedback(modelKeywords, partner.getContextCode(),
+                        feedbackCandidates, MemoryManager.MAX_FEEDBACK);
+                memoryRequest = new GenerationRequest(requestId, session.profile, partner.getPartnerId(),
+                        partner.getContextCode(), modelKeywords, profile.getLanguageStyle(),
+                        partner.getPreferredTone(), true, allowedPhrases, allowedFeedback);
+            }
+            request = new HybridRequest(session, partner, keywords, requestId, turn, useV1, memoryRequest);
             if (!turn.modelNeeded()) {
                 return useV1 ? publishV1(request, turn, offerOnline) : publishHybrid(request, turn, false);
             }
@@ -614,7 +634,9 @@ final class BrowserApp {
                 synchronized (this) {
                     if (!current(request)) return staleSuggestion();
                 }
-                response = provider.ask(request.turn().source(), request.turn().language());
+                response = request.memoryRequest() == null
+                        ? provider.ask(request.turn().source(), request.turn().language())
+                        : provider.ask(request.memoryRequest(), request.turn().language());
                 V1Trace.record("ilmu-generation-output", response);
                 if (request.v1()) {
                     verifiedTurn = hybrid.complete(request.turn(), request.turn().revision(), true, response,

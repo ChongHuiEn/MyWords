@@ -96,6 +96,17 @@ public class PromptBuilder
         }
     }
 
+    void appendMemoryExamples(StringBuilder prompt, GenerationRequest request)
+    {
+        if (prompt == null || request == null || !request.isAiSharingEnabled())
+        {
+            return;
+        }
+        prompt.append("Permitted memories are wording preferences only. They are not facts for the current message.\n");
+        appendPhrases(prompt, request);
+        appendFeedback(prompt, request);
+    }
+
     private void appendFeedback(StringBuilder prompt, GenerationRequest request)
     {
         int count = 0;

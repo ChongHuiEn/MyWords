@@ -112,14 +112,45 @@ public class AIHelper
         return generateHybridContent(keywords, language, SemanticVerifier.MODEL);
     }
 
+    /** V1 hybrid request with Role C's already scoped and ranked wording memories. */
+    public String generateV1HybridContent(GenerationRequest request, Language language) throws AIServiceException {
+        if (request == null || !request.isAiSharingEnabled()
+                || !CommunicationRules.isValidKeywords(request.getKeywords())
+                || !CommunicationRules.isKnownContext(request.getContextCode())
+                || !CommunicationRules.hasText(request.getProfileId())
+                || !CommunicationRules.hasText(request.getPartnerId())
+                || language == null) {
+            throw new AIServiceException("The V1 memory request is unavailable.");
+        }
+        return generateHybridContent(request.getKeywords(), language, SemanticVerifier.MODEL, request);
+    }
+
     private String generateHybridContent(String keywords, Language language, String requiredModel)
             throws AIServiceException {
+        return generateHybridContent(keywords, language, requiredModel, null);
+    }
+
+    private String generateHybridContent(String keywords, Language language, String requiredModel,
+                                         GenerationRequest memoryRequest)
+            throws AIServiceException {
         if (!hybrid) throw new AIServiceException("The hybrid provider is unavailable.");
-        String prompt = "Language mode: " + language.code + "\nUser text: " + AIResponseParser.quote(keywords);
+        String prompt = memoryRequest == null
+                ? "Language mode: " + language.code + "\nUser text: " + AIResponseParser.quote(keywords)
+                : buildV1HybridPrompt(memoryRequest, language);
         boolean intentChoices = requiredModel != null && IntentExpansion.allows(keywords);
         String response = ask(prompt, requiredModel, intentChoices);
         if (requiredModel != null) parser.requireModel(response, requiredModel);
         return parser.extractContent(response, true);
+    }
+
+    String buildV1HybridPrompt(GenerationRequest request, Language language) {
+        StringBuilder prompt = new StringBuilder("Language mode: ").append(language.code).append('\n');
+        prompt.append("Context: ").append(AIResponseParser.quote(request.getContextCode())).append('\n');
+        prompt.append("Language style: ").append(AIResponseParser.quote(request.getLanguageStyle())).append('\n');
+        prompt.append("Partner tone: ").append(AIResponseParser.quote(request.getPreferredTone())).append('\n');
+        promptBuilder.appendMemoryExamples(prompt, request);
+        prompt.append("User text: ").append(AIResponseParser.quote(request.getKeywords()));
+        return prompt.toString();
     }
 
     /** The V1 caller checks consent and sends only the typed/spoken words and eligible candidates. */

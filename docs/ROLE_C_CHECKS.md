@@ -57,6 +57,14 @@ harness checks context isolation, not profile/partner filtering inside
 `MemoryManager` itself. These fictional checks do not establish clinical
 effectiveness.
 
+### V1 integration follow-up (8 December 2026)
+
+The separate [V1 Role C memory integration record](V1_ROLE_C_MEMORY_INTEGRATION.md)
+documents checks of the full `BrowserApp` → `MemoryManager` → `GenerationRequest`
+path and the prompt's final profile, partner, context and reuse-consent filters.
+The original note above remains accurate about the scope of this logic-only
+harness.
+
 ## Generic-versus-memory comparison plan (draft for D's review)
 
 **Status:** Scenarios are prepared for review with D. No AI comparison has been

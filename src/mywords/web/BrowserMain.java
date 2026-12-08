@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import mywords.ai.AIHelper;
+import mywords.ai.GenerationRequest;
 import mywords.ai.TranscriptRefinement;
 import mywords.ai.V1Trace;
 import mywords.app.DemoData;
@@ -49,7 +50,23 @@ public final class BrowserMain implements AutoCloseable {
         if (v1 || (!online && Boolean.getBoolean("mywords.hybrid"))) {
             hybrid = BrowserApp.LOCAL_ONLY;
             if (Boolean.getBoolean("mywords.hybrid.online")) {
-                hybrid = v1 ? hybridAi::generateV1HybridContent : hybridAi::generateHybridContent;
+                if (v1) {
+                    hybrid = new BrowserApp.HybridProvider() {
+                        @Override
+                        public String ask(String keywords, mywords.hybrid.Language language)
+                                throws mywords.exception.AIServiceException {
+                            return hybridAi.generateV1HybridContent(keywords, language);
+                        }
+
+                        @Override
+                        public String ask(GenerationRequest request, mywords.hybrid.Language language)
+                                throws mywords.exception.AIServiceException {
+                            return hybridAi.generateV1HybridContent(request, language);
+                        }
+                    };
+                } else {
+                    hybrid = hybridAi::generateHybridContent;
+                }
                 if (v1) verifier = hybridAi::verifyV1HybridCandidates;
             }
         }

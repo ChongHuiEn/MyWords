@@ -12,9 +12,14 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import mywords.ai.AIHelper;
+import mywords.ai.GenerationRequest;
 import mywords.app.DemoData;
 import mywords.exception.AIServiceException;
+import mywords.model.ConversationPartner;
+import mywords.model.Feedback;
+import mywords.model.Phrase;
 import mywords.storage.FileManager;
 
 public final class V1BrowserChecks {
@@ -33,7 +38,8 @@ public final class V1BrowserChecks {
         CountDownLatch release = new CountDownLatch(1);
         CountDownLatch logoutEntered = new CountDownLatch(1);
         CountDownLatch logoutRelease = new CountDownLatch(1);
-        BrowserApp.HybridProvider fake = (words, language) -> {
+        AtomicReference<GenerationRequest> sentMemoryRequest = new AtomicReference<>();
+        BrowserApp.HybridProvider baseFake = (words, language) -> {
             provider.incrementAndGet();
             if ("Kepala sakit.".equals(words)) return """
                 {"version":1,"action":"suggest","candidates":[
@@ -142,6 +148,19 @@ public final class V1BrowserChecks {
             if ("invalid response".equals(words)) return "invalid";
             throw new AIServiceException("test provider failure");
         };
+        BrowserApp.HybridProvider fake = new BrowserApp.HybridProvider() {
+            @Override
+            public String ask(String words, mywords.hybrid.Language language) throws AIServiceException {
+                return baseFake.ask(words, language);
+            }
+
+            @Override
+            public String ask(GenerationRequest request, mywords.hybrid.Language language)
+                    throws AIServiceException {
+                sentMemoryRequest.set(request);
+                return baseFake.ask(request.getKeywords(), language);
+            }
+        };
         String guestProfile;
         String rojakProfile;
         String fixtureCookie;
@@ -178,8 +197,11 @@ public final class V1BrowserChecks {
             origin = "http://127.0.0.1:" + server.port();
             var home = HTTP.send(HttpRequest.newBuilder(URI.create(origin)).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
-            check(home.body(), "Let me finish my sentence.");
-            check(home.body(), "Your words matter.");
+            check(home.body(), "<title>MyWords</title>");
+            var copy = HTTP.send(HttpRequest.newBuilder(URI.create(origin + "/copy.js")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            check(copy.body(), "Let me finish my sentence.");
+            check(copy.body(), "Your words matter.");
             check(post("demo", ""), "\"hybridPreview\":true");
             String activeGuest = cookie;
             check(post("logout", ""), "\"user\":null");
@@ -246,6 +268,39 @@ public final class V1BrowserChecks {
             }
             suggest("printer, paper", "en-MY", false);
             if (provider.get() != 0) throw new AssertionError("Per-turn opt-out did not prevent sharing");
+
+            ConversationPartner activePartner = files.getPartner(guestProfile, partner);
+            String activeContext = activePartner.getContextCode();
+            long fixtureTime = System.currentTimeMillis() + 5000L;
+            Phrase allowedPhrase = new Phrase(files.nextId("PH"), guestProfile, partner, activeContext,
+                    "printer paper", "Could you put the paper in the printer, please?", true, fixtureTime);
+            files.savePhrase(allowedPhrase);
+            Phrase privatePhrase = new Phrase(files.nextId("PH"), guestProfile, partner, activeContext,
+                    "printer paper", "Do not send this private phrase.", false, fixtureTime + 1L);
+            files.savePhrase(privatePhrase);
+
+            ConversationPartner otherPartner = new ConversationPartner(files.nextId("CP"), guestProfile,
+                    activeContext, "Another fictional listener", "");
+            files.savePartner(otherPartner);
+            files.savePhrase(new Phrase(files.nextId("PH"), guestProfile, otherPartner.getPartnerId(),
+                    activeContext, "printer paper", "Phrase belonging to another partner.", true, 700L));
+            ConversationPartner otherProfilePartner = files.getPartner(rojakProfile, rojakPartner);
+            files.savePhrase(new Phrase(files.nextId("PH"), rojakProfile, rojakPartner,
+                    otherProfilePartner.getContextCode(), "printer paper",
+                    "Phrase belonging to another profile.", true, fixtureTime + 2L));
+
+            Feedback allowedFeedback = new Feedback(files.nextId("FB"), guestProfile, partner, activeContext,
+                    "printer paper", "Could you put paper in the printer?", "APPROVE", "NONE", "", true, fixtureTime + 3L);
+            files.recordDecision(allowedFeedback, null);
+            Feedback privateFeedback = new Feedback(files.nextId("FB"), guestProfile, partner, activeContext,
+                    "printer paper", "Private feedback example.", "APPROVE", "NONE", "", false, fixtureTime + 4L);
+            files.recordDecision(privateFeedback, null);
+            files.recordDecision(new Feedback(files.nextId("FB"), guestProfile, otherPartner.getPartnerId(),
+                    activeContext, "printer paper", "Other partner feedback.", "APPROVE", "NONE", "", true, fixtureTime + 5L), null);
+            files.recordDecision(new Feedback(files.nextId("FB"), rojakProfile, rojakPartner,
+                    otherProfilePartner.getContextCode(), "printer paper", "Other profile feedback.",
+                    "APPROVE", "NONE", "", true, fixtureTime + 6L), null);
+
             String headache = ordinaryCommunication(suggest("Kepala sakit.", "ms-MY", true));
             check(headache, "\"text\":\"Kepala saya sakit.\"");
             String dizzy = ordinaryCommunication(suggest("我有一点头晕。", "zh-MY", true));
@@ -259,6 +314,41 @@ public final class V1BrowserChecks {
             String online = suggest("printer, paper", "en-MY", true);
             check(online, "\"source\":\"AI\"");
             check(online, "\"assistance\":\"online\"");
+            GenerationRequest captured = sentMemoryRequest.get();
+            if (captured == null || !guestProfile.equals(captured.getProfileId())
+                    || !partner.equals(captured.getPartnerId())) {
+                throw new AssertionError("V1 did not send a memory snapshot for the active profile and partner");
+            }
+            Phrase[] selectedPhrases = captured.getAllowedPhrases();
+            boolean foundAllowedPhrase = false;
+            for (Phrase item : selectedPhrases) {
+                if (!guestProfile.equals(item.getProfileId()) || !partner.equals(item.getPartnerId())
+                        || !activeContext.equals(item.getContextCode()) || !item.isAllowAIReuse()
+                        || "Do not send this private phrase.".equals(item.getConfirmedText())
+                        || "Phrase belonging to another partner.".equals(item.getConfirmedText())
+                        || "Phrase belonging to another profile.".equals(item.getConfirmedText())) {
+                    throw new AssertionError("V1 sent a private or cross-scope phrase to the provider");
+                }
+                if (allowedPhrase.getPhraseId().equals(item.getPhraseId())) foundAllowedPhrase = true;
+            }
+            if (!foundAllowedPhrase) {
+                throw new AssertionError("V1 did not select the relevant, reusable phrase");
+            }
+            Feedback[] selectedFeedback = captured.getAllowedFeedback();
+            boolean foundAllowedFeedback = false;
+            for (Feedback item : selectedFeedback) {
+                if (!guestProfile.equals(item.getProfileId()) || !partner.equals(item.getPartnerId())
+                        || !activeContext.equals(item.getContextCode()) || !item.isAllowAIReuse()
+                        || "Private feedback example.".equals(item.getCandidateText())
+                        || "Other partner feedback.".equals(item.getCandidateText())
+                        || "Other profile feedback.".equals(item.getCandidateText())) {
+                    throw new AssertionError("V1 sent unconsented or cross-scope feedback to the provider");
+                }
+                if (allowedFeedback.getFeedbackId().equals(item.getFeedbackId())) foundAllowedFeedback = true;
+            }
+            if (!foundAllowedFeedback) {
+                throw new AssertionError("V1 did not select the relevant, reusable feedback");
+            }
             Path log = dir.resolve("ai_log.txt");
             check(Files.readString(log), "Could you put paper in the printer?");
             for (String input : new String[]{"hungry roti planta", "hungry roti plantar"}) {
@@ -350,11 +440,16 @@ public final class V1BrowserChecks {
             String request = local.split("\"request\":\"", 2)[1].split("\"", 2)[0];
             String receipt = "partner=" + partner + "&receipt=" + UUID.randomUUID();
             String pick = receipt + "&request=" + request + "&index=0";
+            int feedbackBeforeReject = files.getFeedback(guestProfile, partner).length;
             check(post("v1-reject", pick), "\"remembered\":false");
-            if (files.getFeedback(guestProfile, partner).length != 0) throw new AssertionError("Saved unconsented feedback");
+            if (files.getFeedback(guestProfile, partner).length != feedbackBeforeReject) {
+                throw new AssertionError("Saved unconsented feedback");
+            }
             check(post("v1-reject", pick + "&remember=true&correction=Please+bring+my+porridge."),
                     "\"remembered\":true");
-            if (files.getFeedback(guestProfile, partner).length != 1) throw new AssertionError("Feedback count");
+            if (files.getFeedback(guestProfile, partner).length != feedbackBeforeReject + 1) {
+                throw new AssertionError("Feedback count");
+            }
             String formal = suggest("porridge", "en-MY", false);
             check(formal, "Please bring my porridge.");
             if (formal.contains("Can I have some porridge")) {
@@ -369,7 +464,9 @@ public final class V1BrowserChecks {
             suggest("something in another tab", "", false);
             check(post("v1-undo", receipt), "\"ok\":true");
             check(post("v1-undo", receipt), "\"ok\":true");
-            if (files.getFeedback(guestProfile, partner).length != 0) throw new AssertionError("Undo retained feedback");
+            if (files.getFeedback(guestProfile, partner).length != feedbackBeforeReject) {
+                throw new AssertionError("Undo retained feedback");
+            }
             check(suggest("blue cup", "", false), "Please bring the blue cup.");
             check(suggest("not blue cup", "", false), "\"suggestions\":[]");
             String pending = suggest("porridge", "en-MY", false);
