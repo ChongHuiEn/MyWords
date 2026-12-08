@@ -2,6 +2,21 @@
 
 Date: 8 December 2026 (MYT)
 
+Submission baseline: current `main`, `6b6b15f36aef2691ffb722a348fc0a5b18782e97`.
+
+## Storage and consent boundary
+
+The V1 **Saved by you** phrasebook lives in the browser's `localStorage`. The
+browser uses it for offline suggestions; it is not loaded into this Java memory
+selection and is not sent to ILMU. Separately, `BrowserApp` may select Java
+`Phrase` and `Feedback` records from `FileManager` for an online prompt, but only
+when each record has `allowAIReuse=true` and matches the active profile,
+partner, context and input. Profile AI permission and the current online choice
+are also required. The V1 rejection handler currently creates feedback with
+`allowAIReuse=false`; the V1 screen does not let a person turn that permission
+on. Therefore this integration does not make browser-saved phrases reusable by
+AI and does not enable AI reuse for new V1 rejection records.
+
 ## Behavior
 
 For an online V1 suggestion, Java first reads phrase and feedback arrays scoped by
