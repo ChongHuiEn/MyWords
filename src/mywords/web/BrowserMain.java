@@ -34,7 +34,7 @@ public final class BrowserMain implements AutoCloseable {
         String envPort = System.getenv("PORT"); // set by hosting services such as Railway; unset on a laptop
         boolean online = envPort != null && !envPort.isBlank();
         int port = online ? Integer.parseInt(envPort.trim()) : 8080;
-        boolean v1 = !online && Boolean.getBoolean("mywords.v1");
+        boolean v1 = Boolean.getBoolean("mywords.v1"); // online too, so the deployed demo shows the newest v1 UI
         boolean openBrowser = !online;
         for (String arg : args) {
             if ("--no-open".equals(arg)) openBrowser = false; // useful for tests and servers without a screen
@@ -46,7 +46,7 @@ public final class BrowserMain implements AutoCloseable {
         AIHelper hybridAi = AIHelper.forHybrid(files);
         BrowserApp.HybridProvider hybrid = null;
         BrowserApp.HybridVerifier verifier = null;
-        if (!online && (v1 || Boolean.getBoolean("mywords.hybrid"))) {
+        if (v1 || (!online && Boolean.getBoolean("mywords.hybrid"))) {
             hybrid = BrowserApp.LOCAL_ONLY;
             if (Boolean.getBoolean("mywords.hybrid.online")) {
                 hybrid = v1 ? hybridAi::generateV1HybridContent : hybridAi::generateHybridContent;
