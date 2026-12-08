@@ -128,6 +128,7 @@ String nextId(String prefix)   // "U","P","CP","PH","FB" -> e.g. "PH004". ALWAYS
 ### B: `AIHelper` and friends (to implement)
 ```java
 String ask(String prompt) throws AIServiceException                    // ONLY place with HttpURLConnection
+String generateV1HybridContent(GenerationRequest request, Language language) throws AIServiceException // V1 only; includes the caller's selected memories
 Suggestion[] generateSuggestions(GenerationRequest r) throws AIServiceException, InvalidInputException, IOException, StorageFullException
 static AIConfig load(String path) throws AIServiceException            // reads config.txt
 String PromptBuilder.build(GenerationRequest r)
@@ -200,6 +201,8 @@ The browser also stores account preferences and other browser records in [`brows
 1. The HTML sends the selected partner and keywords to `BrowserApp` via a local POST. Java resolves the signed-in communicator, validates the input and selects the conversation.
 2. `BrowserApp` calls `controller.captureRequest(keywords)` then `controller.requestSuggestions(ticket)`. Java checks the snapshot and the current consent before contacting the provider.
 3. The browser checks the current conversation when the response returns. It displays eligible cards labeled **AI suggestion** or **Saved phrase** and leaves the choice to the communicator.
+
+**V1 online suggestions and Role C memory**: for a current V1 request with both profile consent and the per-turn online choice, `BrowserApp` reads phrases and feedback for the active profile and partner through `FileManager`, then calls `MemoryManager` to rank same-context records with separate AI reuse permission. The V1 `GenerationRequest` carries at most 3 phrases and 2 feedback records. `AIHelper` quotes these as wording preferences, checks scope and reuse permission again, and keeps the existing V1 output validation, display logging and offline fallback. When consent is off or the user stays offline, the provider receives no memories. See the [integration check record](V1_ROLE_C_MEMORY_INTEGRATION.md).
 
 **B's `generateSuggestions`** (the contract D and A rely on):
 build prompt → `ask` → `extractContent` → `parseCandidates` (three objects with different recognized intent codes and distinct wording) → **one** `fileManager.appendAILogBatch(..., texts)` call **before** returning → return three `Suggestion`s with source `"AI"`. A short, repeated or malformed reply or failed log write throws `AIServiceException` so the controller can use fallback.
