@@ -121,11 +121,11 @@ T.zh.homeHi=n=>`${n}，你好！你想说什么？`;
 /* ---------- wording for the live app (real backend, honest about what happens) ---------- */
 Object.assign(T.en,{
  wordsSub:"Names and words only you use. They show up as quick words when you type.",
- consent:"I agree that MyWords can save my name and my emergency contacts on this demo, send the words I type to ILMU (a Malaysian AI) and my voice to Google Gemini to make sentences, and play sentences with an online voice. Student demo: use made-up names only. All data is deleted at the end of December 2026.",
+ consent:"I agree that MyWords can save my name and my emergency contacts on this demo, send the words I type to ILMU (a Malaysian AI) and my voice to Google to make sentences, and play sentences with an online voice. Student demo: use made-up names only. All data is deleted at the end of December 2026.",
  emSub:"Emergency counts down 3 seconds, then opens your phone to call your main contact. MyWords shows and can say out loud what you need. Up to 5 people.",
  i3p:"The red Emergency button calls the person you trust most.",
  privacy:"Student demo. Use made-up names only. All data is deleted at the end of December 2026.",
- aiOn:"On. Your words go to ILMU (and your voice to Google Gemini) to make sentences.",aiOff:"Off. Only saved and ready sentences are used. Talk is off.",
+ aiOn:"On. Your words go to ILMU (and your voice to Google) to make sentences.",aiOff:"Off. Only saved and ready sentences are used. Talk is off.",
  ttsTitle:"Natural Malaysian voice",ttsOn:"On. The sentence you choose is sent to ILMU to be read aloud.",ttsOff:"Off. Your phone's own voice reads it.",
  listenTitle:"I'm listening…",listenSub:"Say a few words, then tap Done.",startingMic:"Getting the microphone ready…",processing:"Working out your words…",
  emMsg:"Hello, this is Mei. I had a stroke and can't speak well. I need help now.",
@@ -138,13 +138,13 @@ Object.assign(T.en,{
  savedEmpty:"Nothing saved yet. Tap ⭐ Save after MyWords speaks.",recentEmpty:"Nothing said yet.",
  sourceAi:"AI suggestion",sourceSaved:"Your sentence",sourceLocal:"Ready sentence",
  noMoreRetry:"No more new ideas. Try different words.",newLang:"Making sentences in this language…",
- contactSaved:"Contact saved",aiDownNote:"AI suggestions are not available right now. These are ready and saved sentences.",contactRemoved:"Contact removed"});
+ contactSaved:"Contact saved",noTranslate:"I can only change the language of ready sentences right now.",aiDownNote:"AI suggestions are not available right now. These are ready and saved sentences.",contactRemoved:"Contact removed"});
 Object.assign(T.ms,{
  wordsSub:"Nama dan perkataan yang hanya anda guna. Ia muncul sebagai perkataan pantas bila anda menaip.",
- consent:"Saya bersetuju MyWords menyimpan nama dan orang untuk kecemasan saya dalam demo ini, menghantar perkataan yang saya taip ke ILMU (AI Malaysia) dan suara saya ke Google Gemini untuk membuat ayat, serta membaca ayat dengan suara dalam talian. Demo pelajar: guna nama rekaan sahaja. Semua data dipadam pada akhir Disember 2026.",
+ consent:"Saya bersetuju MyWords menyimpan nama dan orang untuk kecemasan saya dalam demo ini, menghantar perkataan yang saya taip ke ILMU (AI Malaysia) dan suara saya ke Google untuk membuat ayat, serta membaca ayat dengan suara dalam talian. Demo pelajar: guna nama rekaan sahaja. Semua data dipadam pada akhir Disember 2026.",
  emSub:"Kecemasan mengira 3 saat, kemudian membuka telefon untuk memanggil orang utama anda. MyWords menunjukkan dan boleh menyebut apa yang anda perlukan. Sehingga 5 orang.",
  i3p:"Butang merah Kecemasan menelefon orang yang paling anda percaya.",
- aiOn:"Hidup. Perkataan anda dihantar ke ILMU (dan suara ke Google Gemini) untuk membuat ayat.",aiOff:"Mati. Hanya ayat simpanan dan ayat sedia digunakan. Cakap dimatikan.",
+ aiOn:"Hidup. Perkataan anda dihantar ke ILMU (dan suara ke Google) untuk membuat ayat.",aiOff:"Mati. Hanya ayat simpanan dan ayat sedia digunakan. Cakap dimatikan.",
  ttsTitle:"Suara Malaysia semula jadi",ttsOn:"Hidup. Ayat yang anda pilih dihantar ke ILMU untuk dibacakan.",ttsOff:"Mati. Suara telefon anda yang membaca.",
  startingMic:"Menyediakan mikrofon…",processing:"Sedang memahami perkataan anda…",
  emMsg:"Helo, ini Mei. Saya kena strok dan susah bercakap. Saya perlukan bantuan sekarang.",
@@ -157,13 +157,13 @@ Object.assign(T.ms,{
  savedEmpty:"Belum ada yang disimpan. Tekan ⭐ Simpan selepas MyWords bercakap.",recentEmpty:"Belum ada yang disebut.",
  sourceAi:"Cadangan AI",sourceSaved:"Ayat anda",sourceLocal:"Ayat sedia",
  noMoreRetry:"Tiada idea baharu. Cuba perkataan lain.",newLang:"Membuat ayat dalam bahasa ini…",
- contactSaved:"Orang disimpan",aiDownNote:"Cadangan AI tiada buat masa ini. Ini ayat sedia dan ayat simpanan.",contactRemoved:"Orang dipadam"});
+ contactSaved:"Orang disimpan",noTranslate:"Buat masa ini saya hanya boleh tukar bahasa ayat sedia.",aiDownNote:"Cadangan AI tiada buat masa ini. Ini ayat sedia dan ayat simpanan.",contactRemoved:"Orang dipadam"});
 Object.assign(T.zh,{
  wordsSub:"只有你会用的名字和说法。打字时会变成快捷词，按一下就能加进去。",
- consent:"我同意 MyWords 在这个演示里保存我的名字和紧急联系人；把我打的字传给马来西亚 AI「ILMU」、把我的声音传给 Google Gemini 来组成句子；并用在线声音念出句子。学生演示版：请只用虚构的名字。所有资料会在 2026 年 12 月底删除。",
+ consent:"我同意 MyWords 在这个演示里保存我的名字和紧急联系人；把我打的字传给马来西亚 AI「ILMU」、把我的声音传给 Google 来组成句子；并用在线声音念出句子。学生演示版：请只用虚构的名字。所有资料会在 2026 年 12 月底删除。",
  emSub:"按「紧急求助」倒数 3 秒后，会打开手机拨号给主要联系人。MyWords 会显示并可以大声说出你需要帮忙。最多 5 位。",
  i3p:"红色的「紧急求助」按钮会打给你最信任的人。",
- aiOn:"开着。你的字会传给 ILMU（声音传给 Google Gemini）来组成句子。",aiOff:"关着。只用存好的句子和现成句子，「说话」暂停。",
+ aiOn:"开着。你的字会传给 ILMU（声音传给 Google）来组成句子。",aiOff:"关着。只用存好的句子和现成句子，「说话」暂停。",
  ttsTitle:"自然的马来西亚声音",ttsOn:"开着。你选的句子会传给 ILMU 念出来。",ttsOff:"关着。用手机自己的声音念。",
  startingMic:"正在准备麦克风…",processing:"正在听懂你说的话…",
  emMsg:"你好，我是 Mei。我中风了，说话不方便。我现在需要帮忙。",
@@ -176,7 +176,7 @@ Object.assign(T.zh,{
  savedEmpty:"还没有存句子。MyWords 说完后按 ⭐ 保存。",recentEmpty:"还没有说过。",
  sourceAi:"AI 建议",sourceSaved:"你的句子",sourceLocal:"现成句子",
  noMoreRetry:"没有新的想法了，换几个字试试。",newLang:"正在用这个语言组成句子…",
- contactSaved:"已保存联系人",aiDownNote:"AI 建议暂时不能用，这些是现成和你存的句子。",contactRemoved:"已删除联系人"});
+ contactSaved:"已保存联系人",noTranslate:"现在只能换现成句子的语言。",aiDownNote:"AI 建议暂时不能用，这些是现成和你存的句子。",contactRemoved:"已删除联系人"});
 T.en.meetP[2]="Press Emergency. After 3 seconds I call your main person and show them you need help.";
 T.ms.meetP[2]="Tekan Kecemasan. Selepas 3 saat saya telefon orang utama anda dan tunjukkan anda perlukan bantuan.";
 T.zh.meetP[2]="按「紧急求助」，3 秒后我会打给你最重要的人，并帮你说你需要帮忙。";
@@ -198,6 +198,7 @@ const store = {
   set(name, value) { return localData.write(name, value); }
 };
 const settings = localData.preferences();           // language, suggestionLanguage, size, theme, speechVoice
+settings.suggestionLanguage = "match";               // sentences follow the words; "Speak in" asks for one language once
 let lang = settings.language;
 let voice = settings.speechVoice === 'female' ? 'f' : 'm';
 let me = store.get('me', {});                         // { name, gender, look, introDone }
@@ -364,26 +365,84 @@ function listenText() {
   $("listenDone").disabled = voiceMode !== "recording";
   if (voiceMode !== "done") $("heard").innerHTML = `<span class="${voiceMode === "processing" ? "proc" : "ph"}">${voiceMode === "processing" ? t("processing") : t("heardPh")}</span>`;
 }
-function cancelVoice() { voiceRun++; voiceJob?.cancel(); voiceJob = null; voiceMode = "idle"; }
-function startTalk() {
+function cancelVoice() { voiceRun++; const job = voiceJob; voiceJob = null; voiceMode = "idle"; job?.cancel(); }
+/* voice hints come from copy.js; it still calls Quick say "Quick needs" */
+const voiceHint = hint => window.MyWordsCopy.translate(hint, lang).replace(/quick needs|keperluan harian|常用需求/i, t("quickTitle"));
+const BrowserSR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let serverTalk = null;                 // null = not checked yet; true when Java has Gemini speech-to-text
+async function serverTalkReady() {
+  if (serverTalk !== null) return serverTalk;
+  try { const r = await fetch("/api/v1-transcribe", { credentials: "same-origin" }); serverTalk = r.ok && (await r.json()).available === true; }
+  catch { serverTalk = false; }
+  return serverTalk;
+}
+function heardWords(text) {
+  return text.trim().split(/\s+/).filter(Boolean).map(w => `<span class="w">${esc(w)}</span>`).join(" ");
+}
+function talkDone(run, transcript, hint) {
+  if (run !== voiceRun) return;
+  voiceJob = null; voiceMode = "done";
+  if (transcript && hint === "transcribed") {
+    $("heard").innerHTML = heardWords(transcript);
+    mood("avListen", "happy");
+    setTimeout(() => { if (view === "listen" && run === voiceRun) choose(transcript); }, 700);
+  } else {
+    openType(voiceHint(hint), transcript);
+  }
+}
+/* Talk without the server: the browser's own speech recognition (Chrome, Edge, Safari) */
+function browserListen(run) {
+  const rec = new BrowserSR();
+  rec.lang = { en: "en-MY", ms: "ms-MY", zh: "zh-CN" }[lang];
+  rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+  let text = "", error = "", limit;
+  // some browsers never start (no mic, blocked service): don't leave the Listen screen hanging
+  const noStart = setTimeout(() => { if (run === voiceRun && voiceMode === "starting") { voiceRun++; try { rec.abort(); } catch {} talkDone(voiceRun, "", "voiceFailed"); } }, 8000);
+  rec.onstart = () => {
+    clearTimeout(noStart);
+    if (run !== voiceRun) return;
+    voiceMode = "recording"; listenText(); mood("avListen", "listening");
+    limit = setTimeout(() => rec.stop(), 60000);
+  };
+  rec.onresult = e => {
+    if (run !== voiceRun) return;
+    text = [...e.results].map(r => r[0].transcript).join(" ").replace(/\s+/g, " ").trim();
+    if (text) $("heard").innerHTML = heardWords(text);
+  };
+  rec.onerror = e => { error = e.error; };
+  rec.onend = () => {
+    clearTimeout(limit); clearTimeout(noStart);
+    if (run !== voiceRun) return;
+    const hint = text ? "transcribed"
+      : error === "not-allowed" || error === "service-not-allowed" || error === "audio-capture" ? "voiceBlocked"
+      : error === "network" ? "voiceOffline" : "voiceEmpty";
+    talkDone(run, text.slice(0, 300), hint);
+  };
+  try { rec.start(); } catch { talkDone(run, "", "voiceFailed"); }
+  return { stop: () => { voiceMode = "processing"; listenText(); rec.stop(); }, cancel: () => rec.abort() };
+}
+async function startTalk() {
   if (aiConsent !== true) { openType(t("talkNeedsAi")); return; }
   playback.stop();
   show("listen", true); mood("avListen", "listening");
   const run = ++voiceRun; voiceMode = "starting"; listenText();
+  if (!(await serverTalkReady())) {
+    if (run !== voiceRun) return;
+    if (BrowserSR) { voiceJob = browserListen(run); return; }
+    talkDone(run, "", "voiceUnsupported"); return;
+  }
+  if (run !== voiceRun) return;
   voiceJob = speech.record(active => {
     if (run !== voiceRun) return;
     voiceMode = active ? "recording" : "processing"; listenText();
     mood("avListen", active ? "listening" : "thinking");
   }, (transcript, hint) => {
     if (run !== voiceRun) return;
-    voiceJob = null; voiceMode = "done";
-    if (transcript && hint === "transcribed") {
-      $("heard").innerHTML = transcript.split(/\s+/).map((w, i) => `<span class="w" style="animation-delay:${i * 80}ms">${esc(w)}</span>`).join(" ");
-      mood("avListen", "happy");
-      setTimeout(() => { if (view === "listen") choose(transcript); }, 700);
-    } else {
-      openType(window.MyWordsCopy.translate(hint, lang), transcript);
+    // Gemini is busy or out of quota: try the browser's own recognition instead of giving up
+    if (!transcript && hint === "voiceOffline" && BrowserSR && navigator.onLine) {
+      serverTalk = false; voiceJob = browserListen(run); return;
     }
+    talkDone(run, transcript, hint);
   }, signal => backend.consent(true, signal));
 }
 
@@ -404,10 +463,11 @@ function cancelSearch() {
   const { controller, turn } = search; search = null; controller.abort();
   backend.post("v1-cancel", { turn }).catch(() => {});
 }
-async function choose(words, { retry = false } = {}) {
+let askLanguage = "";              // one-off language from "Speak in"; not saved
+async function choose(words, { retry = false, language = "" } = {}) {
   words = words.replace(/[\r\n\t]+/g, " ").trim().slice(0, 300);
   if (!words) return;
-  if (!retry) { retryCount = 0; if (words !== lastWords) dismissed.delete(words); }
+  if (!retry) { retryCount = 0; askLanguage = language; if (words !== lastWords) dismissed.delete(words); }
   lastWords = words;
   cancelSearch();
   const job = { controller: new AbortController(), turn: crypto.randomUUID() };
@@ -415,7 +475,7 @@ async function choose(words, { retry = false } = {}) {
   if (view !== "choose") show("choose", true);
   mood("avChoose", "thinking"); renderChoose();
   try {
-    const settingsNow = { language: lang, suggestionLanguage: settings.suggestionLanguage };
+    const settingsNow = { language: lang, suggestionLanguage: askLanguage || settings.suggestionLanguage };
     const r = await backend.suggest(words, settingsNow, aiConsent === true ? "allowed" : "offline", job.turn, job.controller.signal);
     if (search !== job) return;
     result = r;
@@ -427,9 +487,21 @@ async function choose(words, { retry = false } = {}) {
   mood("avChoose", "");
   renderChoose();
 }
+/* When no sentence came back (AI off or offline), offer saved and ready sentences that share a word */
+const STOP = new Set(["the", "and", "for", "you", "want", "need", "please", "saya", "nak", "mau", "我", "要"]);
+function readyMatches(words) {
+  const keys = words.toLowerCase().split(/[\s,.!?，。]+/).filter(k => (k.length > 2 || /\p{Script=Han}/u.test(k)) && !STOP.has(k));
+  if (!keys.length) return [];
+  const pool = [...new Set([...savedExtra, ...(result?.manual || []), ...t("everyday"), ...t("saved"), ...t("recentList")])];
+  const score = s => keys.filter(k => s.toLowerCase().includes(k)).length;
+  return pool.map(s => [s, score(s)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([s]) => ({ text: s, source: savedExtra.includes(s) ? "SAVED" : "LOCAL", language: speech.speechLanguage(s, lang) }));
+}
 function visibleCandidates() {
   const gone = dismissed.get(lastWords) || new Set();
-  return (result?.candidates || []).filter(c => !gone.has(keyOf(c.text)));
+  let list = (result?.candidates || []).filter(c => !gone.has(keyOf(c.text)));
+  if (!list.length && result && !result.candidates?.length) list = readyMatches(lastWords).filter(c => !gone.has(keyOf(c.text)));
+  return list;
 }
 function renderChoose() {
   const loading = !!search;
@@ -466,6 +538,9 @@ function tryAgain() {
 
 /* ---------- Speak: read the chosen sentence out loud ---------- */
 let saying = null;            // { text, language, fixed }
+let ttsServer = null;         // false when Java says the ILMU voice is off: use the phone voice straight away
+const onlineVoice = () => ttsConsent === true && navigator.onLine && ttsServer !== false;
+playback.available().then(ok => { ttsServer = ok; });
 function say(text, language, fixed) {
   $("sheet").classList.remove("on");
   language = language || speech.speechLanguage(text, lang);
@@ -481,7 +556,7 @@ function speakNow() {
   const job = saying; if (!job) return;
   playback.stop();
   mood("avSpeak", ""); $("speakStatus").textContent = t("speaking");
-  const online = ttsConsent === true && navigator.onLine;
+  const online = onlineVoice();
   const phrase = { text: job.text, language: job.language, voice: voice === "f" ? "female" : "male", origin: job.fixed ? "quick" : "final" };
   playback.speak(phrase, online, status => {
     if (saying !== job) return;
@@ -498,8 +573,9 @@ function speakIn(to) {
     const i = pools(L).indexOf(saying.text);
     if (i > -1) { say(pools(to)[i], to, true); return; }
   }
-  settings.suggestionLanguage = to; savePrefs();
-  if (lastWords) { toast(t("newLang")); choose(lastWords); }
+  const aiWorks = aiConsent === true && navigator.onLine && result && !result.failed && result.assistance !== "offline";
+  if (lastWords && aiWorks) { toast(t("newLang")); choose(lastWords, { language: to }); }
+  else { seg("out", saying.language); toast(t("noTranslate")); }
 }
 
 /* ---------- Emergency contacts (stored by Java, up to 5, main first) ---------- */
@@ -566,11 +642,12 @@ function connect(c) {
   $("callNext").hidden = nx === null;
   if (nx !== null) { $("callNext").textContent = t("noAnswer")(contacts[nx].name); $("callNext").onclick = () => callPerson(nx, true); }
   $("hang").focus();
-  location.href = "tel:" + c.phone.replace(/[^0-9+]/g, "");   // the phone's own dialer makes the call
+  // the phone's own dialer makes the call; a link click keeps this page open behind it
+  const dial = document.createElement("a"); dial.href = "tel:" + c.phone.replace(/[^0-9+]/g, ""); dial.click();
 }
 function sayEmergency() {
   playback.stop();
-  playback.speak({ text: emText(), language: lang, voice: voice === "f" ? "female" : "male", origin: "quick" }, ttsConsent === true && navigator.onLine, () => {});
+  playback.speak({ text: emText(), language: lang, voice: voice === "f" ? "female" : "male", origin: "quick" }, onlineVoice(), () => {});
 }
 /* two-tone wailing siren, made in the browser (no sound file needed) */
 function startSiren(sec) {
@@ -696,7 +773,8 @@ function logout() {
   localData.setDemoPaused(true);
   backend.logout().catch(() => {});
   me.introDone = false; saveMe();
-  contacts = []; result = null; lastWords = "";
+  contacts = []; result = null; lastWords = ""; dismissed.clear(); savedExtra = []; recentSaid = [];
+  store.set('saved', savedExtra); store.set('recent', recentSaid);
   goTab("home"); hist = ["home"]; hpos = 0; updateNav();
   step = 0; $("meet").classList.remove("gone"); $("meet").removeAttribute("aria-hidden"); meetPaint();
 }

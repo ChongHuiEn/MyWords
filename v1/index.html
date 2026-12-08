@@ -193,9 +193,9 @@
       <div class="demo-sos" aria-hidden="true"><span class="a" data-t="emergency"></span><span class="b" id="demoCalling"></span><i class="tap-hand">👆</i></div>
     </div>
     <div class="profile" id="profile">
-      <label class="opt"><p data-t="yourName"></p><input id="pName" data-tp="namePh" autocomplete="given-name" maxlength="30"></label>
+      <label class="opt"><p data-t="yourName" id="pNameL"></p><input id="pName" aria-labelledby="pNameL" data-tp="namePh" autocomplete="given-name" maxlength="30"></label>
       <div class="opt"><p data-t="genderL"></p><div class="gpick" id="pGender"></div></div>
-      <label class="consent"><input type="checkbox" id="pConsent"><span data-t="consent"></span></label>
+      <label class="consent"><input type="checkbox" id="pConsent" aria-labelledby="pConsentL"><span data-t="consent" id="pConsentL"></span></label>
       <p class="need" id="pNeed" data-t="needInfo"></p>
     </div>
     <div class="builder" id="builder">
