@@ -1,5 +1,21 @@
 # MyWords V1 test report
 
+> **Baseline warning:** The dated results below test historical commit `793ebdf` and its integration work; they are not evidence for current submission `main` (`6b6b15f36aef2691ffb722a348fc0a5b18782e97`). Current-main checks must be recorded separately below. The older `ac43b1a` freeze results are also historical.
+
+## Current submission evidence — `main` at `6b6b15f` (8 December 2026 MYT)
+
+These checks were run against the selected current-main commit, not the historical baselines above:
+
+| Check | Result | Limit |
+|---|---|---|
+| Compile all 76 Java source and test files with Java 17 | Passed | Compilation only does not establish live provider behavior. |
+| 19 Java regression suites | Passed | Includes `RoleBAIChecks` (83 checks), `V1MemoryPromptChecks` (12 assertions), `RoleCLogicChecks` (8 groups), offline logic, and V1/browser HTTP suites. All fixtures were fictional; local HTTP tests used loopback. |
+| 21 V1 JavaScript service/playback checks | Passed | Simulated services and audio; no live provider request. |
+| Live Talk through Gemini | Not established on this submission commit | The historical freeze record's most recent live Talk result was HTTP 429; repeat against current `main` only with approved access. |
+| Physical phone/tablet acceptance | Not performed | No physical device was available; microphone, speaker and mobile-browser checks remain open. |
+
+No claim of successful current-main live Talk, physical-device operation, clinical benefit, or clinical validation is made.
+
 1 December 2026, Malaysia time. Tests used fictional data. The baseline was GitHub `main` at `793ebdf`. The follow-up has a separate [transcript refinement benchmark](V1_TRANSCRIPT_REFINEMENT.md).
 
 | Scenario | Result | Evidence |

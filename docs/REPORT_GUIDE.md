@@ -1,8 +1,8 @@
 # MyWords Report, Video and Submission Standard (v1.0)
 
-Last updated: **26 November 2026 (MYT)** by Role A. This file **replaces the planning tables in `SUBMISSION.md`**, whose owner letters are out of date.
+Last updated: **8 December 2026 (MYT)**. This file **replaces the planning tables in `SUBMISSION.md`**, whose owner letters are out of date.
 
-**Purpose:** all four members, and the AI assistants they use, write the report, record the video and package the submission in **one consistent way**. Every fact below was checked against the code on `main` (plus Role B's PR #4 for the AI parts). When the code changes, update this file in the same commit.
+**Purpose:** all four members, and the AI assistants they use, write the report, record the video and package the submission in **one consistent way**. The submission baseline is current `main`, commit `6b6b15f36aef2691ffb722a348fc0a5b18782e97` (8 December 2026 MYT). The separate [`V1_FEATURE_FREEZE.md`](V1_FEATURE_FREEZE.md) records older commit `ac43b1a`; its results are historical and must not be presented as current-main verification. When the code changes, update this file and refresh the evidence against the new submission commit.
 
 Read together with: `AGENTS.md` (rules), `docs/TEAM_HANDBOOK.md` (real API and status), lecturer template `sources/FOP_Project_Report_Template.pdf`.
 
@@ -247,9 +247,11 @@ rm -rf data && mv data_backup data  # restore
 Recording: 1080p, readable font size, microphone check; upload as `[TO CHECK: MP4 or unlisted link, lecturer Q05]`.
 
 ## 7. Submission package (one ZIP, name `G[NN]_T3_MyWords.zip`, group number `[TO CHECK]`)
-Include `MyWords.html`, `browser.js`, `mywords.css`, `src/`, `tests/`, `docs/`, `README.md` (run steps for `BrowserMain` and `ConsoleMain`), `config.example.txt` and a **`data/` folder with fresh fictional `.txt` data**. Generate the sample data from a clean checkout.
-Exclude: `config.txt`, real keys, `out/`, `bin/`, `.vscode/`, `.git/`, `ai_log.txt` from real tests, `latest_roles/` (archive).
-Final check: unzip into an empty folder → compile → run GUI and text menu → restart → data reloads. Report `GroupNo_TrackNo_ProjectName.docx/.pdf`; both upload destinations `[TO CHECK: Q04]`.
+The repository has two runnable interfaces. Include the current V1 runtime (`v1/`, `run-v1.ps1`, `run-v1.sh`, `src/`, `tests/`, `docs/`, `README.md`, `config.example.txt`, and `src/mywords/hybrid/phrases.psv`) and the classic GUI assets/backend if the team is submitting both (`MyWords.html`, `browser.js`, `mywords.css`, and the classic GUI's referenced resources). Include only fresh fictional demo data if the lecturer requires a pre-populated `data/` directory; otherwise let the app create it on first run. Verify the folder layout from the clean ZIP rather than copying build output.
+
+Exclude `config.txt`, real keys, private or real user data, `out/`, `bin/`, `.vscode/`, `.git/`, logs from real tests and `latest_roles/` (archive). Do not include live test credentials or local evaluation output.
+
+Final check: unzip into an empty folder, compile with Java 17, launch the exact interface(s) being submitted, run the offline phrasebook journey, and confirm data persistence only where that feature claims it. Current-main Talk and physical-device checks remain unverified unless new evidence is collected. Report `GroupNo_TrackNo_ProjectName.docx/.pdf`; both upload destinations `[TO CHECK: Q04]`. Group number, team identities, lecturer, upload destinations and the video link require confirmation from the team; leave placeholders until then.
 
 ## 8. Deadlines
 | Date | What |

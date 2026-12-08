@@ -1,5 +1,7 @@
 # MyWords V1 feature freeze and team handoff
 
+> **Historical baseline, not the current submission build.** This record selects `ac43b1a` and tag `mywords-v1.0.0`. The team chose current `main` (`6b6b15f36aef2691ffb722a348fc0a5b18782e97`, 8 December 2026 MYT) for the submission. The test results and limitations below describe the historical `ac43b1a` baseline only; see [`V1_TEST_REPORT.md`](V1_TEST_REPORT.md) for current-main evidence.
+
 **3 December 2026, Malaysia time** · Universiti Malaya WIX1002 FOP Hackathon, Track 3 Healthcare
 
 The selected runtime is **`ac43b1af4ad431abf3b428687958898df618759b`**. The local release branch is `release/mywords-v1` and the annotated tag is `mywords-v1.0.0`. The release commits this handoff, the architecture diagram, and the archived comparison evidence on top of the selected implementation. MyWords is a student communication aid prototype for fictional demonstrations. It has no clinical validation.

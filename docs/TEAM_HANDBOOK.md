@@ -1,6 +1,8 @@
 # MyWords Team Handbook (v0.3, HTML submission draft)
 
-Last updated: **27 November 2026 (MYT)** for draft PR #4.
+Last updated: **8 December 2026 (MYT)**. Submission baseline: current `main` at `6b6b15f36aef2691ffb722a348fc0a5b18782e97`.
+
+The status table below began as a November draft and is not evidence that every later V1 feature was retested at this commit. Use the dated, commit-specific records in [`V1_TEST_REPORT.md`](V1_TEST_REPORT.md) and [`V1_ROLE_C_MEMORY_INTEGRATION.md`](V1_ROLE_C_MEMORY_INTEGRATION.md) for current evidence. The older [`V1_FEATURE_FREEZE.md`](V1_FEATURE_FREEZE.md) describes `ac43b1a`, not this submission baseline.
 
 **This is the single source of truth for the code that exists now.** For the report, video and ZIP, use [`REPORT_GUIDE.md`](REPORT_GUIDE.md). Give this file to your AI assistant together with `AGENTS.md` and your `docs/ROLE_X.md`. When this handbook and an older doc disagree, this handbook wins. `docs/INTEGRATION.md` v0.1 was the *proposal*. Section 4 below lists the *actual* signatures in `src/`.
 
