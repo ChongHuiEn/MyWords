@@ -217,6 +217,9 @@
       message: typeof result.message === 'string' ? result.message.slice(0, 1000) : '',
       answers: Array.isArray(result.answers)
         ? result.answers.filter(value => typeof value === 'string' && value.length <= 300).slice(0, 2) : [],
+      // Java's reviewed everyday phrases, offered when no sentence matched.
+      manual: Array.isArray(result.manualPhrases)
+        ? result.manualPhrases.filter(value => typeof value === 'string' && value.length <= 300).slice(0, 30) : [],
       assistance: result.assistance === 'online' ? 'online' : 'offline',
       language
     };
