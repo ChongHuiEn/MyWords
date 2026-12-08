@@ -1,171 +1,236 @@
 <!doctype html>
-<html lang="en-MY" data-theme="light" data-size="regular">
+<html lang="en-MY">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="description" content="MyWords, a student communication aid demo.">
-  <title>MyWords</title>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="signup.css">
-  <script defer src="copy.js"></script>
-  <script defer src="services.js"></script>
-  <script defer src="playback.js"></script>
-  <script defer src="onboarding.js"></script>
-  <script defer src="signup.js"></script>
-  <script defer src="app.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF9F7">
+<meta name="description" content="MyWords, a student communication aid demo.">
+<title>MyWords</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><defs><linearGradient id='g' gradientUnits='userSpaceOnUse' x1='20' y1='20' x2='100' y2='100'><stop offset='0' stop-color='%234285F4'/><stop offset='.5' stop-color='%239B72CB'/><stop offset='1' stop-color='%23D96570'/></linearGradient></defs><path d='M26 12h68a16 16 0 0 1 16 16v54a16 16 0 0 1-16 16H56l-22 14 4-14H26a16 16 0 0 1-16-16V28a16 16 0 0 1 16-16z' fill='%23fff' stroke='%232B2118' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/><path d='M32 54V30l28 20 28-20v24' fill='none' stroke='url(%23g)' stroke-width='11' stroke-linecap='round' stroke-linejoin='round'/><path d='M32 66v20l28-18 28 18V66' fill='none' stroke='url(%23g)' stroke-width='11' stroke-linecap='round' stroke-linejoin='round' opacity='.45'/></svg>">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script defer src="copy.js"></script>
+<script defer src="services.js"></script>
+<script defer src="playback.js"></script>
+<script defer src="app.js"></script>
 </head>
 <body>
-  <a class="skip" href="#main" data-copy="skip">Skip to main content</a>
-  <header class="site-header" hidden>
-    <nav class="frame header-inner" aria-label="Main navigation" data-aria="navigation">
-      <a class="brand" href="#home" aria-label="MyWords home" data-aria="brandHome">
-        <span class="brand-mark" data-icon="brand"></span><span>MyWords</span>
-      </a>
-      <a class="nav-action" id="nav-action" href="#settings"></a>
-    </nav>
-  </header>
-  <main class="frame" id="main" tabindex="-1">
-    <section id="welcome" class="onboarding welcome" aria-labelledby="welcome-title" hidden>
-      <div class="welcome-identity">
-        <div class="welcome-mark-entry" aria-hidden="true">
-          <div class="welcome-mark">
-            <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
-              <path d="M17 13h30a8 8 0 0 1 8 8v18a8 8 0 0 1-8 8H30L16 55v-8a8 8 0 0 1-7-8V21a8 8 0 0 1 8-8Z" fill="currentColor"/>
-              <circle class="welcome-dot" cx="22" cy="30" r="3.1"/>
-              <circle class="welcome-dot" cx="32" cy="30" r="3.1"/>
-              <circle class="welcome-dot" cx="42" cy="30" r="3.1"/>
-            </svg>
-          </div>
-        </div>
-        <p class="welcome-wordmark">MyWords</p>
-        <div class="welcome-intro">
-          <h1 id="welcome-title" tabindex="-1" data-copy="welcomeTitle">Your words matter.</h1>
-          <p data-copy="welcomeIntro"></p>
-        </div>
-      </div>
-      <div class="welcome-entry">
-        <div class="entry-tabs" role="tablist" aria-label="Entry options">
-          <button class="entry-tab" id="tab-sign-in" type="button" role="tab" aria-selected="true" aria-controls="sign-in-pane" data-copy="signInLabel"></button>
-          <button class="entry-tab" id="tab-sign-up" type="button" role="tab" aria-selected="false" aria-controls="sign-up-pane" data-copy="signUpTab"></button>
-        </div>
-        <div id="sign-in-pane" role="tabpanel" aria-labelledby="tab-sign-in">
-          <div class="entry-fields">
-            <div class="entry-field"><span data-icon="mail" aria-hidden="true"></span>
-              <input id="signin-email" type="email" maxlength="80" autocomplete="off" placeholder="Email"
-                data-placeholder="emailLabel" data-aria="emailLabel"></div>
-            <div class="entry-field"><span data-icon="lock" aria-hidden="true"></span>
-              <input id="signin-password" type="password" maxlength="60" autocomplete="off" placeholder="Password"
-                data-placeholder="passwordLabel" data-aria="passwordLabel"></div>
-          </div>
-          <button class="secondary" id="prototype-sign-in" type="button" aria-describedby="sign-in-note" data-copy="signInLabel"></button>
-          <p class="form-hint" id="sign-in-note" data-copy="signInNote"></p>
-          <p class="form-hint prototype-notice" id="sign-in-status" role="status" hidden data-copy="signInStatus"></p>
-          <p class="welcome-divider" data-copy="orLabel"></p>
-          <button class="primary" id="try-demo" type="button" data-copy="tryDemo"></button>
-          <p class="form-hint" data-copy="demoNote"></p>
-        </div>
-        <div id="sign-up-pane" role="tabpanel" aria-labelledby="tab-sign-up" hidden>
-          <form id="signup-form" novalidate>
-            <div class="entry-field entry-labeled"><span class="field-title" data-copy="emailLabel"></span>
-              <div class="entry-box"><span data-icon="mail" aria-hidden="true"></span>
-                <input id="signup-email" name="email" type="email" maxlength="80" autocomplete="off" data-aria="emailLabel" required></div></div>
-            <fieldset class="choice signup-card">
-              <legend class="signup-legend"><span data-copy="voiceLabel"></span></legend>
-              <div class="choice-items signup-options">
-                <label><input class="sr-only" type="radio" name="voice" value="male" required><span data-icon="check" class="setup-check"></span><span data-copy="voiceMale"></span></label>
-                <label><input class="sr-only" type="radio" name="voice" value="female" required><span data-icon="check" class="setup-check"></span><span data-copy="voiceFemale"></span></label>
-              </div>
-            </fieldset>
-            <fieldset class="choice signup-card">
-              <legend class="signup-legend"><span data-copy="appLanguageLabel"></span></legend>
-              <div class="choice-items signup-options">
-                <label><input class="sr-only" type="radio" name="language" value="en" required><span data-icon="check" class="setup-check"></span><span>English</span></label>
-                <label><input class="sr-only" type="radio" name="language" value="ms" required><span data-icon="check" class="setup-check"></span><span>Bahasa Melayu</span></label>
-                <label><input class="sr-only" type="radio" name="language" value="zh" required><span data-icon="check" class="setup-check"></span><span>中文</span></label>
-              </div>
-            </fieldset>
-            <div class="entry-field entry-labeled"><span class="field-title" data-copy="passwordLabel"></span>
-              <div class="entry-box"><span data-icon="lock" aria-hidden="true"></span>
-                <input id="signup-password" name="password" type="password" maxlength="60" autocomplete="new-password" data-aria="passwordLabel" required></div></div>
-            <div class="entry-field entry-labeled"><span class="field-title" data-copy="confirmLabel"></span>
-              <div class="entry-box"><span data-icon="lock" aria-hidden="true"></span>
-                <input id="signup-confirm" name="confirm" type="password" maxlength="60" autocomplete="new-password" data-aria="confirmLabel" required
-                  aria-describedby="signup-confirm-note"></div>
-              <span class="form-hint signup-error" id="signup-confirm-note" role="status" hidden data-copy="passwordMismatch"></span></div>
-            <button class="primary" id="signup-submit" type="submit" data-copy="signUpButton"></button>
-            <p class="form-hint" data-copy="signUpNote"></p>
-          </form>
-        </div>
-      </div>
-    </section>
-    <section id="setup" class="onboarding setup" aria-labelledby="setup-title" hidden>
-      <button class="quiet setup-back" id="setup-back" type="button"><span aria-hidden="true">←</span><span data-copy="back"></span></button>
-      <div class="setup-intro">
-        <h1 id="setup-title" tabindex="-1" data-copy="setupTitle"></h1>
-        <p data-copy="setupIntro"></p>
-      </div>
-      <form id="setup-form">
-        <fieldset class="choice setup-card" aria-describedby="setup-ai-note">
-          <legend class="sr-only" data-copy="aiAssistance"></legend>
-          <h2 aria-hidden="true" data-copy="aiAssistance"></h2>
-          <p id="setup-ai-note" data-copy="aiConsentNote"></p>
-          <div class="choice-items setup-options">
-            <label><input class="sr-only" type="radio" name="ai" value="allow" required><span data-icon="check" class="setup-check"></span><span data-copy="permissionAllow"></span></label>
-            <label><input class="sr-only" type="radio" name="ai" value="decline" required><span data-icon="check" class="setup-check"></span><span data-copy="permissionDecline"></span></label>
-          </div>
-        </fieldset>
-        <fieldset class="choice setup-card" aria-describedby="setup-voice-note">
-          <legend class="sr-only" data-copy="ttsAllow"></legend>
-          <h2 aria-hidden="true" data-copy="ttsAllow"></h2>
-          <p id="setup-voice-note" data-copy="voiceConsentNote"></p>
-          <div class="choice-items setup-options">
-            <label><input class="sr-only" type="radio" name="voice" value="allow" required><span data-icon="check" class="setup-check"></span><span data-copy="permissionAllow"></span></label>
-            <label><input class="sr-only" type="radio" name="voice" value="decline" required><span data-icon="check" class="setup-check"></span><span data-copy="permissionDecline"></span></label>
-          </div>
-        </fieldset>
-        <div class="setup-privacy">
-          <span data-icon="lock" aria-hidden="true"></span>
-          <p><strong data-copy="privacyTitle"></strong><span data-copy="privacyNote"></span></p>
-        </div>
-        <button class="primary" id="get-started" type="submit" disabled data-copy="finishSetup"></button>
-      </form>
-    </section>
-    <div id="home" hidden>
-      <div class="intro">
-        <h1 id="home-title" tabindex="-1" data-copy="title">Let me finish my sentence.</h1>
-      </div>
-      <section id="communication" class="communication" aria-label="Communication" data-aria="communication"></section>
-      <div class="call-area">
-        <button class="call-button" type="button" id="call" aria-describedby="call-note">
-          <span class="call-icon" data-icon="bell"></span>
-          <span><span id="call-label"></span> <small id="call-detail" hidden></small></span>
-        </button>
-        <a class="call-button phone-call" id="phone-call" hidden>
-          <span class="call-icon" data-icon="phone"></span>
-          <span><span id="phone-call-label"></span> <small id="phone-call-number"></small></span>
-        </a>
-        <span class="sr-only" id="call-note" data-copy="callNote"></span>
-      </div>
-      <section class="quick-section" aria-labelledby="quick-title">
-        <h2 id="quick-title" data-copy="quick">Quick needs</h2>
-        <div id="quick-grid" class="quick-grid">
-          <div id="quick-output" class="quick-output" hidden>
-            <strong id="quick-phrase"></strong>
-            <div class="quick-playback">
-              <span id="quick-status"></span>
-              <button type="button" class="quiet stop-audio" id="quick-stop" hidden></button>
-            </div>
-          </div>
-        </div>
-      </section>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="gem" gradientUnits="userSpaceOnUse" x1="3" y1="2" x2="21" y2="22"><stop offset="0" stop-color="#4285F4"/><stop offset=".5" stop-color="#9B72CB"/><stop offset="1" stop-color="#D96570"/></linearGradient>
+  <linearGradient id="mwg" gradientUnits="userSpaceOnUse" x1="20" y1="20" x2="100" y2="100"><stop offset="0" stop-color="#4285F4"/><stop offset=".5" stop-color="#9B72CB"/><stop offset="1" stop-color="#D96570"/></linearGradient>
+  <filter id="crayon" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="wob"/>
+    <feDisplacementMap in="SourceGraphic" in2="wob" scale="3" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="9" result="grain"/>
+    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.9 1.35" result="ga"/>
+    <feComposite in="d" in2="ga" operator="in"/>
+  </filter>
+</defs></svg>
+<div class="app" id="app">
+  <header>
+    <div class="navpair">
+      <button class="icon-btn nav" id="navBack" aria-label="Back" disabled><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="icon-btn nav" id="navFwd" aria-label="Next" disabled><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
-    <div id="settings" hidden></div>
-    <footer class="site-footer" hidden>
-      <span data-icon="lock"></span><span data-copy="prototype">MyWords communication aid · Student demo</span>
-    </footer>
+    <div class="brand" role="img" aria-label="MyWords"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><g filter="url(#crayon)"><path d="M26 12h68a16 16 0 0 1 16 16v54a16 16 0 0 1-16 16H56l-22 14 4-14H26a16 16 0 0 1-16-16V28a16 16 0 0 1 16-16z" fill="#fff" stroke="#2B2118" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M32 54V30l28 20 28-20v24" fill="none" stroke="url(#mwg)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M32 66v20l28-18 28 18V66" fill="none" stroke="url(#mwg)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/></g></svg><span class="wm">My<b>Words</b></span></div>
+    <button class="icon-btn" id="menu" aria-label="Menu" aria-expanded="false">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+  </header>
+
+  <main id="main">
+    <!-- HOME -->
+    <section class="view on" id="v-home">
+      <div class="me"><div class="av" data-av id="avHome"></div><p class="say"><span id="homeHi"></span><small data-t="homeSub"></small></p></div>
+      <div class="duo">
+        <button class="big" id="goTalk"><span class="glow" aria-hidden="true"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg><b data-t="talk"></b><small data-t="talkSub"></small><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="shine" aria-hidden="true"></span></button>
+        <button class="typebtn" id="goType"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8"/></svg><span class="tt"><b data-t="type"></b><small data-t="typeSub"></small></span></button>
+      </div>
+      <h2 class="quick-h" data-t="quickTitle"></h2>
+      <div class="quick" id="quick"></div>
+      <button class="sos" id="homeSos">
+        <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></span>
+        <span><b data-t="emergency"></b><small id="sosSub"></small></span>
+      </button>
+    </section>
+
+    <!-- LISTEN -->
+    <section class="view" id="v-listen">
+      <div class="me"><div class="av" data-av id="avListen"></div><p class="say"><span id="listenTitle"></span><small id="listenSub"></small></p></div>
+      <div class="wave" id="listenWave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="heard" id="heard" aria-live="polite"></div>
+      <button class="dark" id="listenDone" data-t="done"></button>
+      <button class="link" id="listenType" data-t="typeInstead"></button>
+      <button class="link" id="listenCancel" data-t="cancel"></button>
+    </section>
+
+    <!-- TYPE -->
+    <section class="view" id="v-type">
+      <h1 data-t="typeTitle"></h1>
+      <p class="sub" data-t="typeHint"></p>
+      <p class="note-bar" id="typeNote" hidden></p>
+      <textarea id="typed" data-tp="typePh" maxlength="300" aria-label="Your words"></textarea>
+      <p class="chips-label" data-t="yourWords"></p>
+      <div class="chips" id="chips"></div>
+      <button class="primary" id="makeBtn" data-t="make"></button>
+    </section>
+
+    <!-- CHOOSE -->
+    <section class="view" id="v-choose">
+      <div class="me"><div class="av" data-av id="avChoose"></div><p class="say"><span id="chooseTitle"></span><small id="chooseSub"></small></p></div>
+      <p class="note-bar" id="chooseNote" hidden></p>
+      <div class="chips" id="clarify" hidden></div>
+      <div class="cards" id="cards" aria-live="polite"></div>
+      <button class="link" id="tryAgain" data-t="tryAgain"></button>
+    </section>
+
+    <!-- SPEAK -->
+    <section class="view" id="v-speak">
+      <div class="stage" id="stage"><div>
+        <div class="me"><p class="say" id="bubble"></p><div class="av av-lg" data-av id="avSpeak"></div></div>
+        <p class="status" id="speakStatus" aria-live="polite"></p>
+      </div></div>
+      <div class="speak-in"><span data-t="speakIn"></span><div class="seg" data-group="out"><button data-v="en">EN</button><button data-v="ms">BM</button><button data-v="zh">中文</button></div></div>
+      <div class="pair"><button id="repeat" data-t="repeat"></button><button id="saveSay" aria-pressed="false" data-t="saveIt"></button><button id="wrong" data-t="wrong"></button></div>
+      <button class="primary" id="finish" data-t="finish"></button>
+    </section>
+
+    <!-- MY WORDS -->
+    <section class="view" id="v-words">
+      <h1 data-t="wordsTitle"></h1>
+      <p class="sub" data-t="wordsSub"></p>
+      <div class="list" id="dictList" style="margin-top:16px"></div>
+      <div class="form">
+        <b data-t="addWord"></b>
+        <input id="newWord" data-tp="wordPh" maxlength="40" aria-label="Word">
+        <input id="newMeaning" data-tp="meaningPh" maxlength="80" aria-label="Meaning">
+        <button class="primary" id="saveWord" data-t="save"></button>
+      </div>
+    </section>
+
+    <!-- EMERGENCY CONTACTS -->
+    <section class="view" id="v-sos">
+      <h1 data-t="emTitle"></h1>
+      <p class="sub" data-t="emSub"></p>
+      <div class="main-contact" id="mainContact"></div>
+      <h2 data-t="others" id="othersH"></h2>
+      <div class="list" id="otherContacts"></div>
+      <form class="form" id="contactForm" hidden>
+        <b data-t="addContactTitle"></b>
+        <input name="name" maxlength="60" data-tp="cNamePh" aria-label="Name" required>
+        <input name="role" maxlength="40" data-tp="cRolePh" aria-label="Relationship">
+        <input name="phone" type="tel" inputmode="tel" maxlength="24" placeholder="012-345 6789" aria-label="Phone number" required>
+        <p class="need" id="contactErr" role="status" hidden></p>
+        <button class="primary" type="submit" data-t="save"></button>
+        <button class="link" type="button" id="contactCancel" data-t="cancel"></button>
+      </form>
+      <button class="chime" id="chime">
+        <span class="spk" style="background:var(--card)"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg></span>
+        <span><b data-t="chime"></b><br><small class="sub" data-t="chimeSub"></small></span>
+      </button>
+    </section>
   </main>
-  <div class="sr-only" id="notice" role="status" aria-atomic="true"></div>
+
+  <!-- BOTTOM BAR -->
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <span class="pill" id="pill"></span>
+    <button class="tab" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span data-t="tSay"></span></button>
+    <button class="tab" data-tab="words"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg><span data-t="tWords"></span></button>
+  </nav>
+
+  <!-- SHEET: my sentences -->
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-card">
+      <div class="sheet-top"><h2 id="sheetTitle" data-t="mySent"></h2><button class="icon-btn" id="sheetClose" aria-label="Close"><svg width="26" height="26" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <h3 data-t="savedGroup"></h3><div class="list" id="savedList"></div>
+      <h3 data-t="recent"></h3><div class="list" id="recentList"></div>
+    </div>
+  </div>
+
+  <!-- SIDE DRAWER -->
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" aria-label="Settings">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h1 style="margin:0" data-t="settings"></h1>
+      <button class="icon-btn" id="closeMenu" aria-label="Close"><svg width="26" height="26" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="who" id="who"></div>
+    <div class="setting"><p data-t="language"></p>
+      <div class="seg" data-group="lang"><button data-v="en">English</button><button data-v="ms">BM</button><button data-v="zh">中文</button></div></div>
+    <div class="setting"><p data-t="voice"></p>
+      <div class="seg" data-group="voice"><button data-v="f" data-t="female"></button><button data-v="m" data-t="male"></button></div></div>
+    <div class="setting"><p data-t="textSize"></p>
+      <div class="seg" data-group="size"><button data-v="1" data-t="normal"></button><button data-v="1.15" data-t="large"></button><button data-v="1.3" data-t="larger"></button></div></div>
+    <div class="setting"><p data-t="aiTitle"></p>
+      <button class="toggle" id="aiToggle" role="switch" aria-checked="false"><span id="aiText"></span><i class="sw"></i></button></div>
+    <div class="setting"><p data-t="ttsTitle"></p>
+      <button class="toggle" id="ttsToggle" role="switch" aria-checked="false"><span id="ttsText"></span><i class="sw"></i></button></div>
+    <div class="setting"><button class="toggle" id="toContacts"><span style="color:var(--ink);font-weight:700" data-t="manageContacts"></span><span style="flex:none">›</span></button></div>
+    <div class="setting"><button class="toggle" id="changeLook"><span style="color:var(--ink);font-weight:700" data-t="changeLook"></span><span style="flex:none">›</span></button></div>
+    <div class="setting"><button class="toggle" id="replayIntro"><span style="color:var(--ink);font-weight:700" data-t="replay"></span><span style="flex:none">›</span></button></div>
+    <p class="fine" data-t="privacy"></p>
+  </aside>
+
+  <!-- MEET: the little you introduces the app -->
+  <section class="meet" id="meet" data-step="0" aria-label="Welcome">
+    <div class="meet-top">
+      <div class="seg" data-group="lang"><button data-v="en">EN</button><button data-v="ms">BM</button><button data-v="zh">中文</button></div>
+      <span class="meet-progress"><b id="meetBar" style="width:20%"></b></span>
+      <button class="skip" id="meetSkip" data-t="skip"></button>
+    </div>
+    <div class="meet-copy"><div class="meet-logo" role="img" aria-label="MyWords"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><g filter="url(#crayon)"><path d="M26 12h68a16 16 0 0 1 16 16v54a16 16 0 0 1-16 16H56l-22 14 4-14H26a16 16 0 0 1-16-16V28a16 16 0 0 1 16-16z" fill="#fff" stroke="#2B2118" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M32 54V30l28 20 28-20v24" fill="none" stroke="url(#mwg)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M32 66v20l28-18 28 18V66" fill="none" stroke="url(#mwg)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/></g></svg><span class="wm">My<b>Words</b></span></div><h1 id="meetH" aria-live="polite"></h1><p class="sub" id="meetP"></p></div>
+    <div class="scene">
+      <p class="say" id="meetSay"></p>
+      <div class="av-wrap"><div class="av av-lg" data-av id="avMeet"></div><span class="wave-hand" aria-hidden="true">👋</span></div>
+      <div class="demo-words" id="demoWords" aria-hidden="true"></div>
+      <div class="demo-sos" aria-hidden="true"><span class="a" data-t="emergency"></span><span class="b" id="demoCalling"></span><i class="tap-hand">👆</i></div>
+    </div>
+    <div class="profile" id="profile">
+      <label class="opt"><p data-t="yourName"></p><input id="pName" data-tp="namePh" autocomplete="given-name" maxlength="30"></label>
+      <div class="opt"><p data-t="genderL"></p><div class="gpick" id="pGender"></div></div>
+      <label class="consent"><input type="checkbox" id="pConsent"><span data-t="consent"></span></label>
+      <p class="need" id="pNeed" data-t="needInfo"></p>
+    </div>
+    <div class="builder" id="builder">
+      <div class="opt"><p data-t="skin"></p><div class="swatches" id="optSkin"></div></div>
+      <div class="opt"><p data-t="hairL"></p><div class="swatches" id="optHair"></div></div>
+      <div class="opt"><p data-t="colour"></p><div class="swatches" id="optColour"></div></div>
+      <div class="opt"><p data-t="glassesL"></p><div class="swatches" id="optGlasses"></div></div>
+    </div>
+    <button class="primary" id="meetNext"></button>
+  </section>
+
+  <!-- CALLING -->
+  <div class="calling" id="calling" role="dialog" aria-modal="true" aria-labelledby="callingName" data-state="count">
+    <div class="face" id="callingFace"></div>
+    <h2 id="callingName"></h2>
+    <p id="callingNum" style="font-size:20px;opacity:.9"></p>
+    <div class="st st-count">
+      <p class="count" id="countNum" aria-live="assertive">3</p>
+      <p data-t="cancelHint"></p>
+      <button class="cancel" id="cancelCall" data-t="cancel"></button>
+    </div>
+    <div class="st st-call">
+      <p data-t="calling"></p>
+      <div class="speaking-for"><b data-t="speakingFor"></b><span id="emMsg"></span></div>
+      <div class="call-others"><button id="sayAloud" data-t="sayAloud"></button><a class="smslink" id="smsLink" data-t="sendSms"></a></div>
+      <button class="hang" id="hang" data-t="endCall"></button>
+      <div class="call-more">
+        <button class="next-btn" id="callNext"></button>
+        <p data-t="orCall"></p>
+        <div class="call-others" id="callOthers"></div>
+        <button class="loud" id="loud" data-t="chime"></button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
 </body>
 </html>
