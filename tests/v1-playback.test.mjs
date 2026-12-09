@@ -7,13 +7,15 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function setup({ online = true } = {}) {
   const requests = [], plays = [], deviceCalls = [], sources = [], clips = [], timers = new Map();
+  const audioOrder = [];
   let timer = 0;
   const window = {
     MyWordsServices: {
       backend: { session: async () => ({ partner: 'fictional' }) },
       localAudio: {
         speak(text, language, update, voice) { deviceCalls.push({ text, language, voice }); update('speaking'); },
-        stopSpeech() {}
+        stopSpeech() {},
+        stopFeedback() { audioOrder.push('stop cue'); }
       }
     },
     Audio: class {
@@ -32,7 +34,7 @@ function setup({ online = true } = {}) {
       createBufferSource() {
         const source = {
           connect() {}, disconnect() {},
-          start() { plays.push(this); },
+          start() { audioOrder.push('speak'); plays.push(this); },
           stop() { this.stopped = true; }
         };
         sources.push(source);
@@ -46,7 +48,7 @@ function setup({ online = true } = {}) {
     clearTimeout(id) { timers.delete(id); },
     fetch(path, options) { return new Promise(resolve => requests.push({ path, options, resolve })); }
   });
-  return { playback: window.MyWordsPlayback, requests, plays, deviceCalls, sources, clips, timers };
+  return { playback: window.MyWordsPlayback, requests, plays, deviceCalls, sources, clips, timers, audioOrder };
 }
 
 function audio(ok = true, length = 1) {
@@ -54,7 +56,7 @@ function audio(ok = true, length = 1) {
 }
 
 test('selected text and speech language reach cloud unchanged and one tap plays once', async () => {
-  const { playback, requests, plays } = setup();
+  const { playback, requests, plays, audioOrder } = setup();
   const statuses = [];
   const phrase = { text: '我不要吃药。', language: 'en' };
   playback.speak(phrase, true, value => statuses.push(value));
@@ -68,8 +70,11 @@ test('selected text and speech language reach cloud unchanged and one tap plays 
   requests[0].resolve(audio());
   await flush();
   assert.equal(plays.length, 1);
+  assert.deepEqual(audioOrder, ['stop cue', 'speak']);
+  assert.equal(playback.isSpeaking(), true);
   assert.deepEqual(statuses, ['speaking']);
   plays[0].onended();
+  assert.equal(playback.isSpeaking(), false);
   assert.deepEqual(statuses, ['speaking', 'spoken']);
 });
 
