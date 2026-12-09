@@ -64,6 +64,16 @@ public enum Language {
         return current == null || current.preservesScriptAndMix(Text.normalize(input), Text.normalize(phrase));
     }
 
+    static boolean keepsLocalFoodNames(String source, String candidate) {
+        var sourceNames = LOCAL_MALAY.matcher(SCRIPT_BOUNDARY.matcher(source).replaceAll(" "));
+        String candidateWords = SCRIPT_BOUNDARY.matcher(candidate).replaceAll(" ");
+        while (sourceNames.find()) {
+            if (!Pattern.compile("\\b" + Pattern.quote(sourceNames.group()) + "\\b")
+                    .matcher(candidateWords).find()) return false;
+        }
+        return true;
+    }
+
     boolean preservesScriptAndMix(String source, String candidate) {
         boolean sourceHan = hasScript(source, Character.UnicodeScript.HAN);
         boolean candidateHan = hasScript(candidate, Character.UnicodeScript.HAN);
