@@ -64,11 +64,52 @@ function setup({ available = true, online = true, denied = false, service = true
     setTimeout: callback => { timers.set(++sequence, callback); return sequence; },
     clearTimeout: id => timers.delete(id)
   });
-  return { ...window.MyWordsServices, native, timers };
+  return { ...window.MyWordsServices, native, timers, window };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const captured = (native, frames = 2) => native.recorder.port.onmessage?.({ data: new ArrayBuffer(44 + frames * 2) });
+
+test('interface sounds are quiet, short and do not stack when tapped rapidly', async () => {
+  const { localAudio, window } = setup({ available: false });
+  const tones = [];
+  let context;
+  window.AudioContext = class {
+    constructor() { context = this; this.state = 'suspended'; this.currentTime = 0; }
+    async resume() { this.state = 'running'; }
+    createOscillator() {
+      const tone = {};
+      tones.push(tone);
+      return {
+        frequency: { setValueAtTime: value => { tone.pitch = value; },
+          exponentialRampToValueAtTime: value => { tone.endPitch = value; } },
+        connect: target => target, disconnect() {}, start: time => { tone.start = time; }, stop: time => { tone.stop = time; }
+      };
+    }
+    createGain() {
+      return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime(value) {
+        const tone = tones.at(-1); tone.volume = Math.max(tone.volume || 0, value);
+      } }, connect() {}, disconnect() {} };
+    }
+  };
+  assert.equal(context, undefined);
+  await localAudio.feedback('tap');
+  await localAudio.feedback('tap');
+  assert.equal(tones.length, 1);
+  context.currentTime = 1;
+  await localAudio.feedback('slide');
+  context.currentTime = 2;
+  await localAudio.feedback('save');
+  assert.equal(tones.length, 3);
+  assert.ok(tones.every(tone => tone.volume <= 0.06 && tone.stop - tone.start <= 0.16));
+  assert.ok(tones[1].pitch > tones[1].endPitch);
+  assert.ok(tones[2].pitch < tones[2].endPitch);
+});
+
+test('interface sounds are optional when Web Audio is unavailable', async () => {
+  const { localAudio } = setup({ available: false });
+  await assert.doesNotReject(localAudio.feedback('tap'));
+});
 
 test('Talk starts visually at the recording event and uploads one clip after Stop', async () => {
   const { speech, native } = setup();
