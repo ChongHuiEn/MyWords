@@ -160,11 +160,10 @@ nav.tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);back
 .seg{display:flex;background:var(--card);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;padding:10px 4px;border-radius:11px;font-size:calc(16px*var(--s));color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--ink);color:#fff;font-weight:700}
-.drawer .seg-slide{--segment-count:3;position:relative;isolation:isolate}
-.drawer .seg-slide[data-group="voice"]{--segment-count:2}
+.drawer .seg-slide{position:relative;isolation:isolate}
 .drawer .seg-slide::before{
   content:"";position:absolute;inset-block:4px;left:4px;
-  width:calc((100% - 4px) / var(--segment-count) - 4px);border-radius:11px;
+  width:calc((100% - 16px) / 3);border-radius:11px;
   background:var(--line);box-shadow:inset 0 0 0 1px var(--muted);pointer-events:none;
   transform:translateX(calc(var(--selected-segment,0) * (100% + 4px)));
 }
