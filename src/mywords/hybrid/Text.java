@@ -197,19 +197,6 @@ final class Text {
         return true;
     }
 
-    // Direct completions in eligible V1 turns may add grammar while retaining the source words in order.
-    static boolean retainsSourceWords(String source, String candidate) {
-        String[] original = wordingTokens(source);
-        int matched = 0;
-        for (String word : wordingTokens(candidate)) {
-            if (word.equals(original[matched])) {
-                matched++;
-                if (matched == original.length) return true;
-            }
-        }
-        return false;
-    }
-
     static boolean preservesAnchors(String source, String active, String output) {
         return anchors(active, TIME).equals(anchors(output, TIME))
                 && anchors(source, PARTICLE).equals(anchors(output, PARTICLE))

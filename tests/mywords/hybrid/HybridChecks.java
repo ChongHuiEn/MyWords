@@ -92,6 +92,9 @@ public class HybridChecks {
             check(Language.infer("Saya nak cold towel", ui) == MIX, "recognize the same cue in a new request");
             check(Language.infer("Cold towel, please", ui) == EN, "preserve English");
             check(Language.infer("lapar nak roti", ui) == MS, "preserve Malay around loan vocabulary");
+            check(Language.infer("roti", ui) == MS, "recognize a standalone local food word");
+            check(Language.infer("I want roti", ui) == EN, "a food name alone does not change the language of a sentence");
+            check(Language.infer("im sad", ui) == EN, "recognize an English contraction typed without an apostrophe");
             check(Language.infer("bubur", ui) == MS, "keep the language of a reviewed standalone Malay need");
             check(Language.infer("porridge", ui) == EN, "keep the language of a reviewed standalone English need");
             check(Language.infer("lapan roti", ui) == MS, "preserve the actual Malay ASR quantity");

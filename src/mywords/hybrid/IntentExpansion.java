@@ -27,11 +27,7 @@ public final class IntentExpansion {
             + "pertama|kedua|ketiga)\\b"
             + "|[零一二两兩三四五六七八九十百千万萬]+(?:[个個杯碗件张張份瓶位粒盒次岁歲元]|点钟|點鐘)|"
             + "半[个個杯碗份瓶]|(?:第[一二三四五六七八九十]+)");
-    private static final Pattern REQUEST = Pattern.compile(
-            "(?iu)^(?:(?:can|could|would|may|will|do you know|do you mind|is there|are there|"
-            + "what|where|how|boleh|sudi|ada|apa|mana|bagaimana|macam mana)\\b"
-            + "|(?:(?:我|你)[们們]?|您)?(?:可以|能|方便|愿意|願意)"
-            + "|请问|請問|有|哪里|哪裡|怎么|怎麼)[^.?!。？！;；]+[?？]$");
+    private static final Pattern QUESTION = Pattern.compile("[^.?!。？！;；]+[?？]");
     private static final Pattern END_PUNCTUATION = Pattern.compile("[.!?。！？]+$");
 
     private IntentExpansion() {}
@@ -46,7 +42,7 @@ public final class IntentExpansion {
     }
 
     static boolean optionalRequest(String direct, String text) {
-        return REQUEST.matcher(requestClause(direct, text)).matches();
+        return QUESTION.matcher(requestClause(direct, text)).matches();
     }
 
     /** Separate the optional question from an exact repetition of the direct sentence. */

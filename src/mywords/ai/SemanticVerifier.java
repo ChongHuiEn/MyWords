@@ -21,8 +21,9 @@ final class SemanticVerifier {
             For candidates with kind, use these rules for the V1 optional-choice batch.
             DIRECT must faithfully complete only the source expression. Keep its stated actor, timing,
             objects, quantities, exclusions, negation, uncertainty and meaning-bearing language switches.
-            Allow an obvious linking verb in a fragment when its meaning is already clear. Reject a new
-            action, belief, wish or factual claim on DIRECT, even if it sounds plausible.
+            Accept normal spelling repairs, reordered words and clear grammatical completion. For a
+            short food-and-action fragment like «kuih吃», «我想吃 kuih。» is a reasonable reading that
+            keeps the local term. Reject a different action, goal, belief, commitment or factual claim.
             EXPANSION may add one plausible optional everyday request that directly addresses the source
             need. Check that original facts and material constraints still hold, including all meaningful
             language switches. A request can express the original need by implication only when that
