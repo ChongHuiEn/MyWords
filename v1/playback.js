@@ -100,6 +100,7 @@
         finish(job, 'spoken');
       };
       try {
+        localAudio.stopFeedback();
         source.start();
       } catch (error) {
         source.disconnect();
@@ -147,6 +148,7 @@
       job.deadline = setTimeout(failed, 4500);
       clip.onplaying = () => {
         if (current !== job) return;
+        localAudio.stopFeedback();
         clip.onplaying = null;
         clearTimeout(job.deadline);
         job.deadline = setTimeout(failed, 9000);
@@ -161,5 +163,6 @@
     }
   }
 
-  window.MyWordsPlayback = { available, speak, urgent, stop };
+  window.MyWordsPlayback = { available, speak, urgent, stop,
+    isSpeaking: () => !!(current?.source || current?.clip || window.speechSynthesis?.speaking) };
 })();

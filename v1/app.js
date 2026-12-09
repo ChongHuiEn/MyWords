@@ -185,7 +185,7 @@ T.zh.meetP[2]="按「紧急求助」，3 秒后我会打给你最重要的人，
    Live app: the v17 screens wired to the Java backend
    (services.js = suggestions, voice, consent, contacts; playback.js = read aloud)
    ================================================================ */
-const { backend, speech, localData } = window.MyWordsServices;
+const { backend, speech, localAudio, localData } = window.MyWordsServices;
 const playback = window.MyWordsPlayback;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -442,7 +442,7 @@ function browserListen(run) {
       : error === "network" ? "voiceOffline" : "voiceEmpty";
     talkDone(run, text.slice(0, 300), hint);
   };
-  try { rec.start(); } catch { talkDone(run, "", "voiceFailed"); }
+  try { localAudio.stopFeedback(); rec.start(); } catch { talkDone(run, "", "voiceFailed"); }
   return { stop: () => { voiceMode = "processing"; listenText(); rec.stop(); }, cancel: () => rec.abort() };
 }
 async function startTalk() {
@@ -716,6 +716,17 @@ function setAi(on) {
 function setTts(on) { ttsConsent = on; localData.saveSpeechConsent(on); paint(); }
 
 /* ---------- events ---------- */
+function playFeedback(kind) {
+  if (view !== "listen" && !playback.isSpeaking()) localAudio.feedback(kind);
+}
+
+// Capture the activation before an introduction control redraws itself.
+document.addEventListener("click", e => {
+  const control = e.target.closest("button, #pConsent");
+  if (!e.isTrusted || !control || control.matches(":disabled, [aria-disabled='true']")) return;
+  if (control.closest("#meet, #v-home, #sheet, header, #tabs") || control.id === "closeMenu") playFeedback("tap");
+}, { capture: true });
+
 $("goTalk").onclick = startTalk;
 $("goType").onclick = () => openType("", null);
 $("listenDone").onclick = () => voiceJob?.stop();
@@ -751,7 +762,8 @@ $("saveWord").onclick = () => {
   if (!w) { $("newWord").focus(); return; }
   const at = editingWord;
   if (at >= 0) dict[at] = { w, m }; else { dict.unshift({ w, m }); dict = dict.slice(0, 50); }
-  store.set('dict', dict); editingWord = -1; $("newWord").value = $("newMeaning").value = "";
+  if (store.set('dict', dict)) playFeedback("save");
+  editingWord = -1; $("newWord").value = $("newMeaning").value = "";
   wordFormMode(); renderDict(at >= 0 ? at : 0); renderChips(); toast(t("wordSaved"));
 };
 $("cancelWord").onclick = stopEditWord;
@@ -799,12 +811,26 @@ addEventListener("keydown", e => { if (e.key === "Escape") { drawer(false); clos
 $("toContacts").onclick = () => { drawer(false); show("sos", true); loadContacts(); };
 $("aiToggle").onclick = () => setAi(aiConsent !== true);
 $("ttsToggle").onclick = () => setTts(ttsConsent !== true);
-function seg(group, val) { document.querySelectorAll(`[data-group="${group}"] button`).forEach(b => b.setAttribute("aria-pressed", b.dataset.v === val)); }
-document.querySelectorAll("[data-group] button").forEach(b => b.onclick = () => {
-  const g = b.parentElement.dataset.group, v = b.dataset.v; seg(g, v);
+function seg(group, val) {
+  document.querySelectorAll(`[data-group="${group}"]`).forEach(options => {
+    options.querySelectorAll("button").forEach((button, index) => {
+      const selected = button.dataset.v === val;
+      button.setAttribute("aria-pressed", selected);
+      if (selected && options.classList.contains("seg-slide")) options.style.setProperty("--selected-segment", index);
+    });
+  });
+}
+document.querySelectorAll("[data-group] button").forEach(b => b.onclick = e => {
+  const options = b.parentElement;
+  const g = options.dataset.group, v = b.dataset.v;
+  if (options.classList.contains("seg-slide")) {
+    if (b.getAttribute("aria-pressed") === "true") return;
+    if (e.isTrusted) playFeedback("slide");
+  }
+  if (g === "voice") { setGender(v); me.look = look; saveMe(); return; }
+  seg(g, v);
   if (g === "lang") { lang = v; settings.suggestionLanguage = "match"; savePrefs(); paint(); meetPaint(); }
   if (g === "out") speakIn(v);
-  if (g === "voice") { voice = v; savePrefs(); }
   if (g === "size") { document.documentElement.style.setProperty("--s", v); settings.size = SIZE_OF[v]; savePrefs(); }
 });
 
