@@ -160,6 +160,24 @@ nav.tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);back
 .seg{display:flex;background:var(--card);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;padding:10px 4px;border-radius:11px;font-size:calc(16px*var(--s));color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--ink);color:#fff;font-weight:700}
+.drawer .seg-slide{--segment-count:3;position:relative;isolation:isolate}
+.drawer .seg-slide[data-group="voice"]{--segment-count:2}
+.drawer .seg-slide::before{
+  content:"";position:absolute;inset-block:4px;left:4px;
+  width:calc((100% - 4px) / var(--segment-count) - 4px);border-radius:11px;
+  background:var(--line);box-shadow:inset 0 0 0 1px var(--muted);pointer-events:none;
+  transform:translateX(calc(var(--selected-segment,0) * (100% + 4px)));
+}
+.open .drawer .seg-slide::before{transition:transform .20s cubic-bezier(.22,1,.36,1)}
+.drawer .seg-slide button{position:relative;flex:1 1 0;min-width:0;color:var(--ink);overflow-wrap:anywhere}
+.drawer .seg-slide button[aria-pressed="true"]{background:transparent;color:var(--ink)}
+@media (max-width:350px){
+  .drawer{padding-inline:14px}
+  .drawer .seg-slide button{padding-inline:1px}
+}
+@media (prefers-reduced-motion:reduce){
+  .open .drawer .seg-slide::before{transition:none}
+}
 .toggle{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:12px 14px;width:100%;text-align:left}
 .toggle span{flex:1;font-size:calc(15px*var(--s));color:var(--muted);line-height:1.35}
 .sw{width:52px;height:30px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:background .25s}
