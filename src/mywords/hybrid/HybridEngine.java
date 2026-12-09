@@ -240,7 +240,9 @@ public final class HybridEngine {
                 boolean faithful;
                 if (roleBatch) {
                     faithful = !protectedWording && IntentExpansion.allows(candidateText)
-                            && (position == 0 ? Text.preservesQuestion(sourceText, candidateText, source)
+                            && (position == 0 ? Text.preservesDirectActor(source, wording)
+                            && Language.keepsLocalFoodNames(source, wording)
+                            && Text.preservesQuestion(sourceText, candidateText, source)
                             : IntentExpansion.optionalRequest(eligible[0].text(), candidateText)
                             && (pending.language() != Language.MIX || Text.retainsLatinWords(source, wording)));
                 } else {

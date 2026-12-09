@@ -27,7 +27,8 @@ final class Text {
     private static final Pattern EXCLUSION = Pattern.compile(
             "\\b(?:without|tanpa) (?:any |the |a |an )?([\\p{L}]+)\\b");
 
-    private static final Pattern FIRST_PERSON = Pattern.compile("^(?:i|i'm|i'll|i've|i'd|saya|aku)\\b|^我(?!们|們)");
+    private static final Pattern FIRST_PERSON = Pattern.compile("^(?:i|i'm|im|i'll|i've|i'd|saya|aku)\\b|^我(?!们|們)");
+    private static final Pattern SECOND_PERSON = Pattern.compile("^(?:you|awak|kamu|anda)\\b|^[你您]");
     private static final Pattern THIRD_PERSON = Pattern.compile("^(?:he|she|dia|beliau|they|mereka)\\b|^[他她](?!们|們)");
     private static final Pattern DIRECT_REQUEST = Pattern.compile("^(?:can|could|would|will) you\\b|^boleh (?:awak|kamu|you)\\b");
 
@@ -128,6 +129,16 @@ final class Text {
         boolean outputThird = THIRD_PERSON.matcher(output).find();
         return !(sourceFirst && outputThird || sourceThird && outputFirst
                 || (DIRECT_REQUEST.matcher(input).find() && SPEAKER_OFFER.matcher(output).find()));
+    }
+
+    static boolean preservesDirectActor(String input, String output) {
+        var source = THIRD_PERSON.matcher(input);
+        if (source.find()) {
+            var candidate = THIRD_PERSON.matcher(output);
+            return candidate.find() && source.group().equals(candidate.group());
+        }
+        return !(FIRST_PERSON.matcher(input).find() && SECOND_PERSON.matcher(output).find()
+                || SECOND_PERSON.matcher(input).find() && FIRST_PERSON.matcher(output).find());
     }
 
 

@@ -58,9 +58,10 @@ public class AIHelper
             en-MY uses everyday English. ms-MY uses everyday Bahasa Melayu. zh-MY uses Malaysian Mandarin.
             my-mix keeps the speaker's language switches. For a source using Chinese and Latin script,
             use both in every card. The DIRECT card for «roti吃» is «我想吃 roti。»; useful questions
-            include «有 roti 吗？» or «能帮我拿 roti 吗？». For «我想 makan nasi lemak», keep «我想»
-            and «makan nasi lemak» on the DIRECT card. Keep local words and particles in their original
-            language. A lone Latin-script food name does not make the rest of the input Malay.
+            include «有 roti 吗？» or «能帮我拿 roti 吗？». For «我想 makan nasi lemak», one useful
+            question with the DIRECT lead-in is «我想 makan nasi lemak。这里有 nasi lemak 吗？».
+            Keep local words and particles in their original language. A lone Latin-script food name
+            does not make the rest of the input Malay.
 
             Return only one JSON object with version 1, action, candidates and prompt.
             For suggest, prompt is null. Each candidate has intent, kind and text. kind is DIRECT first
