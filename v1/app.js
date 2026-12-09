@@ -515,7 +515,9 @@ function readyMatches(words) {
   const keys = words.toLowerCase().split(/[\s,.!?，。]+/).filter(k => (k.length > 2 || /\p{Script=Han}/u.test(k)) && !STOP.has(k));
   if (!keys.length) return [];
   const pool = [...new Set([...savedExtra, ...(result?.manual || []), ...t("everyday"), ...t("saved"), ...t("recentList")])];
-  const score = s => keys.filter(k => s.toLowerCase().includes(k)).length;
+  // whole words only: "air" (water) must not match inside "wheelchair"; Chinese has no spaces, so it matches by characters
+  const wordsOf = s => s.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  const score = s => keys.filter(k => /\p{Script=Han}/u.test(k) ? s.includes(k) : wordsOf(s).some(w => w === k || (k.length >= 4 && w.startsWith(k)))).length;
   return pool.map(s => [s, score(s)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([s]) => ({ text: s, source: savedExtra.includes(s) ? "SAVED" : "LOCAL", language: speech.speechLanguage(s, lang) }));
 }
