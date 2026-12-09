@@ -827,7 +827,6 @@ document.querySelectorAll("[data-group] button").forEach(b => b.onclick = e => {
     if (b.getAttribute("aria-pressed") === "true") return;
     if (e.isTrusted) playFeedback("slide");
   }
-  if (g === "voice") { setGender(v); me.look = look; saveMe(); return; }
   seg(g, v);
   if (g === "lang") { lang = v; settings.suggestionLanguage = "match"; savePrefs(); paint(); meetPaint(); }
   if (g === "out") speakIn(v);
@@ -869,7 +868,7 @@ function renderGender() {
 }
 /* one place sets gender: the avatar, the reading voice and the saved profile all follow it */
 function setGender(g, fromHair) {
-  gender = g; voice = g; seg("voice", g); savePrefs();
+  gender = g; voice = g; savePrefs();
   if (me.name) { me.gender = g; saveMe(); }
   if (!fromHair) { if (g === "m" && look.hair === "tudung") look.hair = "short"; if (!me.introDone) look.hair = g === "m" ? "short" : "bun"; }
   renderGender(); buildOptions(); drawAvatars(); mood("avMeet", "happy"); checkProfile();
@@ -946,7 +945,7 @@ addEventListener("online", () => { if (aiConsent !== null && !localData.demoPaus
 addEventListener("pagehide", () => { cancelVoice(); cancelSearch(); playback.stop(); stopSiren(); });
 
 /* ---------- start ---------- */
-seg("lang", lang); seg("voice", voice); seg("size", SIZES[settings.size] || "1"); seg("out", lang);
+seg("lang", lang); seg("size", SIZES[settings.size] || "1"); seg("out", lang);
 document.documentElement.style.setProperty("--s", SIZES[settings.size] || "1");
 $("pName").value = me.name || ""; $("pConsent").checked = false;
 drawAvatars(); paint(); updateNav();
