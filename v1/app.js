@@ -126,7 +126,7 @@ Object.assign(T.en,{
  i3p:"The red Emergency button calls the person you trust most.",
  privacy:"Student demo. Use made-up names only. All data is deleted at the end of December 2026.",
  aiOn:"On. Your typed words go to ILMU to make sentences; Talk audio goes to Google Gemini. Sentences saved in this browser stay here and are not sent as AI examples.",aiOff:"Off. Only saved and ready sentences are used. Talk is off.",
- ttsTitle:"Natural Malaysian voice",ttsOn:"On. The sentence you choose is sent to ILMU to be read aloud.",ttsOff:"Off. Your phone's own voice reads it.",
+ ttsTitle:"Natural Malaysian voice",dgDisplay:"Display",dgOnline:"Online help",dgMore:"More",aiShortOn:"On: MyWords suggests full sentences",aiShortOff:"Off: only your saved sentences",aiDetail:"Typed words go to ILMU. Talk audio goes to Google Gemini. Saved sentences stay on this phone.",ttsShortOn:"On: a natural Malaysian voice reads aloud",ttsShortOff:"Off: your phone's own voice reads aloud",ttsDetail:"The sentence you choose is sent to ILMU to be read.",ttsOn:"On. The sentence you choose is sent to ILMU to be read aloud.",ttsOff:"Off. Your phone's own voice reads it.",
  listenTitle:"I'm listening…",listenSub:"Say a few words, then tap Done.",startingMic:"Getting the microphone ready…",processing:"Working out your words…",
  emMsg:"Hello, this is Mei. I had a stroke and can't speak well. I need help now.",
  sayAloud:"🔊 Say it out loud",sendSms:"✉️ Send as a text",noContacts:"Add the person to call first.",
@@ -145,7 +145,7 @@ Object.assign(T.ms,{
  emSub:"Kecemasan mengira 3 saat, kemudian membuka telefon untuk memanggil orang utama anda. MyWords menunjukkan dan boleh menyebut apa yang anda perlukan. Sehingga 5 orang.",
  i3p:"Butang merah Kecemasan menelefon orang yang paling anda percaya.",
  aiOn:"Hidup. Perkataan yang anda taip dihantar ke ILMU untuk membuat ayat; audio Cakap dihantar ke Google Gemini. Ayat yang disimpan dalam pelayar ini kekal di sini dan tidak dihantar sebagai contoh AI.",aiOff:"Mati. Hanya ayat simpanan dan ayat sedia digunakan. Cakap dimatikan.",
- ttsTitle:"Suara Malaysia semula jadi",ttsOn:"Hidup. Ayat yang anda pilih dihantar ke ILMU untuk dibacakan.",ttsOff:"Mati. Suara telefon anda yang membaca.",
+ ttsTitle:"Suara Malaysia semula jadi",dgDisplay:"Paparan",dgOnline:"Bantuan dalam talian",dgMore:"Lagi",aiShortOn:"Hidup: MyWords cadangkan ayat penuh",aiShortOff:"Mati: hanya ayat yang anda simpan",aiDetail:"Perkataan yang ditaip dihantar ke ILMU. Audio Cakap dihantar ke Google Gemini. Ayat yang disimpan kekal di telefon ini.",ttsShortOn:"Hidup: suara Malaysia semula jadi membaca",ttsShortOff:"Mati: suara telefon anda membaca",ttsDetail:"Ayat yang anda pilih dihantar ke ILMU untuk dibacakan.",ttsOn:"Hidup. Ayat yang anda pilih dihantar ke ILMU untuk dibacakan.",ttsOff:"Mati. Suara telefon anda yang membaca.",
  startingMic:"Menyediakan mikrofon…",processing:"Sedang memahami perkataan anda…",
  emMsg:"Helo, ini Mei. Saya kena strok dan susah bercakap. Saya perlukan bantuan sekarang.",
  sayAloud:"🔊 Sebut dengan kuat",sendSms:"✉️ Hantar SMS",noContacts:"Tambah orang untuk dihubungi dahulu.",
@@ -164,7 +164,7 @@ Object.assign(T.zh,{
  emSub:"按「紧急求助」倒数 3 秒后，会打开手机拨号给主要联系人。MyWords 会显示并可以大声说出你需要帮忙。最多 5 位。",
  i3p:"红色的「紧急求助」按钮会打给你最信任的人。",
  aiOn:"开着。你输入的字会传给 ILMU 组成句子；「说话」录音会传给 Google Gemini。保存在这个浏览器里的句子留在本机，不会作为 AI 示例发送。",aiOff:"关着。只用存好的句子和现成句子，「说话」暂停。",
- ttsTitle:"自然的马来西亚声音",ttsOn:"开着。你选的句子会传给 ILMU 念出来。",ttsOff:"关着。用手机自己的声音念。",
+ ttsTitle:"自然的马来西亚声音",dgDisplay:"显示",dgOnline:"联网帮助",dgMore:"更多",aiShortOn:"开着：MyWords 帮你组成完整句子",aiShortOff:"关着：只用你存好的句子",aiDetail:"打的字会传给 ILMU，「说话」录音会传给 Google Gemini。存好的句子只留在这台手机。",ttsShortOn:"开着：用自然的马来西亚声音念",ttsShortOff:"关着：用手机自己的声音念",ttsDetail:"你选的句子会传给 ILMU 念出来。",ttsOn:"开着。你选的句子会传给 ILMU 念出来。",ttsOff:"关着。用手机自己的声音念。",
  startingMic:"正在准备麦克风…",processing:"正在听懂你说的话…",
  emMsg:"你好，我是 Mei。我中风了，说话不方便。我现在需要帮忙。",
  sayAloud:"🔊 大声说出来",sendSms:"✉️ 发短信",noContacts:"请先加一位紧急联系人。",
@@ -306,8 +306,8 @@ function paint() {
   $("sosSub").textContent = main ? t("emCalls")(main.name) : t("noContacts");
   renderLists(); renderDict(); renderChips(); renderContacts();
   $("who").innerHTML = `<span class="pic">${esc(uName()[0].toUpperCase())}</span><div><b>${esc(uName())}</b><br><small>${t("signedIn")}</small></div><button class="mini" id="logout">${t("logout")}</button>`;
-  $("aiToggle").setAttribute("aria-checked", aiConsent === true); $("aiText").textContent = aiConsent === true ? t("aiOn") : t("aiOff");
-  $("ttsToggle").setAttribute("aria-checked", ttsConsent === true); $("ttsText").textContent = ttsConsent === true ? t("ttsOn") : t("ttsOff");
+  $("aiToggle").setAttribute("aria-checked", aiConsent === true); $("aiText").textContent = aiConsent === true ? t("aiShortOn") : t("aiShortOff");
+  $("ttsToggle").setAttribute("aria-checked", ttsConsent === true); $("ttsText").textContent = ttsConsent === true ? t("ttsShortOn") : t("ttsShortOff");
   if (view === "listen") listenText();
   if (view === "choose") renderChoose();
 }
