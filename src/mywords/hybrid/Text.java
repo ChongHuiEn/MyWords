@@ -27,7 +27,8 @@ final class Text {
     private static final Pattern EXCLUSION = Pattern.compile(
             "\\b(?:without|tanpa) (?:any |the |a |an )?([\\p{L}]+)\\b");
 
-    private static final Pattern FIRST_PERSON = Pattern.compile("^(?:i|i'm|i'll|i've|i'd|saya|aku)\\b|^我(?!们|們)");
+    private static final Pattern FIRST_PERSON = Pattern.compile("^(?:i|i'm|im|i'll|i've|i'd|saya|aku)\\b|^我(?!们|們)");
+    private static final Pattern SECOND_PERSON = Pattern.compile("^(?:you|awak|kamu|anda)\\b|^[你您]");
     private static final Pattern THIRD_PERSON = Pattern.compile("^(?:he|she|dia|beliau|they|mereka)\\b|^[他她](?!们|們)");
     private static final Pattern DIRECT_REQUEST = Pattern.compile("^(?:can|could|would|will) you\\b|^boleh (?:awak|kamu|you)\\b");
 
@@ -130,6 +131,16 @@ final class Text {
                 || (DIRECT_REQUEST.matcher(input).find() && SPEAKER_OFFER.matcher(output).find()));
     }
 
+    static boolean preservesDirectActor(String input, String output) {
+        var source = THIRD_PERSON.matcher(input);
+        if (source.find()) {
+            var candidate = THIRD_PERSON.matcher(output);
+            return candidate.find() && source.group().equals(candidate.group());
+        }
+        return !(FIRST_PERSON.matcher(input).find() && SECOND_PERSON.matcher(output).find()
+                || SECOND_PERSON.matcher(input).find() && FIRST_PERSON.matcher(output).find());
+    }
+
 
     private static final String PAUSE = "\\s*(?:…+|\\.{3,})\\s*";
     private static final String WAIT_WORD = "(?:wait|hold on|kejap|sekejap|tunggu)[,，;；:.。]?\\s*";
@@ -195,19 +206,6 @@ final class Text {
             if (!found) return false;
         }
         return true;
-    }
-
-    // Direct completions in eligible V1 turns may add grammar while retaining the source words in order.
-    static boolean retainsSourceWords(String source, String candidate) {
-        String[] original = wordingTokens(source);
-        int matched = 0;
-        for (String word : wordingTokens(candidate)) {
-            if (word.equals(original[matched])) {
-                matched++;
-                if (matched == original.length) return true;
-            }
-        }
-        return false;
     }
 
     static boolean preservesAnchors(String source, String active, String output) {

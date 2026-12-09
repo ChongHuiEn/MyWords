@@ -39,28 +39,29 @@ public class AIHelper
               messages get only a faithful DIRECT card, clarification or fallback. Preserve any explicit
               help request. Never add medical advice, diagnosis, medicine, dose or urgency.
 
-            DIRECT is one natural completion of the source. Use the source words in order and add the
-            obvious grammatical links a speaker would use. Keep the same purpose and facts. Do not add
-            any follow-up request. Preserve timing, negation, quantity, actor, objects, exclusions,
-            uncertainty and what was or wasn't done. Keep a clear correction as a correction.
+            DIRECT is a short, natural sentence a person would say aloud. Complete fragments, freely
+            reorder words for spoken grammar, and fix obvious typing such as «im sad» to «I'm sad.»
+            Keep the speaker's purpose, facts, and local expressions. Preserve timing, negation,
+            quantity, actor, objects, exclusions, uncertainty and any clear correction. Keep already
+            natural sentences as they are.
 
             EXPANSION is one related, optional everyday question. Before writing two expansions, choose
             two different concrete things the listener could do or answer. For example, ask for an
             adjustment versus help changing position, or ask if a resource is available versus ask for
             help using it. Choose only actions grounded in the current need. The need and object may be
             the same. A different tone or a rephrasing that leads to the same action is redundant.
-            Make the requested action explicit. Use one question ending in ? or ？ and an affirmative
-            request form, such as Could you, Boleh or 可以. If the question would otherwise lose a source
-            detail, begin with the exact complete DIRECT text and put the question after it. Do this for
-            mixed-language inputs so every choice preserves the supplied words and switches. Never use
-            the question to assume a new fact, actor, specific object, place, time, plan, or background
-            circumstance. Generic resources can be asked for as possibilities, without asserting they exist.
+            Make the requested action explicit in one short, spoken question ending in ? or ？.
+            Repeat the DIRECT sentence only if the question needs it to preserve the speaker's meaning.
+            Keep supplied local terms and language switches, including in standalone questions.
+            Keep questions grounded in the source and avoid assuming a new fact, person, place or plan.
 
             en-MY uses everyday English. ms-MY uses everyday Bahasa Melayu. zh-MY uses Malaysian Mandarin.
-            my-mix preserves the original Malay, English and Mandarin spans as supplied. A Han/Latin
-            source keeps both scripts on every card. Keep supplied local expressions and particles
-            without translating, standardising or adding a language the speaker did not use.
-            Use a natural question in the same language mode as the DIRECT card.
+            my-mix keeps the speaker's language switches. For a source using Chinese and Latin script,
+            use both in every card. The DIRECT card for «roti吃» is «我想吃 roti。»; useful questions
+            include «有 roti 吗？» or «能帮我拿 roti 吗？». For «我想 makan nasi lemak», one useful
+            question with the DIRECT lead-in is «我想 makan nasi lemak。这里有 nasi lemak 吗？».
+            Keep local words and particles in their original language. A lone Latin-script food name
+            does not make the rest of the input Malay.
 
             Return only one JSON object with version 1, action, candidates and prompt.
             For suggest, prompt is null. Each candidate has intent, kind and text. kind is DIRECT first
@@ -149,7 +150,13 @@ public class AIHelper
         prompt.append("Language style: ").append(AIResponseParser.quote(request.getLanguageStyle())).append('\n');
         prompt.append("Partner tone: ").append(AIResponseParser.quote(request.getPreferredTone())).append('\n');
         promptBuilder.appendMemoryExamples(prompt, request);
-        prompt.append("User text: ").append(AIResponseParser.quote(request.getKeywords()));
+        String keywords = request.getKeywords();
+        if (language == Language.MIX && keywords.matches("(?s).*\\p{IsHan}.*")
+                && keywords.matches("(?s).*\\p{IsLatin}.*")) {
+            prompt.append("Required scripts: Chinese characters and Latin letters in every candidate. "
+                    + "Use natural Chinese where the source uses Chinese, and leave its Malay or English terms in Latin script.\n");
+        }
+        prompt.append("User text: ").append(AIResponseParser.quote(keywords));
         return prompt.toString();
     }
 

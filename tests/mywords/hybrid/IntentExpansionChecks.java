@@ -46,6 +46,23 @@ public final class IntentExpansionChecks {
         expectThree("很晒，curtain", "这里很晒，想拉 curtain。", "可以拉上 curtain 吗？",
                 "可以把 curtain 调到遮住太阳吗？");
 
+        expectThree("roti吃", "我想吃 roti。", "有 roti 吗？", "帮我拿 roti，可以吗？");
+        expectThree("roti 吃", "我想吃 roti。", "我想吃 roti。Boleh 帮我拿吗？", "有 roti 吗？");
+        String sad = card("EXPRESS_FEELING", "DIRECT", "I'm sad.");
+        String talk = card("REQUEST_ACTION", "EXPANSION", "Could we talk for a bit?");
+        check(count(complete("im sad", batch(sad, talk), IntentExpansionChecks::pass)) == 2,
+                "A missing apostrophe does not discard the entire batch");
+        check(count(complete("im sad", batch(card("EXPRESS_FEELING", "DIRECT", "You're sad.")),
+                IntentExpansionChecks::pass)) == 0, "Typing im still identifies the speaker");
+        check(count(complete("He wants tea", batch(card("EXPRESS_WISH", "DIRECT", "You want tea.")),
+                IntentExpansionChecks::pass)) == 0, "A direct completion cannot change a named grammatical subject");
+        String translatedRoti = card("EXPRESS_WISH", "DIRECT", "Saya nak makan roti.");
+        check(count(complete("roti 吃", batch(translatedRoti), IntentExpansionChecks::pass)) == 0,
+                "A completion still keeps both scripts from a mixed input");
+        String substitutedDish = card("EXPRESS_WISH", "DIRECT", "我想吃 kuih。");
+        check(count(complete("roti吃", batch(substitutedDish), IntentExpansionChecks::pass)) == 0,
+                "Natural word order still keeps the named food");
+
         expectThree("肚子有点饿", "我肚子有点饿。", "我们可以一起找点东西吃吗？", "有什么可以吃的吗？");
         expectThree("我很冷，heater", "我很冷，想用 heater。", "可以开启 heater 吗？ 我很冷，想用 heater。",
                 "可以调高 heater 的温度吗？ 我很冷，想用 heater。");
