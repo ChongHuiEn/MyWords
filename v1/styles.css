@@ -703,3 +703,8 @@ header{gap:6px;padding-left:10px;padding-right:10px}
 .card .src{display:block;font-size:calc(13px*var(--s));color:var(--muted);font-weight:500;margin-top:4px}
 #clarify{margin:0 0 12px}
 .dw{white-space:nowrap}
+
+/* My words: the whole word is a button that opens it for editing */
+.dict-edit{flex:1;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;min-height:44px}
+.dict.editing{outline:3px solid var(--ink)}
+.navpair.off{visibility:hidden}

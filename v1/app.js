@@ -14,7 +14,7 @@ en:{meetH:["Hi, I'm the little you.","Say a few words. I'll finish the sentence.
  chooseTitle:"Which one did you mean?",chooseSub:"Tap one and MyWords will say it out loud.",asIs:"Say my words as they are",tryAgain:"None of these, try again",
  speaking:"Saying it out loud…",said:"Said ✓",repeat:"Say again",wrong:"Not right",finish:"Done",
  phrasesTitle:"Ready sentences",phrasesSub:"Saved on this device. Tap to say, even without internet.",savedGroup:"Saved by you",everydayGroup:"Everyday",
- wordsTitle:"My words",wordsSub:"Names and words only you use. MyWords will understand them in your sentences.",addWord:"Add a word",wordPh:"Word, e.g. Boboi",meaningPh:"Means, e.g. my youngest son",save:"Save word",wordSaved:"Word saved",
+ wordsTitle:"My words",wordsSub:"Names and words only you use. MyWords will understand them in your sentences.",addWord:"Add a word",wordPh:"Word, e.g. Boboi",meaningPh:"Means, e.g. my youngest son",save:"Save word",wordSaved:"Word saved",editWord:"Edit word",saveChanges:"Save changes",
  emTitle:"Emergency contacts",emSub:"Pressing Emergency calls your main contact straight away. Up to 5 people.",orCall:"Or call someone else",mainTag:"Main contact",callNow:n=>`Call ${n} now`,others:"Other contacts",call:"Call",makeMain:"Make main",
  addContact:n=>`Add a contact (${n} of 5)`,full:"5 of 5 contacts",chime:"Play a loud sound",chimeSub:"To get the attention of someone nearby",chimed:"Sound played",calling:"Calling…",endCall:"End call",
  tSay:"Say",tPhrases:"Sentences",tWords:"My words",tSos:"Emergency",
@@ -36,7 +36,7 @@ ms:{meetH:["Hai, saya si kecil anda.","Sebut sedikit. Saya habiskan ayatnya.","P
  chooseTitle:"Yang mana maksud anda?",chooseSub:"Tekan satu dan MyWords akan sebut dengan kuat.",asIs:"Sebut perkataan saya seperti asal",tryAgain:"Bukan semua ini, cuba lagi",
  speaking:"Sedang menyebut…",said:"Sudah disebut ✓",repeat:"Sebut lagi",wrong:"Bukan ini",finish:"Siap",
  phrasesTitle:"Ayat sedia",phrasesSub:"Disimpan dalam peranti ini. Tekan untuk sebut, walaupun tanpa internet.",savedGroup:"Disimpan oleh anda",everydayGroup:"Harian",
- wordsTitle:"Perkataan saya",wordsSub:"Nama dan perkataan yang hanya anda guna. MyWords akan faham dalam ayat anda.",addWord:"Tambah perkataan",wordPh:"Perkataan, cth. Boboi",meaningPh:"Maksud, cth. anak bongsu saya",save:"Simpan",wordSaved:"Perkataan disimpan",
+ wordsTitle:"Perkataan saya",wordsSub:"Nama dan perkataan yang hanya anda guna. MyWords akan faham dalam ayat anda.",addWord:"Tambah perkataan",wordPh:"Perkataan, cth. Boboi",meaningPh:"Maksud, cth. anak bongsu saya",save:"Simpan",wordSaved:"Perkataan disimpan",editWord:"Ubah perkataan",saveChanges:"Simpan perubahan",
  emTitle:"Orang untuk kecemasan",emSub:"Tekan Kecemasan dan orang utama anda terus ditelefon. Sehingga 5 orang.",orCall:"Atau telefon orang lain",mainTag:"Orang utama",callNow:n=>`Telefon ${n} sekarang`,others:"Orang lain",call:"Telefon",makeMain:"Jadikan utama",
  addContact:n=>`Tambah orang (${n} daripada 5)`,full:"5 daripada 5 orang",chime:"Mainkan bunyi kuat",chimeSub:"Untuk menarik perhatian orang berdekatan",chimed:"Bunyi dimainkan",calling:"Memanggil…",endCall:"Tamat panggilan",
  tSay:"Cakap",tPhrases:"Ayat",tWords:"Perkataan",tSos:"Kecemasan",
@@ -58,7 +58,7 @@ zh:{meetH:["嗨，我是小小的你。","说几个字，我帮你把话说完�
  chooseTitle:"你是想说哪一句？",chooseSub:"按一下，MyWords 会帮你念出来。",asIs:"直接念我写的字",tryAgain:"都不对，重新来",
  speaking:"正在念出来…",said:"已经念好 ✓",repeat:"再念一次",wrong:"不对",finish:"完成",
  phrasesTitle:"现成的句子",phrasesSub:"保存在这台设备上。按一下就能念出来，没网络也可以用。",savedGroup:"你存的",everydayGroup:"日常",
- wordsTitle:"我的词",wordsSub:"只有你会用的名字和说法，MyWords 会在句子里看懂它们。",addWord:"加一个词",wordPh:"词，例如 Boboi",meaningPh:"意思，例如 我最小的儿子",save:"保存",wordSaved:"已保存",
+ wordsTitle:"我的词",wordsSub:"只有你会用的名字和说法，MyWords 会在句子里看懂它们。",addWord:"加一个词",wordPh:"词，例如 Boboi",meaningPh:"意思，例如 我最小的儿子",save:"保存",wordSaved:"已保存",editWord:"编辑这个词",saveChanges:"保存修改",
  emTitle:"紧急联系人",emSub:"一按「紧急求助」就会直接打给主要联系人。最多 5 位。",orCall:"或者打给其他人",mainTag:"主要联系人",callNow:n=>`现在打给 ${n}`,others:"其他联系人",call:"打电话",makeMain:"设为主要",
  addContact:n=>`加联系人（${n}/5）`,full:"已满 5 位联系人",chime:"播放大声提示音",chimeSub:"提醒附近的人过来",chimed:"已播放提示音",calling:"正在打电话…",endCall:"挂断",
  tSay:"说话",tPhrases:"句子",tWords:"我的词",tSos:"紧急",
@@ -132,7 +132,7 @@ Object.assign(T.en,{
  sayAloud:"🔊 Say it out loud",sendSms:"✉️ Send as a text",noContacts:"Add the person to call first.",
  noMain:"No emergency contact yet",addFirst:"Add the person you trust most. Emergency will call them.",
  addContactTitle:"Add a contact",cNamePh:"Name, e.g. Lin",cRolePh:"Who, e.g. Daughter",remove:"Remove",removeSure:"Tap again to remove",callShort:"Call",
- finding:"Finding sentences…",noMatches:"No sentence found. You can say your own words.",
+ finding:"Finding sentences…",noMatches:"No sentence found. You can say your own words.",noCloseMatch:"No close match. Is it one of these?",
  serverUnavailable:"MyWords could not reach its service. Your own words and Quick say still work.",
  talkNeedsAi:"Talk needs Sentence suggestions on (menu). You can type instead.",
  savedEmpty:"Nothing saved yet. Tap ⭐ Save after MyWords speaks.",recentEmpty:"Nothing said yet.",
@@ -151,7 +151,7 @@ Object.assign(T.ms,{
  sayAloud:"🔊 Sebut dengan kuat",sendSms:"✉️ Hantar SMS",noContacts:"Tambah orang untuk dihubungi dahulu.",
  noMain:"Belum ada orang untuk kecemasan",addFirst:"Tambah orang yang paling anda percaya. Kecemasan akan menelefon mereka.",
  addContactTitle:"Tambah orang",cNamePh:"Nama, cth. Lin",cRolePh:"Siapa, cth. Anak perempuan",remove:"Padam",removeSure:"Tekan lagi untuk padam",callShort:"Telefon",
- finding:"Sedang mencari ayat…",noMatches:"Tiada ayat dijumpai. Anda boleh sebut perkataan sendiri.",
+ finding:"Sedang mencari ayat…",noMatches:"Tiada ayat dijumpai. Anda boleh sebut perkataan sendiri.",noCloseMatch:"Tiada yang hampir sama. Adakah salah satu ini?",
  serverUnavailable:"MyWords tidak dapat menghubungi perkhidmatannya. Perkataan sendiri dan Sebut cepat masih boleh digunakan.",
  talkNeedsAi:"Cakap perlukan Cadangan ayat dihidupkan (menu). Anda boleh menaip.",
  savedEmpty:"Belum ada yang disimpan. Tekan ⭐ Simpan selepas MyWords bercakap.",recentEmpty:"Belum ada yang disebut.",
@@ -170,7 +170,7 @@ Object.assign(T.zh,{
  sayAloud:"🔊 大声说出来",sendSms:"✉️ 发短信",noContacts:"请先加一位紧急联系人。",
  noMain:"还没有紧急联系人",addFirst:"加上你最信任的人，「紧急求助」会打给他们。",
  addContactTitle:"加联系人",cNamePh:"名字，例如 阿琳",cRolePh:"关系，例如 女儿",remove:"删除",removeSure:"再按一次确认删除",callShort:"打电话",
- finding:"正在找句子…",noMatches:"找不到句子，你可以直接说自己的话。",
+ finding:"正在找句子…",noMatches:"找不到句子，你可以直接说自己的话。",noCloseMatch:"没有很接近的句子。是不是其中一句？",
  serverUnavailable:"MyWords 连不上服务。你自己的话和「快速说」仍然可以用。",
  talkNeedsAi:"「说话」需要先在菜单打开「句子建议」。你可以先打字。",
  savedEmpty:"还没有存句子。MyWords 说完后按 ⭐ 保存。",recentEmpty:"还没有说过。",
@@ -317,9 +317,24 @@ function renderLists() {
   $("savedList").innerHTML = saved.length ? saved.map(row).join("") : `<p class="empty">${t("savedEmpty")}</p>`;
   $("recentList").innerHTML = recentSaid.length ? recentSaid.slice(0, 3).map(row).join("") : `<p class="empty">${t("recentEmpty")}</p>`;
 }
+/* My words: tap a word (or its pencil) to change it in the form below; ✕ deletes it */
+let editingWord = -1;
 function renderDict(nw) {
-  $("dictList").innerHTML = dict.map((d, i) => `<div class="dict${i === nw ? " new" : ""}"><div><b>${esc(d.w)}</b><br><span>${esc(d.m || "")}</span></div><button class="del" data-del="${i}" aria-label="${t("del")} ${esc(d.w)}">✕</button></div>`).join("");
+  $("dictList").innerHTML = dict.map((d, i) => `<div class="dict${i === nw ? " new" : ""}${i === editingWord ? " editing" : ""}"><button class="dict-edit" data-editword="${i}" aria-label="${t("editWord")} ${esc(d.w)}"><b>${esc(d.w)}</b><br><span>${esc(d.m || "")}</span></button><button class="del" data-editword="${i}" aria-label="${t("editWord")} ${esc(d.w)}">✎</button><button class="del" data-del="${i}" aria-label="${t("del")} ${esc(d.w)}">✕</button></div>`).join("");
 }
+function wordFormMode() {
+  const editing = editingWord >= 0;
+  $("wordFormTitle").textContent = editing ? t("editWord") : t("addWord");
+  $("saveWord").textContent = editing ? t("saveChanges") : t("save");
+  $("cancelWord").hidden = !editing;
+}
+function startEditWord(i) {
+  editingWord = i; $("newWord").value = dict[i].w; $("newMeaning").value = dict[i].m || "";
+  wordFormMode(); renderDict();
+  $("main").scrollTo({ top: $("main").scrollHeight, behavior: "smooth" }); // scroll only the page area, not the whole app
+  $("newWord").focus({ preventScroll: true });
+}
+function stopEditWord() { editingWord = -1; $("newWord").value = $("newMeaning").value = ""; wordFormMode(); renderDict(); }
 function renderChips() {
   $("chips").innerHTML = [...new Set([...dict.map(d => d.w), ...t("quick")])].map(w => `<button class="chip" data-chip="${esc(w)}">${esc(w)}</button>`).join("");
 }
@@ -343,7 +358,14 @@ function goTab(name) {
   document.querySelectorAll(".tab").forEach(b => b.dataset.tab === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   show(name);
 }
-function updateNav() { $("navBack").disabled = hpos <= 0; $("navFwd").disabled = hpos >= hist.length - 1; }
+function updateNav() {
+  $("navBack").disabled = hpos <= 0; $("navFwd").disabled = hpos >= hist.length - 1;
+  // ‹ › only off the main page: on Say home every feature is already one tap away
+  const home = view === "home";
+  document.querySelector(".navpair").classList.toggle("off", home);
+  document.querySelector(".navpair").setAttribute("aria-hidden", String(home));
+  if (home) { $("navBack").tabIndex = -1; $("navFwd").tabIndex = -1; } else { $("navBack").removeAttribute("tabindex"); $("navFwd").removeAttribute("tabindex"); }
+}
 function navGo(d) {
   const n = hpos + d; if (n < 0 || n >= hist.length) return;
   let id = hist[n];
@@ -493,20 +515,33 @@ function readyMatches(words) {
   const keys = words.toLowerCase().split(/[\s,.!?，。]+/).filter(k => (k.length > 2 || /\p{Script=Han}/u.test(k)) && !STOP.has(k));
   if (!keys.length) return [];
   const pool = [...new Set([...savedExtra, ...(result?.manual || []), ...t("everyday"), ...t("saved"), ...t("recentList")])];
-  const score = s => keys.filter(k => s.toLowerCase().includes(k)).length;
+  // whole words only: "air" (water) must not match inside "wheelchair"; Chinese has no spaces, so it matches by characters
+  const wordsOf = s => s.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  const score = s => keys.filter(k => /\p{Script=Han}/u.test(k) ? s.includes(k) : wordsOf(s).some(w => w === k || (k.length >= 4 && w.startsWith(k)))).length;
   return pool.map(s => [s, score(s)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([s]) => ({ text: s, source: savedExtra.includes(s) ? "SAVED" : "LOCAL", language: speech.speechLanguage(s, lang) }));
+}
+/* Nothing shares a word either: still give the person something to tap, never an empty screen */
+let commonShown = false;
+function commonSentences() {
+  const pool = [...new Set([...savedExtra, ...t("everyday"), ...t("saved")])];
+  return pool.slice(0, 3).map(s => ({ text: s, source: savedExtra.includes(s) ? "SAVED" : "LOCAL", language: speech.speechLanguage(s, lang) }));
 }
 function visibleCandidates() {
   const gone = dismissed.get(lastWords) || new Set();
   let list = (result?.candidates || []).filter(c => !gone.has(keyOf(c.text)));
+  commonShown = false;
   if (!list.length && result && !result.candidates?.length) list = readyMatches(lastWords).filter(c => !gone.has(keyOf(c.text)));
+  if (!list.length && result && !result.candidates?.length) {
+    list = commonSentences().filter(c => !gone.has(keyOf(c.text)));
+    commonShown = list.length > 0;
+  }
   return list;
 }
 function renderChoose() {
   const loading = !!search;
   const list = loading ? [] : visibleCandidates();
-  $("chooseTitle").textContent = loading ? t("finding") : list.length ? t("chooseTitle") : t("noMatches");
+  $("chooseTitle").textContent = loading ? t("finding") : commonShown ? t("noCloseMatch") : list.length ? t("chooseTitle") : t("noMatches");
   $("chooseSub").textContent = loading ? "" : list.length ? t("chooseSub") : "";
   let note = "";
   if (!loading && result) {
@@ -712,9 +747,12 @@ $("saveSay").onclick = () => {
 $("saveWord").onclick = () => {
   const w = $("newWord").value.trim(), m = $("newMeaning").value.trim();
   if (!w) { $("newWord").focus(); return; }
-  dict.unshift({ w, m }); dict = dict.slice(0, 50); store.set('dict', dict); $("newWord").value = $("newMeaning").value = "";
-  renderDict(0); renderChips(); toast(t("wordSaved"));
+  const at = editingWord;
+  if (at >= 0) dict[at] = { w, m }; else { dict.unshift({ w, m }); dict = dict.slice(0, 50); }
+  store.set('dict', dict); editingWord = -1; $("newWord").value = $("newMeaning").value = "";
+  wordFormMode(); renderDict(at >= 0 ? at : 0); renderChips(); toast(t("wordSaved"));
 };
+$("cancelWord").onclick = stopEditWord;
 $("contactForm").addEventListener("submit", async e => {
   e.preventDefault();
   const f = e.target, err = $("contactErr"); err.hidden = true;
@@ -737,7 +775,8 @@ document.addEventListener("click", async e => {
   if (e.target.closest("#addContact")) { $("contactForm").hidden = false; $("contactForm").elements.name.focus(); return; }
   const ch = e.target.closest("[data-chip]"); if (ch) { const ta = $("typed"); ta.value = (ta.value.trim() + " " + ch.dataset.chip).trim(); return; }
   const an = e.target.closest("[data-answer]"); if (an) { $("typed").value = an.dataset.answer; choose(an.dataset.answer); return; }
-  const dl = e.target.closest("[data-del]"); if (dl) { dict.splice(+dl.dataset.del, 1); store.set('dict', dict); renderDict(); renderChips(); toast(t("deleted")); return; }
+  const ew = e.target.closest("[data-editword]"); if (ew) { startEditWord(+ew.dataset.editword); return; }
+  const dl = e.target.closest("[data-del]"); if (dl) { const i = +dl.dataset.del; dict.splice(i, 1); store.set('dict', dict); if (editingWord === i) stopEditWord(); else { if (editingWord > i) editingWord--; renderDict(); } renderChips(); toast(t("deleted")); return; }
   const s = e.target.closest("[data-say]"); if (s) { say(s.dataset.say, s.dataset.fixed ? lang : s.dataset.lang, !!s.dataset.fixed); return; }
   const tb = e.target.closest("[data-tab]"); if (tb) { goTab(tb.dataset.tab); return; }
   const sw = e.target.closest("[data-switch]"); if (sw) { callPerson(sw.dataset.switch === "999" ? "999" : +sw.dataset.switch, true); return; }
@@ -871,7 +910,7 @@ addEventListener("pagehide", () => { cancelVoice(); cancelSearch(); playback.sto
 seg("lang", lang); seg("voice", voice); seg("size", SIZES[settings.size] || "1"); seg("out", lang);
 document.documentElement.style.setProperty("--s", SIZES[settings.size] || "1");
 $("pName").value = me.name || ""; $("pConsent").checked = false;
-drawAvatars(); paint();
+drawAvatars(); paint(); updateNav();
 const needsIntro = !me.introDone || !me.name || aiConsent === null || localData.demoPaused();
 if (needsIntro) { step = 0; meetPaint(); }
 else { $("meet").classList.add("gone"); $("meet").setAttribute("aria-hidden", "true"); loadContacts(); }
