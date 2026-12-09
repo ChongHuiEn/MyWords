@@ -111,6 +111,23 @@ test('interface sounds are optional when Web Audio is unavailable', async () => 
   await assert.doesNotReject(localAudio.feedback('tap'));
 });
 
+test('voice can cancel a cue while the audio context is waking up', async () => {
+  const { localAudio, window } = setup({ available: false });
+  let wake;
+  let oscillators = 0;
+  window.AudioContext = class {
+    state = 'suspended';
+    currentTime = 0;
+    resume() { return new Promise(resolve => { wake = () => { this.state = 'running'; resolve(); }; }); }
+    createOscillator() { oscillators++; }
+  };
+  const cue = localAudio.feedback('tap');
+  localAudio.stopFeedback();
+  wake();
+  await cue;
+  assert.equal(oscillators, 0);
+});
+
 test('Talk starts visually at the recording event and uploads one clip after Stop', async () => {
   const { speech, native } = setup();
   const events = [];

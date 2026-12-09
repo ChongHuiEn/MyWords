@@ -10,9 +10,10 @@
   const recordingSeconds = 90;
   const wavHeaderBytes = 44;
   const voiceEndpoint = '/api/v1-transcribe';
+  // Known device voices by gender: Apple (Daniel, Samantha…) and Windows (Microsoft David, Zira…)
   const deviceVoiceNames = {
-    male: /^(Daniel|Eddy)(?:$| \()/i,
-    female: /^(Amira|Samantha|Meijia|Tingting|Flo)(?:$| \()/i
+    male: /^(?:Microsoft )?(Daniel|Eddy|David|Mark|George|James|Ravi|Rizwan|Kangkang|Yunxi|Yunyang|Danny)(?:$| \(| -| Online)/i,
+    female: /^(?:Microsoft )?(Amira|Samantha|Meijia|Tingting|Flo|Zira|Hazel|Susan|Heera|Huihui|Yaoyao|Xiaoxiao|Hanhan|Yasmin|Karen|Moira)(?:$| \(| -| Online)/i
   };
 
   function speechLanguage(value, fallback = 'en') {
@@ -363,6 +364,7 @@
         if (phase !== 'starting') return;
         await captureContext.audioWorklet.addModule('/recorder.js');
         if (phase !== 'starting') return;
+        stopFeedback();
         stream = await navigator.mediaDevices.getUserMedia({ audio: {
           channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false
         } });
@@ -396,6 +398,8 @@
 
   let context;
   let activeChime;
+  let feedbackGeneration = 0;
+  let feedbackEnvelope;
   let feedbackUntil = 0;
   const feedbackTones = {
     tap: [660, 465, .055, .042],
@@ -409,10 +413,11 @@
   async function feedback(kind) {
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context || activeChime || !Object.hasOwn(feedbackTones, kind)) return;
+    const generation = feedbackGeneration;
     try {
       context ||= new Context();
       if (context.state !== 'running') await context.resume();
-      if (context.state !== 'running' || activeChime) return;
+      if (context.state !== 'running' || activeChime || generation !== feedbackGeneration) return;
       const now = context.currentTime;
       if (now < feedbackUntil) return;
 
@@ -427,11 +432,22 @@
       envelope.gain.exponentialRampToValueAtTime(.0001, end);
       note.connect(envelope);
       envelope.connect(context.destination);
-      note.onended = () => { note.disconnect(); envelope.disconnect(); };
+      note.onended = () => {
+        note.disconnect(); envelope.disconnect();
+        if (feedbackEnvelope === envelope) feedbackEnvelope = undefined;
+      };
       note.start(now);
       note.stop(end);
+      feedbackEnvelope = envelope;
       feedbackUntil = end;
     } catch { /* Audio can be blocked without blocking the control. */ }
+  }
+
+  function stopFeedback() {
+    feedbackGeneration++;
+    feedbackEnvelope?.disconnect();
+    feedbackEnvelope = undefined;
+    feedbackUntil = 0;
   }
 
   function stopChime() {
@@ -520,6 +536,8 @@
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.rate = .88;
+    // No voice of the person's gender on this phone: shift the pitch so it still sounds female or male
+    if (!matchesPreference(voice)) utterance.pitch = preference === 'female' ? 1.3 : preference === 'male' ? .75 : 1;
     const expire = () => {
       if (run !== speechSequence) return;
       stopSpeech();
@@ -534,6 +552,7 @@
     };
     utterance.onstart = () => {
       if (run !== speechSequence) return;
+      stopFeedback();
       clearTimeout(speechDeadline);
       speechDeadline = setTimeout(expire, Math.max(25000, text.length * 240));
       update('speaking');
@@ -551,7 +570,7 @@
     backend: { session, suggest, consent, savedDetails, feedback, review, post, pauseDemo, logout, caregiver, saveCaregiver, removeCaregiver,
       resumeDemo: () => { demoPaused = false; } },
     speech: { record, speechLanguage, supported: recordingSupported },
-    localAudio: { feedback, chime, stopChime, speak, stopSpeech },
+    localAudio: { feedback, stopFeedback, chime, stopChime, speak, stopSpeech },
     localData: { preferences, write, demoPaused: () => read(demoPausedKey, false) === true,
       setDemoPaused: paused => write(demoPausedKey, paused), demoPausedStorageKey: keyPrefix + demoPausedKey,
       aiConsent: () => savedConsent(aiConsentKey), saveAiConsent: decision => write(aiConsentKey, Number(decision)),
