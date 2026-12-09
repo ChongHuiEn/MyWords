@@ -396,9 +396,43 @@
 
   let context;
   let activeChime;
+  let feedbackUntil = 0;
+  const feedbackTones = {
+    tap: [660, 465, .055, .042],
+    slide: [520, 295, .115, .042],
+    save: [550, 740, .135, .052]
+  };
   let speechSequence = 0;
   let speechDeadline;
   window.speechSynthesis?.getVoices();
+
+  async function feedback(kind) {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context || activeChime || !Object.hasOwn(feedbackTones, kind)) return;
+    try {
+      context ||= new Context();
+      if (context.state !== 'running') await context.resume();
+      if (context.state !== 'running' || activeChime) return;
+      const now = context.currentTime;
+      if (now < feedbackUntil) return;
+
+      const [from, to, duration, volume] = feedbackTones[kind];
+      const end = now + duration;
+      const note = context.createOscillator();
+      const envelope = context.createGain();
+      note.frequency.setValueAtTime(from, now);
+      note.frequency.exponentialRampToValueAtTime(to, end);
+      envelope.gain.setValueAtTime(.0001, now);
+      envelope.gain.exponentialRampToValueAtTime(volume, now + .008);
+      envelope.gain.exponentialRampToValueAtTime(.0001, end);
+      note.connect(envelope);
+      envelope.connect(context.destination);
+      note.onended = () => { note.disconnect(); envelope.disconnect(); };
+      note.start(now);
+      note.stop(end);
+      feedbackUntil = end;
+    } catch { /* Audio can be blocked without blocking the control. */ }
+  }
 
   function stopChime() {
     const job = activeChime;
@@ -517,7 +551,7 @@
     backend: { session, suggest, consent, savedDetails, feedback, review, post, pauseDemo, logout, caregiver, saveCaregiver, removeCaregiver,
       resumeDemo: () => { demoPaused = false; } },
     speech: { record, speechLanguage, supported: recordingSupported },
-    localAudio: { chime, stopChime, speak, stopSpeech },
+    localAudio: { feedback, chime, stopChime, speak, stopSpeech },
     localData: { preferences, write, demoPaused: () => read(demoPausedKey, false) === true,
       setDemoPaused: paused => write(demoPausedKey, paused), demoPausedStorageKey: keyPrefix + demoPausedKey,
       aiConsent: () => savedConsent(aiConsentKey), saveAiConsent: decision => write(aiConsentKey, Number(decision)),
