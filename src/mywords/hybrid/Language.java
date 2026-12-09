@@ -12,12 +12,15 @@ public enum Language {
             // Everyday words used by the offline phrasebook (Dec 2026), so a one-word input is read as Malay.
             + "sejuk|balik|rumah|mandi|tidur|ngantuk|mengantuk|takut|doktor|panggil|duduk|rehat)\\b");
     private static final Pattern ENGLISH = Pattern.compile(
-            "\\b(?:i|i'm|you|me|my|we|he|she|they|please|can|could|would|will|can't|cannot|don't|"
+            "\\b(?:i|i'm|im|you|me|my|we|he|she|they|please|can|could|would|will|can't|cannot|don't|"
             + "help|want|need|bring|wait|open|close|check|read|hot|cold|tired|thirsty|hungry|no|chest|pain|breathe|"
             + "later|tomorrow|now|fan|light|water|toilet|phone|doctor|nurse|room|meeting)\\b");
     // Reviewed single-language tags are cues only when they are the whole fragment.
     private static final Pattern STANDALONE_MALAY = Pattern.compile("nasi|bubur|kopi|teh|terima kasih|maaf");
     private static final Pattern STANDALONE_ENGLISH = Pattern.compile("rice|porridge|coffee|tea|thanks|sorry");
+    // Local food names can be borrowed into English without changing the language of the sentence.
+    private static final Pattern LOCAL_MALAY = Pattern.compile(
+            "\\b(?:roti(?: canai| planta| telur)?|kuih|nasi lemak|nasi kerabu|teh tarik|kopi o|murtabak|cendol)\\b");
     private static final Pattern SCRIPT_BOUNDARY = Pattern.compile("(?<=\\p{IsHan})(?=[a-z])|(?<=[a-z])(?=\\p{IsHan})");
 
     public final String code;
@@ -52,6 +55,7 @@ public enum Language {
         if (malay && english) return MIX;
         if (malay || STANDALONE_MALAY.matcher(normalized).matches()) return MS;
         if (english || STANDALONE_ENGLISH.matcher(normalized).matches()) return EN;
+        if (LOCAL_MALAY.matcher(normalized).matches()) return MS;
         return null;
     }
 
@@ -73,6 +77,10 @@ public enum Language {
         boolean sourceEnglish = ENGLISH.matcher(sourceWords).find();
         boolean candidateMalay = MALAY.matcher(candidateWords).find();
         boolean candidateEnglish = ENGLISH.matcher(candidateWords).find();
+        if (this == MIX && sourceHan && !sourceEnglish && LOCAL_MALAY.matcher(sourceWords).find()) {
+            sourceMalay = true;
+            candidateMalay |= LOCAL_MALAY.matcher(candidateWords).find();
+        }
         return switch (this) {
             case EN -> sourceMalay || !candidateMalay;
             case MS -> sourceEnglish || !candidateEnglish;
