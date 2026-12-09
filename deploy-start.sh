@@ -12,8 +12,12 @@ if [ -n "$AI_API_KEY" ]; then
 fi
 mkdir -p data
 # MYWORDS_UI=classic brings back the old MyWords.html page; default is the v1 interface.
-# AI suggestions stay off online unless the host sets MYWORDS_AI_ONLINE=true (privacy note: "AI off until turned on").
+# AI suggestions are on when an AI key is set (each person still has to switch them on in the app);
+# set MYWORDS_AI_ONLINE=false to force them off for everyone.
+ai_online=false
+[ -n "$AI_API_KEY" ] && ai_online=true
+[ -n "$MYWORDS_AI_ONLINE" ] && ai_online="$MYWORDS_AI_ONLINE"
 v1=true
 [ "$MYWORDS_UI" = "classic" ] && v1=false
-exec java -Dmywords.v1="$v1" -Dmywords.hybrid.online="${MYWORDS_AI_ONLINE:-false}" \
+exec java -Dmywords.v1="$v1" -Dmywords.hybrid.online="$ai_online" \
     -cp out mywords.web.BrowserMain --no-open
