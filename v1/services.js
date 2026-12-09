@@ -10,9 +10,10 @@
   const recordingSeconds = 90;
   const wavHeaderBytes = 44;
   const voiceEndpoint = '/api/v1-transcribe';
+  // Known device voices by gender: Apple (Daniel, Samantha…) and Windows (Microsoft David, Zira…)
   const deviceVoiceNames = {
-    male: /^(Daniel|Eddy)(?:$| \()/i,
-    female: /^(Amira|Samantha|Meijia|Tingting|Flo)(?:$| \()/i
+    male: /^(?:Microsoft )?(Daniel|Eddy|David|Mark|George|James|Ravi|Rizwan|Kangkang|Yunxi|Yunyang|Danny)(?:$| \(| -| Online)/i,
+    female: /^(?:Microsoft )?(Amira|Samantha|Meijia|Tingting|Flo|Zira|Hazel|Susan|Heera|Huihui|Yaoyao|Xiaoxiao|Hanhan|Yasmin|Karen|Moira)(?:$| \(| -| Online)/i
   };
 
   function speechLanguage(value, fallback = 'en') {
@@ -486,6 +487,8 @@
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.rate = .88;
+    // No voice of the person's gender on this phone: shift the pitch so it still sounds female or male
+    if (!matchesPreference(voice)) utterance.pitch = preference === 'female' ? 1.3 : preference === 'male' ? .75 : 1;
     const expire = () => {
       if (run !== speechSequence) return;
       stopSpeech();

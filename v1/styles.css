@@ -652,7 +652,9 @@ header{gap:6px;padding-left:10px;padding-right:10px}
 .icon-btn.nav{width:44px;height:44px;border-radius:50%;background:#fff;border:1.5px solid var(--line)}
 .icon-btn.nav:disabled{opacity:.3;cursor:default}
 .hello{text-align:center}
-.drawer{left:auto;right:0;transform:translateX(102%)}
+/* the menu opens from the left, next to ☰ */
+header #menu{margin-right:42px}
+.navpair{width:90px;justify-content:flex-end}
 .back{display:none}
 /* Talk: breathing mic, live equaliser, light sweep */
 .duo .big svg{animation:micpulse 2.4s ease-in-out infinite}
