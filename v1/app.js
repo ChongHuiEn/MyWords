@@ -104,13 +104,13 @@ T.ms.meetH.splice(3,0,"Mula-mula, beritahu saya tentang anda.");T.ms.meetP.splic
 T.zh.meetH.splice(3,0,"先告诉我你是谁。");T.zh.meetP.splice(3,0,"这样我帮你说话时，可以说出你的名字。");
 Object.assign(T.en,{yourName:"Your name",namePh:"e.g. Mei",genderL:"I am",genders:["Male","Female"],voiceFromLook:"I am (MyWords reads in this voice)",
  consent:"I agree that MyWords can save my name, my words and my emergency contacts, send the words I type or say to ILMU (a Malaysian AI) to make sentences, and share my location with my emergency contacts when I press Emergency. Student demo: all data is deleted at the end of December 2026.",
- needInfo:"Enter your name, choose one, and tick the box to continue."});
+ needInfo:"Enter your name and tick the box to continue.",needGender:"Choose Male or Female so I know which voice to use."});
 Object.assign(T.ms,{yourName:"Nama anda",namePh:"cth. Mei",genderL:"Saya",genders:["Lelaki","Perempuan"],voiceFromLook:"Saya (MyWords membaca dengan suara ini)",
  consent:"Saya bersetuju MyWords menyimpan nama, perkataan dan orang untuk kecemasan saya, menghantar perkataan yang saya taip atau sebut ke ILMU (AI Malaysia) untuk membuat ayat, dan berkongsi lokasi saya dengan orang untuk kecemasan bila saya tekan Kecemasan. Demo pelajar: semua data dipadam pada akhir Disember 2026.",
- needInfo:"Masukkan nama, pilih satu, dan tandakan kotak untuk teruskan."});
+ needInfo:"Masukkan nama dan tandakan kotak untuk teruskan.",needGender:"Pilih Lelaki atau Perempuan supaya saya tahu suara mana untuk digunakan."});
 Object.assign(T.zh,{yourName:"你的名字",namePh:"例如：Mei",genderL:"性别",genders:["男","女"],voiceFromLook:"性别（MyWords 会用这个声音念）",
  consent:"我同意 MyWords 保存我的名字、我的词和紧急联系人；把我打的字或说的话传给马来西亚 AI「ILMU」来组成句子；在我按「紧急求助」时，把我的位置发给紧急联系人。学生演示版：所有资料会在 2026 年 12 月底删除。",
- needInfo:"请填名字、选性别，并勾选同意，才能继续。"});
+ needInfo:"请填名字并勾选同意，才能继续。",needGender:"请选男或女，我才知道要用哪种声音。"});
 Object.assign(T.en,{quickTitle:"Quick say",mySent:"My sentences",everydayShort:["Thirsty","Toilet","Pain","Tired","Thank you"]});
 Object.assign(T.ms,{quickTitle:"Sebut cepat",mySent:"Ayat saya",everydayShort:["Dahaga","Tandas","Sakit","Penat","Terima kasih"]});
 Object.assign(T.zh,{quickTitle:"快速说",mySent:"我的句子",everydayShort:["口渴","厕所","痛","累","谢谢"]});
@@ -864,18 +864,20 @@ function demo() {
 }
 function renderGender() {
   const html = ["m", "f"].map((g, i) => `<button type="button" data-g="${g}" aria-pressed="${gender === g}">${t("genders")[i]}</button>`).join("");
-  $("pGender").innerHTML = html; $("optGender").innerHTML = html;
+  $("optGender").innerHTML = html; // asked once, while making the avatar
 }
 /* one place sets gender: the avatar, the reading voice and the saved profile all follow it */
 function setGender(g, fromHair) {
-  gender = g; voice = g; savePrefs();
+  gender = g; voice = g; savePrefs(); $("meetSkip").style.visibility = step === PROFILE ? "hidden" : "";
   if (me.name) { me.gender = g; saveMe(); }
   if (!fromHair) { if (g === "m" && look.hair === "tudung") look.hair = "short"; if (!me.introDone) look.hair = g === "m" ? "short" : "bun"; }
   renderGender(); buildOptions(); drawAvatars(); mood("avMeet", "happy"); checkProfile();
 }
 function checkProfile() {
-  const ok = !!($("pName").value.trim() && gender && $("pConsent").checked);
-  $("meetNext").disabled = step === PROFILE && !ok; $("pNeed").hidden = step !== PROFILE || ok;
+  const ok = !!($("pName").value.trim() && $("pConsent").checked);
+  const atLook = step === STEPS - 1, needG = atLook && !gender; // Male/Female is chosen with the avatar, it decides the voice
+  $("meetNext").disabled = (step === PROFILE && !ok) || needG;
+  $("pNeed").hidden = step !== PROFILE || ok; $("bNeed").hidden = !needG;
 }
 function swatch(list, key, box, names) {
   $(box).innerHTML = list.map((c, i) => `<button class="sw-btn" style="background:${c}" aria-label="${names[i]}" title="${names[i]}" aria-pressed="${look[key] === c}" data-k="${key}" data-v="${c}"></button>`).join("");
@@ -893,8 +895,8 @@ function meetPaint() {
   $("meetNext").textContent = step === STEPS - 1 ? t("thatsMe") : t("next");
   $("meetBar").style.width = ((step + 1) / STEPS * 100) + "%";
   $("profile").classList.toggle("on", step === PROFILE); $("meet").classList.toggle("profiling", step === PROFILE);
-  $("meetSkip").style.visibility = step === PROFILE ? "hidden" : ""; renderGender(); checkProfile();
   $("builder").classList.toggle("on", step === STEPS - 1); $("meet").classList.toggle("building", step === STEPS - 1); buildOptions();
+  $("meetSkip").style.visibility = step === PROFILE || (step === STEPS - 1 && !gender) ? "hidden" : ""; renderGender(); checkProfile();
   $("demoCalling").textContent = t("callingWho")(contacts[0]?.name || t("demoWords")[0]);
   mood("avMeet", step === 0 ? "happy" : "");
   if (step === 1) demo();
@@ -915,10 +917,6 @@ function closeMeet() {
   drawAvatars(); paint();
   setTimeout(() => { mood("avHome", "happy"); burst("avHome"); }, 500); $("goTalk").focus();
 }
-$("pGender").addEventListener("click", e => {
-  const b = e.target.closest("[data-g]"); if (!b) return;
-  setGender(b.dataset.g);
-});
 $("optGender").addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (b) setGender(b.dataset.g); });
 $("pName").addEventListener("input", checkProfile); $("pConsent").addEventListener("change", checkProfile);
 $("builder").addEventListener("click", e => {
