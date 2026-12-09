@@ -574,8 +574,8 @@ nav.tabs{grid-template-columns:repeat(2,1fr)}
 .meet-copy{min-height:0;margin-top:clamp(12px,3dvh,30px)}
 .meet-copy h1{font-size:calc(clamp(24px,4.2dvh,34px)*var(--s))}
 .scene{flex:1 0 auto;justify-content:safe center;min-height:0;padding:14px 0}
-.meet .av.av-lg{width:auto;height:clamp(110px,21dvh,175px);aspect-ratio:120/140}
-.meet.building .av.av-lg,.meet.profiling .av.av-lg{height:clamp(80px,13dvh,112px)}
+.meet .av.av-lg{--avh:clamp(110px,21dvh,175px);height:var(--avh);width:calc(var(--avh) * 120 / 140);aspect-ratio:120/140} /* explicit width: iPhone Safari stretched width:auto to the full row */
+.meet.building .av.av-lg,.meet.profiling .av.av-lg{--avh:clamp(80px,13dvh,112px);height:var(--avh);width:calc(var(--avh) * 120 / 140)}
 .scene .say{font-size:calc(clamp(17px,2.6dvh,22px)*var(--s))}
 .demo-words.fly .dw{animation-name:flyfade}
 @keyframes flyfade{to{transform:translateY(-60px) scale(.5);opacity:0}}
@@ -751,3 +751,7 @@ header{gap:6px;padding-left:10px;padding-right:10px}
 .drawer .fine{margin-top:22px}
 header #menu{margin-left:42px} /* balances ‹ › so the logo stays centred */
 .drawer > *{flex-shrink:0} /* the panel scrolls; never squash a section to fit */
+
+/* intro avatar: always centred, on every browser (Safari did not shrink the wrapper to the avatar) */
+.scene .av-wrap{align-self:center;width:-webkit-fit-content;width:fit-content;max-width:100%;margin-inline:auto}
+.scene .av-wrap .av{margin-inline:auto}
