@@ -31,16 +31,16 @@
 </defs></svg>
 <div class="app" id="app">
   <header>
-    <button class="icon-btn" id="menu" aria-label="Menu" aria-expanded="false">
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-    </button>
-    <div class="brand" role="img" aria-label="MyWords"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><g filter="url(#crayon)"><path d="M26 12h68a16 16 0 0 1 16 16v54a16 16 0 0 1-16 16H56l-22 14 4-14H26a16 16 0 0 1-16-16V28a16 16 0 0 1 16-16z" fill="#fff" stroke="#2B2118" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M32 54V30l28 20 28-20v24" fill="none" stroke="url(#mwg)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M32 66v20l28-18 28 18V66" fill="none" stroke="url(#mwg)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/></g></svg><span class="wm">My<b>Words</b></span></div>
     <div class="navpair">
       <button class="icon-btn nav" id="navBack" aria-label="Back" disabled><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button class="icon-btn nav" id="navFwd" aria-label="Next" disabled><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
+    <div class="brand" role="img" aria-label="MyWords"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><g filter="url(#crayon)"><path d="M26 12h68a16 16 0 0 1 16 16v54a16 16 0 0 1-16 16H56l-22 14 4-14H26a16 16 0 0 1-16-16V28a16 16 0 0 1 16-16z" fill="#fff" stroke="#2B2118" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M32 54V30l28 20 28-20v24" fill="none" stroke="url(#mwg)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M32 66v20l28-18 28 18V66" fill="none" stroke="url(#mwg)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/></g></svg><span class="wm">My<b>Words</b></span></div>
+    <button class="icon-btn" id="menu" aria-label="Menu" aria-expanded="false">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
   </header>
 
   <main id="main">
@@ -161,17 +161,23 @@
       <button class="icon-btn" id="closeMenu" aria-label="Close"><svg width="26" height="26" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="who" id="who"></div>
+
+    <h2 class="dgroup" data-t="dgDisplay"></h2>
     <div class="setting"><p data-t="language"></p>
       <div class="seg seg-slide" data-group="lang"><button data-v="en">English</button><button data-v="ms">BM</button><button data-v="zh">中文</button></div></div>
     <div class="setting"><p data-t="textSize"></p>
       <div class="seg seg-slide" data-group="size"><button data-v="1" data-t="normal"></button><button data-v="1.15" data-t="large"></button><button data-v="1.3" data-t="larger"></button></div></div>
-    <div class="setting"><p data-t="aiTitle"></p>
-      <button class="toggle" id="aiToggle" role="switch" aria-checked="false"><span id="aiText"></span><i class="sw"></i></button></div>
-    <div class="setting"><p data-t="ttsTitle"></p>
-      <button class="toggle" id="ttsToggle" role="switch" aria-checked="false"><span id="ttsText"></span><i class="sw"></i></button></div>
-    <div class="setting"><button class="toggle" id="toContacts"><span style="color:var(--ink);font-weight:700" data-t="manageContacts"></span><span style="flex:none">›</span></button></div>
-    <div class="setting"><button class="toggle" id="changeLook"><span style="color:var(--ink);font-weight:700" data-t="changeLook"></span><span style="flex:none">›</span></button></div>
-    <div class="setting"><button class="toggle" id="replayIntro"><span style="color:var(--ink);font-weight:700" data-t="replay"></span><span style="flex:none">›</span></button></div>
+
+    <h2 class="dgroup" data-t="dgOnline"></h2>
+    <button class="toggle dtoggle" id="aiToggle" role="switch" aria-checked="false"><span class="tx"><b data-t="aiTitle"></b><span class="state" id="aiText"></span><small data-t="aiDetail"></small></span><i class="sw"></i></button>
+    <button class="toggle dtoggle" id="ttsToggle" role="switch" aria-checked="false"><span class="tx"><b data-t="ttsTitle"></b><span class="state" id="ttsText"></span><small data-t="ttsDetail"></small></span><i class="sw"></i></button>
+
+    <h2 class="dgroup" data-t="dgMore"></h2>
+    <div class="dlinks">
+      <button id="toContacts"><span class="dico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11 11 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.2.2 2.4.6 3.6a1 1 0 0 1-.3 1z"/></svg></span><span data-t="manageContacts"></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button id="changeLook"><span class="dico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span data-t="changeLook"></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button id="replayIntro"><span class="dico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></svg></span><span data-t="replay"></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
     <p class="fine" data-t="privacy"></p>
   </aside>
 
