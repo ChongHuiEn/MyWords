@@ -102,13 +102,13 @@ T.zh.emSub="按「紧急求助」倒数 3 秒后会打给主要联系人，MyWor
 T.en.meetH.splice(3,0,"First, tell me about you.");T.en.meetP.splice(3,0,"So I can say your name when I speak for you.");
 T.ms.meetH.splice(3,0,"Mula-mula, beritahu saya tentang anda.");T.ms.meetP.splice(3,0,"Supaya saya boleh sebut nama anda bila bercakap untuk anda.");
 T.zh.meetH.splice(3,0,"先告诉我你是谁。");T.zh.meetP.splice(3,0,"这样我帮你说话时，可以说出你的名字。");
-Object.assign(T.en,{yourName:"Your name",namePh:"e.g. Mei",genderL:"I am",genders:["Male","Female"],
+Object.assign(T.en,{yourName:"Your name",namePh:"e.g. Mei",genderL:"I am",genders:["Male","Female"],voiceFromLook:"I am (MyWords reads in this voice)",
  consent:"I agree that MyWords can save my name, my words and my emergency contacts, send the words I type or say to ILMU (a Malaysian AI) to make sentences, and share my location with my emergency contacts when I press Emergency. Student demo: all data is deleted at the end of December 2026.",
  needInfo:"Enter your name, choose one, and tick the box to continue."});
-Object.assign(T.ms,{yourName:"Nama anda",namePh:"cth. Mei",genderL:"Saya",genders:["Lelaki","Perempuan"],
+Object.assign(T.ms,{yourName:"Nama anda",namePh:"cth. Mei",genderL:"Saya",genders:["Lelaki","Perempuan"],voiceFromLook:"Saya (MyWords membaca dengan suara ini)",
  consent:"Saya bersetuju MyWords menyimpan nama, perkataan dan orang untuk kecemasan saya, menghantar perkataan yang saya taip atau sebut ke ILMU (AI Malaysia) untuk membuat ayat, dan berkongsi lokasi saya dengan orang untuk kecemasan bila saya tekan Kecemasan. Demo pelajar: semua data dipadam pada akhir Disember 2026.",
  needInfo:"Masukkan nama, pilih satu, dan tandakan kotak untuk teruskan."});
-Object.assign(T.zh,{yourName:"你的名字",namePh:"例如：Mei",genderL:"性别",genders:["男","女"],
+Object.assign(T.zh,{yourName:"你的名字",namePh:"例如：Mei",genderL:"性别",genders:["男","女"],voiceFromLook:"性别（MyWords 会用这个声音念）",
  consent:"我同意 MyWords 保存我的名字、我的词和紧急联系人；把我打的字或说的话传给马来西亚 AI「ILMU」来组成句子；在我按「紧急求助」时，把我的位置发给紧急联系人。学生演示版：所有资料会在 2026 年 12 月底删除。",
  needInfo:"请填名字、选性别，并勾选同意，才能继续。"});
 Object.assign(T.en,{quickTitle:"Quick say",mySent:"My sentences",everydayShort:["Thirsty","Toilet","Pain","Tired","Thank you"]});
@@ -202,6 +202,8 @@ settings.suggestionLanguage = "match";               // sentences follow the wor
 let lang = settings.language;
 let voice = settings.speechVoice === 'female' ? 'f' : 'm';
 let me = store.get('me', {});                         // { name, gender, look, introDone }
+/* the reading voice always matches the avatar: a female avatar reads in a female voice */
+if (me.gender === 'f' || me.gender === 'm') voice = me.gender;
 let aiConsent = localData.aiConsent();
 let ttsConsent = localData.speechConsent();
 let savedExtra = store.get('saved', []);
@@ -835,7 +837,17 @@ function demo() {
   loop.push(setTimeout(() => { mood("avMeet", "happy"); burst("avMeet"); }, 4800));
   loop.push(setTimeout(demo, 7000));
 }
-function renderGender() { $("pGender").innerHTML = ["m", "f"].map((g, i) => `<button type="button" data-g="${g}" aria-pressed="${gender === g}">${t("genders")[i]}</button>`).join(""); }
+function renderGender() {
+  const html = ["m", "f"].map((g, i) => `<button type="button" data-g="${g}" aria-pressed="${gender === g}">${t("genders")[i]}</button>`).join("");
+  $("pGender").innerHTML = html; $("optGender").innerHTML = html;
+}
+/* one place sets gender: the avatar, the reading voice and the saved profile all follow it */
+function setGender(g, fromHair) {
+  gender = g; voice = g; seg("voice", g); savePrefs();
+  if (me.name) { me.gender = g; saveMe(); }
+  if (!fromHair) { if (g === "m" && look.hair === "tudung") look.hair = "short"; if (!me.introDone) look.hair = g === "m" ? "short" : "bun"; }
+  renderGender(); buildOptions(); drawAvatars(); mood("avMeet", "happy"); checkProfile();
+}
 function checkProfile() {
   const ok = !!($("pName").value.trim() && gender && $("pConsent").checked);
   $("meetNext").disabled = step === PROFILE && !ok; $("pNeed").hidden = step !== PROFILE || ok;
@@ -880,15 +892,16 @@ function closeMeet() {
 }
 $("pGender").addEventListener("click", e => {
   const b = e.target.closest("[data-g]"); if (!b) return;
-  gender = b.dataset.g; voice = gender; seg("voice", gender); savePrefs();
-  look.hair = gender === "m" ? "short" : "bun";
-  renderGender(); drawAvatars(); mood("avMeet", "happy"); checkProfile();
+  setGender(b.dataset.g);
 });
+$("optGender").addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (b) setGender(b.dataset.g); });
 $("pName").addEventListener("input", checkProfile); $("pConsent").addEventListener("change", checkProfile);
 $("builder").addEventListener("click", e => {
   const b = e.target.closest("[data-k]"); if (!b) return;
   let v = b.dataset.v; if (b.dataset.k === "glasses") v = v === "true";
-  look[b.dataset.k] = v; buildOptions(); drawAvatars(); mood("avMeet", "happy");
+  look[b.dataset.k] = v;
+  if (b.dataset.k === "hair" && v === "tudung" && gender !== "f") { setGender("f", true); return; } // tudung means a female voice
+  buildOptions(); drawAvatars(); mood("avMeet", "happy");
 });
 $("meetNext").onclick = () => {
   if (step === PROFILE) { if ($("meetNext").disabled) return; finishProfile(); paint(); }
