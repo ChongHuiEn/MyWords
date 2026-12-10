@@ -4,7 +4,7 @@ MyWords is a student communication-aid prototype for a fictional demonstration. 
 
 ## Submission version
 
-This academic candidate is based on GitHub main `f1f232a9f978a89383f3a94f27489c18b4e0383d`. See [FOP verification](docs/FOP_VERIFICATION.md) for the repaired routes, file formats and restart test. The source ZIP includes fictional seed data and a `SUBMISSION_VERSION.txt` manifest. The older freeze and presentation materials describe earlier revisions.
+This academic candidate is based on GitHub main `f1f232a9f978a89383f3a94f27489c18b4e0383d`. See [FOP verification](docs/FOP_VERIFICATION.md) for the repaired routes, file formats and restart test. The older freeze and presentation materials describe earlier revisions.
 
 ## Run V1 locally
 
