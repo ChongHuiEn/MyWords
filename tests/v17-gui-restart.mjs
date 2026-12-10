@@ -69,11 +69,14 @@ async function welcomeLanguages(page) {
   await page.click('#meet [data-v="ms"]');
   assert.equal(await page.locator('html').getAttribute('lang'), 'ms-MY');
   assert.match(await page.locator('#pConsentL').textContent(), /log teks pelayan/);
+  assert.match(await page.locator('[data-t="aiDetail"]').textContent(), /log teks pelayan/);
   await page.click('#meet [data-v="zh"]');
   assert.equal(await page.locator('html').getAttribute('lang'), 'zh-MY');
   assert.match(await page.locator('#pConsentL').textContent(), /服务器文字日志/);
+  assert.match(await page.locator('[data-t="aiDetail"]').textContent(), /服务器文字日志/);
   await page.click('#meet [data-v="en"]');
   assert.match(await page.locator('#pConsentL').textContent(), /server text log/);
+  assert.match(await page.locator('[data-t="aiDetail"]').textContent(), /server text log/);
   await page.click('#meet [data-v="ms"]');
   assert.equal(saves, 0, 'Welcome locale must not write before the guest is created.');
   await page.click('#meetSkip');
@@ -207,33 +210,46 @@ async function verifyFailedWithdrawal(context, page) {
   await tab.waitForFunction(() => ['aiToggle', 'ttsToggle'].every(id => !document.getElementById(id).disabled));
   await page.waitForFunction(() => ['aiToggle', 'ttsToggle'].every(id => !document.getElementById(id).disabled));
   // Hold a genuine settings response obtained while both scopes are still committed on.
-  let captured, release;
+  let captured, release, refresh;
   const staleSettings = new Promise(resolve => { captured = resolve; });
   const releaseSettings = new Promise(resolve => { release = resolve; });
+  const releaseRefresh = new Promise(resolve => { refresh = resolve; });
   await page.route('**/api/v17-settings', async route => {
     const reply = await route.fetch();
     captured(await reply.json());
     await releaseSettings;
     await route.fulfill({ response: reply });
   });
-  await page.click('#menu');
-  await page.click('#drawer [data-v="ms"]');
-  const staleState = (await staleSettings).settings;
-  assert.equal(staleState.ai, true);
-  assert.equal(staleState.voice, true);
-  await tab.click('#menu');
-  await changed(tab, 'v17-settings', () => tab.click('#drawer [data-v="zh"]'));
-  await context.unroute('**/api/v17-settings', blockWithdrawal);
-  await tab.evaluate(() => window.dispatchEvent(new Event('online')));
-  await page.locator('html[lang="zh-MY"]').waitFor({ state: 'attached' });
-  release();
-  await page.locator('html[lang="ms-MY"]').waitFor({ state: 'attached' });
-  assert.equal(await page.locator('#aiToggle').getAttribute('aria-checked'), 'false');
-  assert.equal(await page.locator('#ttsToggle').getAttribute('aria-checked'), 'false');
-  await page.unroute('**/api/v17-settings');
-  await page.click('#closeMenu');
-  await page.click('#goTalk');
-  await page.locator('#v-type.on').waitFor();
+  // A racing refresh must not mask the effect of applying the stale response.
+  await page.route('**/api/v17-state', async route => {
+    await releaseRefresh;
+    await route.continue();
+  });
+  try {
+    await page.click('#menu');
+    await page.click('#drawer [data-v="ms"]');
+    const staleState = (await staleSettings).settings;
+    assert.equal(staleState.ai, true);
+    assert.equal(staleState.voice, true);
+    await context.unroute('**/api/v17-settings', blockWithdrawal);
+    await tab.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.locator('#aiText').filter({ hasText: 'Off: only your saved sentences' }).waitFor();
+    await page.locator('#ttsText').filter({ hasText: "Off: your phone's own voice reads aloud" }).waitFor();
+    const afterRetry = (await state(tab)).settings;
+    assert.equal(afterRetry.ai, false);
+    assert.equal(afterRetry.voice, false);
+    release();
+    await page.locator('html[lang="ms-MY"]').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('#aiToggle').getAttribute('aria-checked'), 'false');
+    assert.equal(await page.locator('#ttsToggle').getAttribute('aria-checked'), 'false');
+    await page.click('#closeMenu');
+    await page.click('#goTalk');
+    await page.locator('#v-type.on').waitFor();
+  } finally {
+    release();
+    refresh();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
   await page.reload();
   await page.locator('#meet.gone').waitFor({ state: 'attached' });
   const committed = (await state(page)).settings;
