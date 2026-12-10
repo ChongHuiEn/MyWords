@@ -202,6 +202,7 @@ let sessionPartner = "";
 let dataJob = Promise.resolve();
 let paused = false;
 let consentScope = "";
+let consentRevisions = {};
 let journalAvailable = true;
 const localWithdrawal = { ai: "", voice: "" };
 
@@ -269,6 +270,7 @@ function paintPreferences() {
 
 function applyData(state, repaint = true) {
   if (state.consentScope) initializeConsentScope(state.consentScope);
+  readConsentRevisions(state);
   savedExtra = state.saved;
   recentSaid = state.recent;
   dict = state.words;
@@ -284,6 +286,10 @@ function applyData(state, repaint = true) {
     paintPreferences();
     drawAvatars(); paint();
   }
+}
+
+function readConsentRevisions(state) {
+  consentRevisions = { ai: state.aiRevision, voice: state.voiceRevision };
 }
 
 // Serialize GUI mutations and render only values acknowledged by Java.
@@ -778,6 +784,7 @@ async function setConsent(scope) {
   let mark = withdrawalMark(scope);
   const pending = mark.startsWith("pending:");
   const on = !pending && (mark.startsWith("off:") || me[scope] !== true);
+  const revision = consentRevisions[scope];
   if (on && !journalAvailable) { toast(t("journalUnavailable")); return; }
   button.disabled = true;
   if (!on) {
@@ -788,10 +795,21 @@ async function setConsent(scope) {
     stopSharing(scope); paint();
   }
   try {
-    const state = await changeData("v17-settings", { [scope]: on });
+    const state = await changeData("v17-settings", { [scope]: on, [scope + "Revision"]: revision });
     acknowledgeWithdrawal(scope, mark, state.settings?.[scope]);
     paint();
   } catch (e) {
+    if (e.status === 409) {
+      const fresh = await backend.post("v17-state").catch(() => null);
+      if (fresh) {
+        applyData(fresh);
+        if (!on && fresh.settings?.[scope] === false) {
+          acknowledgeWithdrawal(scope, mark, false);
+          paint();
+          return;
+        }
+      }
+    }
     if (on) errorNotice(e);
     else toast(t("withdrawPending"));
   } finally {
@@ -1027,6 +1045,7 @@ function meetPaint() {
 }
 async function closeMeet() {
   const button = $("meetNext");
+  const observedRevisions = consentRevisions;
   button.disabled = true;
   $("meetSkip").disabled = true;
   try {
@@ -1046,7 +1065,10 @@ async function closeMeet() {
       for (const scope of ["ai", "voice"]) {
         const mark = withdrawalMark(scope);
         if (mark.startsWith("pending:")) fields[scope] = false;
-        if (scope in fields) priorWithdrawal[scope] = mark;
+        if (scope in fields) {
+          priorWithdrawal[scope] = mark;
+          fields[scope + "Revision"] = observedRevisions[scope] ?? state[scope + "Revision"];
+        }
       }
     });
     for (const scope of Object.keys(priorWithdrawal)) {
@@ -1055,7 +1077,10 @@ async function closeMeet() {
     hideMeet();
     reconcileWithdrawals();
     loadContacts();
-  } catch (e) { errorNotice(e); }
+  } catch (e) {
+    if (e.status === 409) await backend.post("v17-state").then(readConsentRevisions).catch(() => {});
+    errorNotice(e);
+  }
   finally { $("meetSkip").disabled = false; checkProfile(); }
 }
 

@@ -302,7 +302,7 @@ final class BrowserApp {
             throws InvalidInputException, StorageFullException, IOException, GeneralSecurityException {
         CommunicationProfile profile = files.getProfile(session.profile);
         return switch (action) {
-            case "consent" -> setConsent(profile, form.checked("enabled"));
+            case "consent" -> setConsent(profile, form);
             case "profile" -> profileSettings(profile, form);
             case "name" -> rename(profile, form);
             case "password" -> password(profile, form);
@@ -343,11 +343,13 @@ final class BrowserApp {
         };
     }
 
-    private String setConsent(CommunicationProfile profile, boolean enabled)
+    private String setConsent(CommunicationProfile profile, BrowserForm form)
             throws IOException, InvalidInputException, StorageFullException {
         owner(profile); // Browser sessions are issued to communicator accounts only.
-        if (v17ModeSettings(profile) != null) {
-            v17.handle("v17-settings", profile.getProfileId(), new BrowserForm("ai=" + enabled));
+        boolean enabled = form.checked("enabled");
+        String[] settings = v17ModeSettings(profile);
+        if (settings != null) {
+            v17.saveAiConsent(settings, enabled, form.get("aiRevision"));
         } else {
             saveProfile(profile, profile.getDisplayName(), enabled);
         }

@@ -17,15 +17,32 @@ public final class V17ConsentWriteChecks {
         expect(!scope.equals(cookie) && !scope.isBlank(), "Guest scope must not expose the cookie.");
         String other = app.run("demo", new BrowserForm(""), "").cookie();
         expect(!scope(app, other).equals(scope), "Guests share a withdrawal scope.");
-        update(app, cookie, "ai=true&voice=true");
+
+        FileManager legacyFiles = new FileManager(root.toString());
+        legacyFiles.loadAll();
+        BrowserRecords legacy = new BrowserRecords(legacyFiles);
+        String profile = legacy.demoProfile(cookie, false);
+        legacy.put("V17_SETTINGS", profile, profile, "Fictional Mei", "f", "#E9B48E", "bun", "#1E1A17", "0011", "ms:large");
+        app = browser(root);
+        String oldState = app.run("v17-state", new BrowserForm(""), cookie).json();
+        expect(oldState.contains("\"locale\":\"ms\",\"size\":\"large\""), "Legacy settings did not load.");
+        expect(oldState.contains("\"aiRevision\":\"0\",\"voiceRevision\":\"0\""), "Legacy revisions did not initialize.");
+
+        update(app, cookie, "ai=true&voice=true&aiRevision=0&voiceRevision=0");
         Path data = root.resolve("browser.txt"), backup = root.resolve("fixture-copy");
         Files.move(data, backup);
         Files.createDirectory(data);
         try {
-            update(app, cookie, "ai=false&voice=false");
-            throw new AssertionError("Java acknowledged a failed consent write.");
-        } catch (IOException expected) {
-            expect(app.allowsTranscription(cookie) && app.allowsVoice(cookie), "Uncommitted Java state changed.");
+            for (String field : new String[]{"ai", "voice"}) {
+                try {
+                    update(app, cookie, field + "=false&" + field + "Revision=0");
+                    throw new AssertionError("Java acknowledged a failed " + field + " consent write.");
+                } catch (IOException expected) {
+                    expect(app.allowsTranscription(cookie) && app.allowsVoice(cookie), "Uncommitted Java state changed.");
+                    String state = app.run("v17-state", new BrowserForm(""), cookie).json();
+                    expect(state.contains("\"aiRevision\":\"0\",\"voiceRevision\":\"0\""), "A failed write changed a revision.");
+                }
+            }
         } finally {
             Files.delete(data);
             Files.move(backup, data);
@@ -36,8 +53,8 @@ public final class V17ConsentWriteChecks {
         String paused = app.run("logout", new BrowserForm(""), cookie).cookie();
         cookie = app.run("demo", new BrowserForm(""), paused).cookie();
         expect(scope(app, cookie).equals(scope), "Resuming the same guest lost its pending withdrawal scope.");
-        update(app, cookie, "ai=false");
-        update(app, cookie, "voice=false");
+        update(app, cookie, "ai=false&aiRevision=0");
+        update(app, cookie, "voice=false&voiceRevision=0");
         app = browser(root);
         expect(!app.allowsTranscription(cookie) && !app.allowsVoice(cookie), "Retried withdrawals did not persist.");
         System.out.println("Scoped withdrawal, failed write, retry and reload passed.");

@@ -296,6 +296,113 @@ async function verifyContactWriteFailure(page) {
   assert.ok(!(await readFile(file, 'utf8')).includes('|' + id + '|'));
 }
 
+async function verifyDelayedGrants(browser, context, page) {
+  const state = async tab => (await tab.request.post(origin + '/api/v17-state', {
+    headers: { Origin: origin }, form: {}
+  })).json();
+  const tabs = [
+    { scope: 'ai', button: '#aiToggle', other: 'voice' },
+    { scope: 'voice', button: '#ttsToggle', other: 'ai' }
+  ];
+  const delayedForms = [];
+  for (const { scope, button, other } of tabs) {
+    await changed(page, 'v17-settings', () => page.click(button));
+    await page.locator(button + '[aria-checked="false"]:not([disabled])').waitFor();
+    const newer = await context.newPage();
+    await newer.goto(origin);
+    await newer.locator('#meet.gone').waitFor({ state: 'attached' });
+    await newer.click('#menu');
+    const before = await state(newer);
+    let capture, release;
+    const captured = new Promise(resolve => { capture = resolve; });
+    const gate = new Promise(resolve => { release = resolve; });
+    const holdGrant = async route => {
+      const fields = new URLSearchParams(route.request().postData());
+      if (fields.get(scope) === 'true') {
+        capture(Object.fromEntries(fields));
+        await gate;
+      }
+      await route.continue();
+    };
+    await page.route('**/api/v17-settings', holdGrant);
+    const delayed = changed(page, 'v17-settings', () => page.click(button), 409);
+    // Wait for the actual outgoing body before issuing the newer decisions in the other tab.
+    try {
+      const form = await Promise.race([captured, delayed]);
+      assert.equal(form[scope + 'Revision'], before[scope + 'Revision']);
+      delayedForms.push(form);
+      await changed(newer, 'v17-settings', () => newer.click(button));
+      await newer.locator(button + '[aria-checked="true"]:not([disabled])').waitFor();
+      const acknowledgement = await changed(newer, 'v17-settings', () => newer.click(button));
+      const withdrawn = await acknowledgement.json();
+      assert.equal(withdrawn.settings[scope], false);
+      assert.equal(withdrawn.settings[other], before.settings[other]);
+      assert.notEqual(withdrawn[scope + 'Revision'], form[scope + 'Revision']);
+      assert.equal(withdrawn[other + 'Revision'], before[other + 'Revision']);
+    } finally {
+      release();
+      await delayed;
+      await page.unroute('**/api/v17-settings', holdGrant);
+    }
+    await page.locator(button + '[aria-checked="false"]:not([disabled])').waitFor();
+    const current = await state(newer);
+    assert.equal(current.settings[scope], false);
+    // Send competing decisions from different tabs using the same Java revision.
+    const sendDecision = (tab, enabled) => tab.evaluate(async fields => (await fetch('/api/v17-settings', {
+      method: 'POST', body: new URLSearchParams(fields)
+    })).status, { [scope]: enabled, [scope + 'Revision']: current[scope + 'Revision'] });
+    const [grantStatus, withdrawalStatus] = await Promise.all([sendDecision(page, true), sendDecision(newer, false)]);
+    assert.ok([200, 409].includes(grantStatus));
+    assert.equal(withdrawalStatus, 200);
+    const concurrent = await state(newer);
+    assert.equal(concurrent.settings[scope], false);
+    assert.equal(concurrent.settings[other], before.settings[other]);
+    await newer.close();
+  }
+
+  const cookies = await context.cookies(origin);
+  assert.equal(cookies.length, 1);
+  assert.equal(cookies[0].httpOnly, true);
+  const committed = await state(page);
+  const row = (await readFile(join(root, 'data/v1/browser.txt'), 'utf8')).split('\n')
+    .find(line => line.startsWith('V17_SETTINGS|') && line.includes('|' + name + '|'));
+  assert.equal(row.split('|')[8].slice(0, 2), '00');
+  const priorPid = server.pid;
+  await stop();
+  await assert.rejects(fetch(origin));
+  assert.notEqual(await start(), priorPid);
+  const clean = await browser.newContext();
+  try {
+    await clean.addCookies(cookies);
+    const restored = await clean.newPage();
+    await restored.goto(origin);
+    await restored.locator('#meet.gone').waitFor({ state: 'attached' });
+    assert.equal(await restored.evaluate(() => localStorage.length), 0);
+    await restored.click('#menu');
+    for (const { scope, button } of tabs) {
+      const afterRestart = await state(restored);
+      assert.equal(afterRestart[scope + 'Revision'], committed[scope + 'Revision']);
+      assert.equal(afterRestart.settings[scope], false);
+      assert.equal(await restored.locator(button).getAttribute('aria-checked'), 'false');
+    }
+    for (const form of delayedForms) {
+      const repeated = await restored.request.post(origin + '/api/v17-settings', { headers: { Origin: origin }, form });
+      assert.equal(repeated.status(), 409);
+    }
+    for (const { scope, button, other } of tabs) {
+      const before = await state(restored);
+      const reply = await changed(restored, 'v17-settings', () => restored.click(button));
+      const granted = await reply.json();
+      assert.equal(granted.settings[scope], true);
+      assert.equal(granted.settings[other], before.settings[other]);
+      await restored.locator(button + '[aria-checked="true"]').waitFor();
+    }
+    console.log('Chrome rejected delayed AI and voice grants, then restored both withdrawals in a new JVM and cookie-only context.');
+  } finally {
+    await clean.close();
+  }
+}
+
 try {
   const firstPid = await start();
   browser = await chromium.launch({
@@ -388,6 +495,7 @@ try {
   await verifyContactWriteFailure(restored);
   await verifyReviewAndErrors(restored);
   await verifyFailedWithdrawal(restarted, restored);
+  await verifyDelayedGrants(browser, restarted, restored);
 
   const unlinked = await browser.newContext();
   const other = await unlinked.newPage();

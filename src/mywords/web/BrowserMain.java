@@ -311,6 +311,8 @@ public final class BrowserMain implements AutoCloseable {
                         + (result.cookie().isEmpty() ? "; Max-Age=0" : v1 ? "; Max-Age=31536000" : ""));
             }
             send(exchange, result.status(), "application/json; charset=UTF-8", json.getBytes(StandardCharsets.UTF_8));
+        } catch (V17Data.ConsentChanged e) {
+            error(exchange, 409, e.getMessage());
         } catch (InvalidInputException | StorageFullException e) {
             error(exchange, 400, e.getMessage());
         } catch (IllegalArgumentException e) {
