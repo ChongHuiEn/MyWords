@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../v1/services.js', import.meta.url), 'utf8');
 
 function setup({ available = true, online = true, denied = false, service = true, text = 'Tak sakit lah, just tired.',
-  refinement, uploadStatus = 200, storage = new Map() } = {}) {
+  refinement, uploadStatus = 200, storage = new Map(), suggestError } = {}) {
   const native = { voices: [], canceled: 0, tracksStopped: 0, requests: [] };
   const window = {
     MyWordsCopy: { locales: { en: 'en-MY', ms: 'ms-MY', zh: 'zh-MY' } },
@@ -56,6 +56,9 @@ function setup({ available = true, online = true, denied = false, service = true
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     fetch: async (url, request) => {
       native.requests.push({ url, request });
+      if (url === '/api/v1-suggest' && suggestError) {
+        return { ok: false, status: suggestError.status, json: async () => ({ error: suggestError.message }) };
+      }
       const payload = url === '/api/session' ? { user: { hybridPreview: true, members: { Others: [{ id: 'fictional' }] } } }
         : request.method === 'POST' ? { text, refinement } : { available: service };
       const status = url === '/api/v1-transcribe' && request.method === 'POST' ? uploadStatus : 200;
@@ -350,4 +353,13 @@ test('Device speech selects an installed Mandarin voice even when Cantonese is l
   const statuses = [];
   localAudio.speak('我的头不痛。', 'zh', status => statuses.push(status));
   assert.deepEqual(statuses, ['audioUnavailable']);
+});
+
+test('managed suggestions preserve Java validation status and message', async () => {
+  const error = { status: 400, message: 'Check keywords (300 characters maximum).' };
+  const { backend, native } = setup({ suggestError: error });
+  await assert.rejects(backend.suggest("a\u0001b", { managed: true, suggestionLanguage: 'match', language: 'en' },
+    'offline', 'fictional-turn', new AbortController().signal), failure =>
+    failure.status === error.status && failure.serverMessage === error.message);
+  assert.equal(native.requests.filter(request => request.url === '/api/v1-suggest').length, 1);
 });

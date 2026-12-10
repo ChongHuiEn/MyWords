@@ -89,6 +89,7 @@
         // Keep Java's validation message (for example InvalidInputException) so the page can show it.
         const detail = await response.json().catch(() => ({}));
         const failure = new Error('MyWords request failed');
+        failure.status = response.status;
         failure.serverMessage = typeof detail.error === 'string' ? detail.error : '';
         throw failure;
       }

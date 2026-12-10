@@ -319,7 +319,10 @@ final class BrowserApp {
             case "phrases" -> phrases(profile, form);
             case "phrase-delete", "phrase-reuse" -> phraseAction(action, profile, form);
             case "feedback" -> feedback(profile, form);
-            case "v17-state", "v17-save", "v17-recent", "v17-word-save", "v17-word-delete" ->
+            // A paused guest resumes the same profile with a different session cookie.
+            case "v17-state" -> v17.state(profile.getProfileId(),
+                    BrowserRecords.demoKey("mywords-v17-withdrawal:" + profile.getProfileId()));
+            case "v17-save", "v17-recent", "v17-word-save", "v17-word-delete" ->
                     v17.handle(action, profile.getProfileId(), form);
             case "v17-contacts" -> v17Contacts(profile);
             case "v17-dismiss" -> dismissV17(session, form);

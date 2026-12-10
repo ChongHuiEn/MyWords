@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdtemp, readFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rename, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -52,12 +52,201 @@ async function initialize(page, profileName) {
   await page.locator('#meet.gone').waitFor({ state: 'attached' });
 }
 
-async function changed(page, path, action) {
+async function changed(page, path, action, status = 200) {
   const [response] = await Promise.all([
     page.waitForResponse(r => r.request().method() === 'POST' && r.url() === origin + '/api/' + path),
     action()
   ]);
-  assert.equal(response.status(), 200, await response.text());
+  assert.equal(response.status(), status, await response.text());
+  return response;
+}
+
+async function welcomeLanguages(page) {
+  let saves = 0;
+  const count = r => { if (r.url().endsWith('/api/v17-settings')) saves++; };
+  page.on('request', count);
+  await page.goto(origin);
+  await page.click('#meet [data-v="ms"]');
+  assert.equal(await page.locator('html').getAttribute('lang'), 'ms-MY');
+  assert.match(await page.locator('#pConsentL').textContent(), /log teks pelayan/);
+  await page.click('#meet [data-v="zh"]');
+  assert.equal(await page.locator('html').getAttribute('lang'), 'zh-MY');
+  assert.match(await page.locator('#pConsentL').textContent(), /服务器文字日志/);
+  await page.click('#meet [data-v="en"]');
+  assert.match(await page.locator('#pConsentL').textContent(), /server text log/);
+  await page.click('#meet [data-v="ms"]');
+  assert.equal(saves, 0, 'Welcome locale must not write before the guest is created.');
+  await page.click('#meetSkip');
+  await page.fill('#pName', name);
+  await page.check('#pConsent');
+  await page.click('#meetNext');
+  await page.click('[data-g="f"]');
+  await page.click('[data-k="hair"][data-v="tudung"]');
+  const reply = await changed(page, 'v17-settings', () => page.click('#meetNext'));
+  assert.equal((await reply.json()).settings.locale, 'ms');
+  await page.locator('#meet.gone').waitFor({ state: 'attached' });
+  await page.click('#menu');
+  await changed(page, 'v17-settings', () => page.click('#drawer [data-v="en"]'));
+  await page.click('#closeMenu');
+  page.off('request', count);
+}
+
+async function chooseWords(page, words, status = 200) {
+  await page.click('[data-tab="home"]');
+  await page.click('#goType');
+  await page.fill('#typed', words);
+  return changed(page, 'v1-suggest', () => page.click('#makeBtn'), status);
+}
+
+async function verifyReviewAndErrors(page) {
+  let dismissals = 0;
+  const count = request => { if (request.url().endsWith('/api/v17-dismiss')) dismissals++; };
+  page.on('request', count);
+  await chooseWords(page, 'audit lantern');
+  await changed(page, 'v17-recent', () => page.click('#cards .plain'));
+  await changed(page, 'v17-dismiss', () => page.click('#wrong'));
+  await page.locator('#v-choose.on').waitFor();
+  await page.click('[data-tab="home"]');
+  await changed(page, 'v17-recent', () => page.locator('#quick [data-fixed]').last().click());
+  await page.click('#wrong');
+  await page.locator('#v-home.on').waitFor();
+  await page.click('#openSheet');
+  await changed(page, 'v17-recent', () => page.locator('#savedList [data-say]').first().click());
+  await page.click('#wrong');
+  await page.locator('#v-home.on').waitFor();
+  assert.equal(dismissals, 1, 'Fixed and saved selections must not dismiss an unrelated turn.');
+
+  const old = await chooseWords(page, 'old lantern');
+  const oldId = (await old.json()).request;
+  await changed(page, 'v17-recent', () => page.click('#cards .plain'));
+  await page.evaluate(async () => {
+    const request = fields => ({ method: 'POST', body: new URLSearchParams(fields) });
+    const session = await fetch('/api/session', request({})).then(r => r.json());
+    await fetch('/api/v1-suggest', request({ partner: session.user.members.Others[0].id,
+      keywords: 'fresh candle', turn: crypto.randomUUID(), managed: true, online: false }));
+  });
+  const stale = await changed(page, 'v17-dismiss', () => page.click('#wrong'), 400);
+  assert.equal(new URLSearchParams(stale.request().postData()).get('request'), oldId);
+  assert.match((await stale.json()).error, /suggestions have changed/i);
+  page.off('request', count);
+
+  const invalidInput = ' a' + String.fromCharCode(1) + 'b ';
+  const response = await chooseWords(page, invalidInput, 400);
+  const { error } = await response.json();
+  await page.locator('#v-type.on #typeNote').filter({ hasText: error }).waitFor();
+  assert.equal(await page.locator('#typed').inputValue(), invalidInput);
+
+  const abort = route => route.abort();
+  await page.route('**/api/v1-suggest', abort);
+  await page.fill('#typed', 'fictional outage words');
+  await page.click('#makeBtn');
+  await page.locator('#chooseNote').filter({ hasText: 'MyWords could not reach its service.' }).waitFor();
+  assert.equal(await page.locator('#cards .plain .note').textContent(), '“fictional outage words”');
+  await page.click('#cards .plain');
+  await page.waitForFunction(() => window.testSpeech.includes('fictional outage words'));
+  await page.unroute('**/api/v1-suggest', abort);
+}
+
+async function verifyFailedWithdrawal(context, page) {
+  await page.click('[data-tab="home"]');
+  await page.click('#menu');
+  await changed(page, 'v17-settings', () => page.click('#aiToggle'));
+  await changed(page, 'v17-settings', () => page.click('#ttsToggle'));
+  assert.equal(await page.locator('#aiToggle').getAttribute('aria-checked'), 'true');
+  assert.equal(await page.locator('#ttsToggle').getAttribute('aria-checked'), 'true');
+
+  const blockWithdrawal = route => {
+    const request = new URLSearchParams(route.request().postData());
+    if (request.get('ai') === 'false') return route.abort();
+    if (request.get('voice') === 'false') return route.fulfill({ status: 500, json: { error: 'Fixture write failed.' } });
+    return route.continue();
+  };
+  const providerAttempts = [];
+  context.on('request', request => {
+    if (request.method() !== 'POST') return;
+    const path = new URL(request.url()).pathname;
+    const online = new URLSearchParams(request.postData()).get('online');
+    if (['/api/v1-speak', '/api/v1-transcribe'].includes(path) || (path === '/api/v1-suggest' && online === 'true')) {
+      providerAttempts.push(path);
+    }
+  });
+  await context.route('**/api/v17-settings', blockWithdrawal);
+  // Advertise a capable online voice so a mistaken sharing decision produces an observable POST.
+  await context.route('**/api/v1-speak', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { available: true } }) : route.continue());
+
+  const state = async tab => (await tab.request.post(origin + '/api/v17-state', {
+    headers: { Origin: origin }, form: {}
+  })).json();
+  const assertPending = async tab => {
+    for (const scope of ['ai', 'tts']) {
+      await tab.locator('#' + scope + 'Text').filter({ hasText: 'Turning off is not saved yet.' }).waitFor({ state: 'attached' });
+      assert.equal(await tab.locator('#' + scope + 'Toggle').getAttribute('aria-checked'), 'false');
+    }
+  };
+  await page.click('#aiToggle');
+  await changed(page, 'v17-settings', () => page.click('#ttsToggle'), 500);
+  await assertPending(page);
+  const uncommitted = (await state(page)).settings;
+  assert.equal(uncommitted.ai, true);
+  assert.equal(uncommitted.voice, true);
+
+  await page.reload();
+  await page.locator('#meet.gone').waitFor({ state: 'attached' });
+  await assertPending(page);
+  const tab = await context.newPage();
+  await tab.goto(origin);
+  await tab.locator('#meet.gone').waitFor({ state: 'attached' });
+  await assertPending(tab);
+  await tab.click('#goTalk');
+  await tab.locator('#v-type.on').waitFor();
+  await chooseWords(tab, 'fictional offline suggestion');
+  await changed(tab, 'v17-recent', () => tab.click('#cards .plain'));
+  assert.deepEqual(providerAttempts, []);
+
+  await tab.waitForFunction(() => ['aiToggle', 'ttsToggle'].every(id => !document.getElementById(id).disabled));
+  await context.unroute('**/api/v17-settings', blockWithdrawal);
+  await tab.evaluate(() => window.dispatchEvent(new Event('online')));
+  await tab.waitForFunction(() => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+    .every(key => !key.startsWith('mywords-v17:withdraw:')));
+  await page.reload();
+  await page.locator('#meet.gone').waitFor({ state: 'attached' });
+  const committed = (await state(page)).settings;
+  assert.equal(committed.ai, false);
+  assert.equal(committed.voice, false);
+  assert.equal(await page.locator('#aiToggle').getAttribute('aria-checked'), 'false');
+  assert.equal(await page.locator('#ttsToggle').getAttribute('aria-checked'), 'false');
+  assert.deepEqual(providerAttempts, []);
+  await tab.close();
+}
+
+async function verifyContactWriteFailure(page) {
+  const remove = page.locator('#mainContact [data-remove]');
+  const id = await remove.getAttribute('data-remove');
+  const file = join(root, 'data/v1/browser.txt');
+  const previous = file + '.fixture';
+  await rename(file, previous);
+  await mkdir(file);
+  try {
+    await remove.click();
+    await changed(page, 'partner-delete', () => remove.click(), 500);
+    assert.ok((await readFile(join(root, 'data/v1/partners.txt'), 'utf8')).includes(contact));
+  } finally {
+    await rmdir(file);
+    await rename(previous, file);
+  }
+  await page.reload();
+  await page.locator('#meet.gone').waitFor({ state: 'attached' });
+  await page.click('#menu');
+  await page.click('#toContacts');
+  await page.locator('#mainContact').getByText(contact, { exact: true }).waitFor();
+  await remove.click();
+  await changed(page, 'partner-delete', () => remove.click());
+  const repeated = await page.request.post(origin + '/api/partner-delete', {
+    headers: { Origin: origin }, form: { partner: id }
+  });
+  assert.equal(repeated.status(), 200);
+  assert.ok(!(await readFile(file, 'utf8')).includes('|' + id + '|'));
 }
 
 try {
@@ -77,7 +266,7 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await initialize(page, name);
+  await welcomeLanguages(page);
   await page.click('#menu');
   await changed(page, 'v17-settings', () => page.click('#aiToggle'));
   await changed(page, 'v17-settings', () => page.click('#ttsToggle'));
@@ -120,6 +309,17 @@ try {
   assert.notEqual(await start(), firstPid);
 
   const restarted = await browser.newContext();
+  await restarted.addInitScript(() => {
+    window.testSpeech = [];
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    window.speechSynthesis.getVoices = () => [
+      { lang: 'en-MY', name: 'Fictional voice', localService: true, default: true }
+    ];
+    window.speechSynthesis.speak = utterance => {
+      window.testSpeech.push(utterance.text);
+      utterance.onend?.();
+    };
+  });
   await restarted.addCookies(authorizedCookies);
   const restored = await restarted.newPage();
   restored.on('pageerror', error => errors.push(error.message));
@@ -138,13 +338,17 @@ try {
   await restored.click('#toContacts');
   await restored.locator('#mainContact').getByText(contact, { exact: true }).waitFor();
 
+  await verifyContactWriteFailure(restored);
+  await verifyReviewAndErrors(restored);
+  await verifyFailedWithdrawal(restarted, restored);
+
   const unlinked = await browser.newContext();
   const other = await unlinked.newPage();
   await initialize(other, 'Fictional Other');
   await other.click('[data-tab="words"]');
   assert.equal(await other.getByText(term, { exact: true }).count(), 0);
   assert.deepEqual(errors, []);
-  console.log('V17 GUI wrote Java text files, restored them after JVM restart and isolated a second guest.');
+  console.log('V17 GUI wrote Java text files, restored them after JVM restart and isolated a second guest. Welcome language, dismissal, validation and failed-withdrawal regressions passed.');
 } finally {
   if (browser) await browser.close();
   await stop();
