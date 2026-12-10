@@ -405,13 +405,17 @@ final class BrowserApp {
         String id = profile.getProfileId();
         String partnerId = form.text("partner", 32, false);
         if ("partner-delete".equals(action)) {
-            if (v1Mode && !hasPhone(id, partnerId)) {
+            if (partnerId.isEmpty()) throw new InvalidInputException("Choose a contact to remove.");
+            boolean hasCore = false;
+            for (ConversationPartner person : files.getPartners(id)) {
+                if (partnerId.equals(person.getPartnerId())) hasCore = true;
+            }
+            if (hasCore && v1Mode && !hasPhone(id, partnerId)) {
                 throw new InvalidInputException("Choose an emergency contact to remove.");
             }
-            files.deletePartner(id, partnerId);
-            records.remove("PARTNER", id, partnerId);
-            String[] call = records.get("CALL", id, id);
-            if (call != null && partnerId.equals(call[3])) records.remove("CALL", id, id);
+            if (!v1Mode && !hasCore) files.getPartner(id, partnerId);
+            // An absent V17 partner may have already been deleted or left metadata by an older build.
+            records.deletePartner(id, partnerId, hasCore);
             return userReply(id);
         }
         String name = form.text("name", 60, true);

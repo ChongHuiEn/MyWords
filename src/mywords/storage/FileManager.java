@@ -341,19 +341,19 @@ public class FileManager
         }
     }
 
-    /** Stage and back up every core file before replacing the first one. */
-    private void writeCoreFiles(String[][] data) throws IOException
+    /** Stage and back up all participating files before replacing the first one. */
+    private void writeFiles(String[][] data) throws IOException
     {
-        String[] names = {USERS_FILE, PROFILES_FILE, PARTNERS_FILE, PHRASES_FILE, FEEDBACK_FILE};
-        String[] types = {"USERS", "PROFILES", "PARTNERS", "PHRASES", "FEEDBACK"};
+        String[] names = {USERS_FILE, PROFILES_FILE, PARTNERS_FILE, PHRASES_FILE, FEEDBACK_FILE, "browser.txt"};
+        String[] types = {"USERS", "PROFILES", "PARTNERS", "PHRASES", "FEEDBACK", "BROWSER"};
         Path folder = Files.createDirectories(Path.of(dataFolder));
-        Path[] targets = new Path[names.length];
-        Path[] pending = new Path[names.length];
-        Path[] previous = new Path[names.length];
+        Path[] targets = new Path[data.length];
+        Path[] pending = new Path[data.length];
+        Path[] previous = new Path[data.length];
         int published = 0;
         boolean keepBackups = false;
         try {
-            for (int i = 0; i < names.length; i++) {
+            for (int i = 0; i < data.length; i++) {
                 targets[i] = folder.resolve(names[i]);
                 checkWritableTarget(targets[i]);
                 pending[i] = Files.createTempFile(folder, names[i] + "-", ".stage");
@@ -363,7 +363,7 @@ public class FileManager
                     Files.copy(targets[i], previous[i], StandardCopyOption.REPLACE_EXISTING);
                 }
             }
-            while (published < names.length) {
+            while (published < data.length) {
                 replaceFile(pending[published], targets[published]);
                 published++;
             }
@@ -386,7 +386,12 @@ public class FileManager
 
     public synchronized void saveAll() throws IOException
     {
-        String[][] data = new String[5][];
+        saveAll(null);
+    }
+
+    private void saveAll(String[][] browserRecords) throws IOException
+    {
+        String[][] data = new String[browserRecords == null ? 5 : 6][];
         String[] lines = new String[userCount];
         for (int i = 0; i < userCount; i++)
         {
@@ -426,7 +431,8 @@ public class FileManager
             lines[i] = RecordCodec.join(new String[] {f.getFeedbackId(), f.getProfileId(), f.getPartnerId(), f.getContextCode(), f.getKeywords(), f.getCandidateText(), f.getDecisionCode(), f.getReasonCode(), f.getConfirmedText(), String.valueOf(f.isAllowAIReuse()), String.valueOf(f.getCreatedAt())});
         }
         data[4] = lines;
-        writeCoreFiles(data);
+        if (browserRecords != null) data[5] = encodeBrowserRecords(browserRecords);
+        writeFiles(data);
     }
     // ===================== Rollback: 写档失败 -> 内存资料换回改之前的样子 =====================
     private void backup()
@@ -453,9 +459,14 @@ public class FileManager
     }
     private void commit() throws IOException
     {
+        commit(null);
+    }
+
+    private void commit(String[][] browserRecords) throws IOException
+    {
         try
         {
-            saveAll(); //写进 .txt
+            saveAll(browserRecords); //写进 .txt
         }
         catch (IOException e) //写档失败
         {
@@ -937,15 +948,27 @@ public class FileManager
 
     public synchronized void saveBrowserRecords(String[][] records) throws IOException
     {
+        writeDataFile("browser.txt", "BROWSER", encodeBrowserRecords(records));
+    }
+
+    private static String[] encodeBrowserRecords(String[][] records)
+    {
         String[] lines = new String[records.length];
         for (int i = 0; i < records.length; i++)
         {
             lines[i] = RecordCodec.join(records[i]);
         }
-        writeDataFile("browser.txt", "BROWSER", lines);
+        return lines;
     }
 
     public synchronized void deletePartner(String profileId, String partnerId)
+            throws InvalidInputException, IOException
+    {
+        deletePartner(profileId, partnerId, null);
+    }
+
+    /** Publishes the contact deletion and its browser metadata together on ordinary I/O failures. */
+    public synchronized void deletePartner(String profileId, String partnerId, String[][] browserRecords)
             throws InvalidInputException, IOException
     {
         getPartner(profileId, partnerId);
@@ -970,7 +993,7 @@ public class FileManager
             partners[i] = partners[i + 1];
         }
         partners[--partnerCount] = null;
-        commit();
+        commit(browserRecords);
     }
 
     public synchronized void deleteProfileData(String profileId) throws IOException

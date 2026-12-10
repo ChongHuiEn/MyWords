@@ -125,6 +125,23 @@ final class BrowserRecords {
         count--;
     }
 
+    /** Removes contact and call-target rows in the same commit as the core partner. */
+    void deletePartner(String profile, String partner, boolean hasCore) throws IOException, InvalidInputException {
+        String[][] next = new String[MAX_RECORDS][];
+        int nextCount = 0;
+        for (int i = 0; i < count; i++) {
+            String[] row = records[i];
+            boolean target = ("PARTNER".equals(row[0]) && partner.equals(row[2]))
+                    || ("CALL".equals(row[0]) && partner.equals(row[3]));
+            if (!profile.equals(row[1]) || !target) next[nextCount++] = row;
+        }
+        String[][] snapshot = java.util.Arrays.copyOf(next, nextCount);
+        if (hasCore) files.deletePartner(profile, partner, snapshot);
+        else if (nextCount != count) files.saveBrowserRecords(snapshot);
+        records = next;
+        count = nextCount;
+    }
+
     static String[] row(String... values) {
         String[] row = new String[WIDTH];
         java.util.Arrays.fill(row, "");
