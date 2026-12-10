@@ -185,47 +185,66 @@ T.zh.meetP[2]="按「紧急求助」，3 秒后我会打给你最重要的人，
    Live app: the v17 screens wired to the Java backend
    (services.js = suggestions, voice, consent, contacts; playback.js = read aloud)
    ================================================================ */
-const { backend, speech, localAudio, localData } = window.MyWordsServices;
+const { backend, speech, localAudio } = window.MyWordsServices;
 const playback = window.MyWordsPlayback;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SIZES = { regular: '1', large: '1.15', largest: '1.3' };
 const SIZE_OF = { '1': 'regular', '1.15': 'large', '1.3': 'largest' };
 
-/* ---------- saved on this device ---------- */
-const store = {
-  get(name, fallback) { try { const v = JSON.parse(localStorage.getItem('mywords-v1:' + name)); return v ?? fallback; } catch { return fallback; } },
-  set(name, value) { return localData.write(name, value); }
-};
-const settings = localData.preferences();           // language, suggestionLanguage, size, theme, speechVoice
-settings.suggestionLanguage = "match";               // sentences follow the words; "Speak in" asks for one language once
-let lang = settings.language;
-let voice = settings.speechVoice === 'female' ? 'f' : 'm';
-let me = store.get('me', {});                         // { name, gender, look, introDone }
-/* the reading voice always matches the avatar: a female avatar reads in a female voice */
-if (me.gender === 'f' || me.gender === 'm') voice = me.gender;
-let aiConsent = localData.aiConsent();
-let ttsConsent = localData.speechConsent();
-let savedExtra = store.get('saved', []);
-let recentSaid = store.get('recent', []);
-let dict = store.get('dict', null) || [
-  { w: 'Boboi', m: 'my youngest son' }, { w: 'kopi O', m: 'black coffee with sugar' }, { w: 'Ah Ma', m: 'my grandmother' }];
-let contacts = [];                                    // [{id,name,role,phone,category}] main contact first
-let sessionPartner = '';                              // partner the suggestions are made for; never deleted
+/* ---------- Java-backed guest profile ---------- */
+let lang = "en", voice = "m", size = "regular";
+let me = {}, aiConsent = null, ttsConsent = null;
+let savedExtra = [], recentSaid = [], dict = [];
+let contacts = [];
+let sessionPartner = "";
+let dataJob = Promise.resolve();
+let paused = false;
 
 const t = k => T[lang][k];
 const uName = () => me.name || 'Mei';
 const emText = () => t('emMsg').replace('Mei', uName());
-const saveMe = () => store.set('me', me);
-function savePrefs() {
-  settings.language = lang;
-  settings.speechVoice = voice === 'f' ? 'female' : 'male';
-  store.set('preferences', settings);
+const errorNotice = e => toast(e.serverMessage || t("serverUnavailable"));
+
+function paintPreferences() {
+  seg("lang", lang);
+  seg("size", SIZES[size]);
+  document.documentElement.style.setProperty("--s", SIZES[size]);
+}
+
+function applyData(state, repaint = true) {
+  savedExtra = state.saved;
+  recentSaid = state.recent;
+  dict = state.words;
+  if (state.settings) {
+    me = state.settings;
+    lang = me.locale; size = me.size; voice = me.gender || "m";
+    gender = me.gender; look = { ...me.look };
+    aiConsent = me.ai; ttsConsent = me.voice;
+    if ($("meet").classList.contains("gone")) $("pName").value = me.name;
+  }
+  if (repaint) {
+    paintPreferences();
+    drawAvatars(); paint();
+  }
+}
+
+// Serialize GUI mutations and render only values acknowledged by Java.
+function changeData(action, fields, before) {
+  const job = dataJob.catch(() => {}).then(async () => {
+    if (before) await before();
+    else if (paused) throw new Error("Session ended");
+    const state = await backend.post(action, fields);
+    applyData(state);
+    return state;
+  });
+  dataJob = job;
+  return job;
 }
 
 /* ---------- the little you ---------- */
 const SKINS = ["#F7D7BF", "#E9B48E", "#C68863", "#8D5A3B"], COLOURS = ["#1E1A17", "#5A3A22", "#A7A7A7", "#8C2F39", "#2D6E7E"], HAIRS = ["short", "long", "bun", "tudung", "little"];
-let look = Object.assign({ skin: SKINS[1], hair: "bun", color: COLOURS[0], glasses: true }, me.look || {});
+let look = { skin: SKINS[1], hair: "bun", color: COLOURS[0], glasses: true };
 function avatarSVG(L) {
   const sk = L.skin, hc = L.color, tud = L.hair === "tudung", ink = "#2B2118";
   const o = `stroke="${ink}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
@@ -340,7 +359,7 @@ function stopEditWord() { editingWord = -1; $("newWord").value = $("newMeaning")
 function renderChips() {
   $("chips").innerHTML = [...new Set([...dict.map(d => d.w), ...t("quick")])].map(w => `<button class="chip" data-chip="${esc(w)}">${esc(w)}</button>`).join("");
 }
-function remember(s) { recentSaid = [s, ...recentSaid.filter(x => x !== s)].slice(0, 5); store.set('recent', recentSaid); renderLists(); }
+function remember(text) { changeData("v17-recent", { text }).catch(errorNotice); }
 function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 2200); }
 
 /* ---------- navigation (‹ › history, bottom tabs) ---------- */
@@ -467,7 +486,7 @@ async function startTalk() {
       serverTalk = false; voiceJob = browserListen(run); return;
     }
     talkDone(run, transcript, hint);
-  }, signal => backend.consent(true, signal));
+  }, () => backend.session());
 }
 
 /* ---------- Type ---------- */
@@ -499,7 +518,7 @@ async function choose(words, { retry = false, language = "" } = {}) {
   if (view !== "choose") show("choose", true);
   mood("avChoose", "thinking"); renderChoose();
   try {
-    const settingsNow = { language: lang, suggestionLanguage: askLanguage || settings.suggestionLanguage };
+    const settingsNow = { language: lang, suggestionLanguage: askLanguage || "match", managed: true };
     const r = await backend.suggest(words, settingsNow, aiConsent === true ? "allowed" : "offline", job.turn, job.controller.signal);
     if (search !== job) return;
     result = r;
@@ -709,11 +728,18 @@ function stopSiren() { if (!siren) return; try { siren.o.stop(); siren.o2.stop()
 
 /* ---------- consent (AI suggestions + online voice) ---------- */
 function setAi(on) {
-  aiConsent = on; localData.saveAiConsent(on);
-  backend.consent(on).catch(() => {});
-  paint();
+  // Stop in-flight capture immediately on withdrawal. Java commits the durable decision.
+  if (!on) {
+    aiConsent = false; cancelVoice(); cancelSearch();
+    if (view === "listen") openType(t("talkNeedsAi"));
+    paint();
+  }
+  changeData("v17-settings", { ai: on }).catch(errorNotice);
 }
-function setTts(on) { ttsConsent = on; localData.saveSpeechConsent(on); paint(); }
+function setTts(on) {
+  if (!on) { ttsConsent = false; playback.stop(); paint(); }
+  changeData("v17-settings", { voice: on }).catch(errorNotice);
+}
 
 /* ---------- events ---------- */
 function playFeedback(kind) {
@@ -752,19 +778,27 @@ $("sayAloud").onclick = sayEmergency;
 $("loud").onclick = () => { playback.stop(); startSiren(5); toast(t("chimed")); };
 $("chime").onclick = () => { const b = $("chime"); b.classList.remove("ring"); void b.offsetWidth; b.classList.add("ring"); startSiren(3); toast(t("chimed")); };
 $("navBack").onclick = () => navGo(-1); $("navFwd").onclick = () => navGo(1);
-$("saveSay").onclick = () => {
-  const s = $("bubble").textContent;
-  if (!savedExtra.includes(s)) { savedExtra.unshift(s); savedExtra = savedExtra.slice(0, 30); store.set('saved', savedExtra); renderLists(); }
-  $("saveSay").setAttribute("aria-pressed", "true"); toast(t("savedOk"));
+$("saveSay").onclick = async () => {
+  const text = $("bubble").textContent;
+  try {
+    await changeData("v17-save", { text });
+    if ($("bubble").textContent === text) $("saveSay").setAttribute("aria-pressed", "true");
+    toast(t("savedOk"));
+  } catch (e) { errorNotice(e); }
 };
-$("saveWord").onclick = () => {
-  const w = $("newWord").value.trim(), m = $("newMeaning").value.trim();
-  if (!w) { $("newWord").focus(); return; }
-  const at = editingWord;
-  if (at >= 0) dict[at] = { w, m }; else { dict.unshift({ w, m }); dict = dict.slice(0, 50); }
-  if (store.set('dict', dict)) playFeedback("save");
-  editingWord = -1; $("newWord").value = $("newMeaning").value = "";
-  wordFormMode(); renderDict(at >= 0 ? at : 0); renderChips(); toast(t("wordSaved"));
+$("saveWord").onclick = async () => {
+  const term = $("newWord").value.trim(), meaning = $("newMeaning").value.trim();
+  if (!term) { $("newWord").focus(); return; }
+  const id = dict[editingWord]?.id || "";
+  const button = $("saveWord");
+  button.disabled = true;
+  try {
+    await changeData("v17-word-save", { id, term, meaning });
+    playFeedback("save");
+    stopEditWord(); renderDict(id ? dict.findIndex(d => d.id === id) : 0);
+    toast(t("wordSaved"));
+  } catch (e) { errorNotice(e); }
+  finally { button.disabled = false; }
 };
 $("cancelWord").onclick = stopEditWord;
 $("contactForm").addEventListener("submit", async e => {
@@ -790,7 +824,19 @@ document.addEventListener("click", async e => {
   const ch = e.target.closest("[data-chip]"); if (ch) { const ta = $("typed"); ta.value = (ta.value.trim() + " " + ch.dataset.chip).trim(); return; }
   const an = e.target.closest("[data-answer]"); if (an) { $("typed").value = an.dataset.answer; choose(an.dataset.answer); return; }
   const ew = e.target.closest("[data-editword]"); if (ew) { startEditWord(+ew.dataset.editword); return; }
-  const dl = e.target.closest("[data-del]"); if (dl) { const i = +dl.dataset.del; dict.splice(i, 1); store.set('dict', dict); if (editingWord === i) stopEditWord(); else { if (editingWord > i) editingWord--; renderDict(); } renderChips(); toast(t("deleted")); return; }
+  const dl = e.target.closest("[data-del]");
+  if (dl) {
+    const id = dict[+dl.dataset.del]?.id;
+    if (!id) return;
+    const editingId = dict[editingWord]?.id;
+    try {
+      await changeData("v17-word-delete", { id });
+      if (editingId === id) stopEditWord();
+      else { editingWord = dict.findIndex(d => d.id === editingId); renderDict(); }
+      toast(t("deleted"));
+    } catch (e) { errorNotice(e); }
+    return;
+  }
   const s = e.target.closest("[data-say]"); if (s) { say(s.dataset.say, s.dataset.fixed ? lang : s.dataset.lang, !!s.dataset.fixed); return; }
   const tb = e.target.closest("[data-tab]"); if (tb) { goTab(tb.dataset.tab); return; }
   const sw = e.target.closest("[data-switch]"); if (sw) { callPerson(sw.dataset.switch === "999" ? "999" : +sw.dataset.switch, true); return; }
@@ -827,22 +873,22 @@ document.querySelectorAll("[data-group] button").forEach(b => b.onclick = e => {
     if (b.getAttribute("aria-pressed") === "true") return;
     if (e.isTrusted) playFeedback("slide");
   }
-  seg(g, v);
-  if (g === "lang") { lang = v; settings.suggestionLanguage = "match"; savePrefs(); paint(); meetPaint(); }
-  if (g === "out") speakIn(v);
-  if (g === "size") { document.documentElement.style.setProperty("--s", v); settings.size = SIZE_OF[v]; savePrefs(); }
+  if (g === "out") { seg(g, v); speakIn(v); }
+  if (g === "lang") changeData("v17-settings", { locale: v }).then(meetPaint).catch(errorNotice);
+  if (g === "size") changeData("v17-settings", { size: SIZE_OF[v] }).catch(errorNotice);
 });
 
-/* log out: ends the demo session on the server; the introduction shows again */
-function logout() {
+/* Sign out pauses the guest in Java. The original cookie can resume it on onboarding. */
+async function logout() {
   drawer(false); cancelVoice(); cancelSearch(); closeCall(); playback.stop();
-  localData.setDemoPaused(true);
-  backend.logout().catch(() => {});
-  me.introDone = false; saveMe();
-  contacts = []; result = null; lastWords = ""; dismissed.clear(); savedExtra = []; recentSaid = [];
-  store.set('saved', savedExtra); store.set('recent', recentSaid);
+  await dataJob.catch(() => {});
+  try { await backend.logout(); } catch (e) { errorNotice(e); return; }
+  paused = true;
+  me.introDone = false;
+  $("pConsent").checked = false;
+  contacts = []; result = null; lastWords = ""; dismissed.clear(); savedExtra = []; recentSaid = []; dict = [];
   goTab("home"); hist = ["home"]; hpos = 0; updateNav();
-  step = 0; $("meet").classList.remove("gone"); $("meet").removeAttribute("aria-hidden"); meetPaint();
+  openMeet(0);
 }
 
 /* ---------- MEET: the little you introduces the app ---------- */
@@ -868,8 +914,7 @@ function renderGender() {
 }
 /* one place sets gender: the avatar, the reading voice and the saved profile all follow it */
 function setGender(g, fromHair) {
-  gender = g; voice = g; savePrefs(); $("meetSkip").style.visibility = step === PROFILE ? "hidden" : "";
-  if (me.name) { me.gender = g; saveMe(); }
+  gender = g; $("meetSkip").style.visibility = step === PROFILE ? "hidden" : "";
   if (!fromHair) { if (g === "m" && look.hair === "tudung") look.hair = "short"; if (!me.introDone) look.hair = g === "m" ? "short" : "bun"; }
   renderGender(); buildOptions(); drawAvatars(); mood("avMeet", "happy"); checkProfile();
 }
@@ -901,21 +946,35 @@ function meetPaint() {
   mood("avMeet", step === 0 ? "happy" : "");
   if (step === 1) demo();
 }
-function finishProfile() {
-  me.name = $("pName").value.trim(); me.gender = gender; saveMe();
-  // The consent box covers AI suggestions, voice-to-text and the online voice.
-  if (localData.demoPaused()) { localData.setDemoPaused(false); backend.resumeDemo(); }
-  aiConsent = true; ttsConsent = true;
-  localData.saveAiConsent(true); localData.saveSpeechConsent(true);
-  backend.consent(true).catch(() => {});
-  loadContacts();
+async function closeMeet() {
+  const button = $("meetNext");
+  button.disabled = true;
+  $("meetSkip").disabled = true;
+  try {
+    const fields = { ...look, gender, intro: true };
+    if (!me.introDone || $("pConsent").checked) {
+      if (!$("pConsent").checked) { step = PROFILE; meetPaint(); return; }
+      Object.assign(fields, { name: $("pName").value.trim(), ai: true, voice: true });
+    }
+    await changeData("v17-settings", fields, async () => {
+      backend.resumeDemo();
+      await backend.session();
+      paused = false;
+    });
+    hideMeet();
+    loadContacts();
+  } catch (e) { errorNotice(e); }
+  finally { $("meetSkip").disabled = false; checkProfile(); }
 }
-function closeMeet() {
+
+function hideMeet() {
   clearLoop();
-  me.look = look; me.introDone = true; saveMe();
   $("meet").classList.add("gone"); $("meet").setAttribute("aria-hidden", "true");
+  $("pName").value = me.name;
+  $("pConsent").checked = false;
   drawAvatars(); paint();
-  setTimeout(() => { mood("avHome", "happy"); burst("avHome"); }, 500); $("goTalk").focus();
+  setTimeout(() => { mood("avHome", "happy"); burst("avHome"); }, 500);
+  $("goTalk").focus();
 }
 $("optGender").addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (b) setGender(b.dataset.g); });
 $("pName").addEventListener("input", checkProfile); $("pConsent").addEventListener("change", checkProfile);
@@ -927,28 +986,25 @@ $("builder").addEventListener("click", e => {
   buildOptions(); drawAvatars(); mood("avMeet", "happy");
 });
 $("meetNext").onclick = () => {
-  if (step === PROFILE) { if ($("meetNext").disabled) return; finishProfile(); paint(); }
+  if ($("meetNext").disabled) return;
   if (step < STEPS - 1) { step++; meetPaint(); } else closeMeet();
 };
 $("meetSkip").onclick = () => {
-  const ready = me.name && aiConsent !== null && !localData.demoPaused();
-  if (step < PROFILE && !ready) { step = PROFILE; meetPaint(); } else closeMeet();
+  if (step < PROFILE && !me.introDone) { step = PROFILE; meetPaint(); } else closeMeet();
 };
 function openMeet(at) { drawer(false); step = at; $("meet").classList.remove("gone"); $("meet").removeAttribute("aria-hidden"); meetPaint(); }
 $("changeLook").onclick = () => openMeet(STEPS - 1);
 $("replayIntro").onclick = () => openMeet(0);
 
-/* ---------- keep in step with other tabs / connection ---------- */
-addEventListener("online", () => { if (aiConsent !== null && !localData.demoPaused()) backend.consent(aiConsent === true).catch(() => {}); });
-addEventListener("pagehide", () => { cancelVoice(); cancelSearch(); playback.stop(); stopSiren(); });
-
 /* ---------- start ---------- */
-seg("lang", lang); seg("size", SIZES[settings.size] || "1"); seg("out", lang);
-document.documentElement.style.setProperty("--s", SIZES[settings.size] || "1");
-$("pName").value = me.name || ""; $("pConsent").checked = false;
-drawAvatars(); paint(); updateNav();
-const needsIntro = !me.introDone || !me.name || aiConsent === null || localData.demoPaused();
-if (needsIntro) { step = 0; meetPaint(); }
-else { $("meet").classList.add("gone"); $("meet").setAttribute("aria-hidden", "true"); loadContacts(); }
-if (localData.demoPaused() && navigator.onLine) backend.logout().catch(() => {});
+addEventListener("pagehide", () => { cancelVoice(); cancelSearch(); playback.stop(); stopSiren(); });
+paintPreferences(); seg("out", lang);
+drawAvatars(); paint(); updateNav(); meetPaint();
+backend.post("session").then(async ({ user }) => {
+  if (!user) return;
+  const state = await backend.post("v17-state");
+  applyData(state);
+  if (me.introDone) { hideMeet(); loadContacts(); }
+  else { $("pName").value = me.name || ""; meetPaint(); }
+}).catch(() => {});
 })();

@@ -44,6 +44,7 @@ final class BrowserApp {
     private final FileManager files;
     private final BrowserRecords records;
     private final BrowserV1 v1;
+    private final V17Data v17;
     private final boolean v1Mode;
     private final HybridEngine hybrid;
     private final HybridProvider provider;
@@ -107,6 +108,7 @@ final class BrowserApp {
         hybrid = provider == null ? null : new HybridEngine(communicationOnly
                 ? HybridEngine.Routing.COMMUNICATION : HybridEngine.Routing.LOCAL_FIRST);
         records = new BrowserRecords(files);
+        v17 = new V17Data(records);
         v1 = new BrowserV1(files, records, vocabularyPath);
         controller = new AppController(files, ai, new MemoryManager(), new SuggestionService());
     }
@@ -150,10 +152,26 @@ final class BrowserApp {
         Session session = findSession(token);
         if (session == null) return false;
         try {
-            return files.getProfile(session.profile).isAiSharingEnabled();
+            return sharing(files.getProfile(session.profile));
         } catch (InvalidInputException e) {
             return false;
         }
+    }
+
+    synchronized boolean allowsVoice(String token) {
+        Session session = findSession(token);
+        if (session == null) return false;
+        String[] settings = v17.settings(session.profile);
+        // Archived clients without V17 settings request permission per utterance.
+        return settings == null || V17Data.voiceAllowed(settings);
+    }
+
+    private boolean sharing(CommunicationProfile profile) {
+        return V17Data.aiAllowed(v17ModeSettings(profile), profile.isAiSharingEnabled());
+    }
+
+    private String[] v17ModeSettings(CommunicationProfile profile) {
+        return v1Mode ? v17.settings(profile.getProfileId()) : null;
     }
 
     private Session findSession(String token) {
@@ -291,6 +309,13 @@ final class BrowserApp {
             case "phrases" -> phrases(profile, form);
             case "phrase-delete", "phrase-reuse" -> phraseAction(action, profile, form);
             case "feedback" -> feedback(profile, form);
+            case "v17-state", "v17-save", "v17-recent", "v17-word-save", "v17-word-delete" ->
+                    v17.handle(action, profile.getProfileId(), form);
+            case "v17-settings" -> {
+                String state = v17.handle(action, profile.getProfileId(), form);
+                if (form.has("ai")) invalidatePending(profile.getProfileId());
+                yield state;
+            }
             case "v1-profile" -> v1.profile(profile.getProfileId(), form);
             case "v1-reject" -> v1Decision(profile, form, session);
             case "v1-undo" -> v1.undo(partner(profile, form), BrowserV1.token(form, "receipt"));
@@ -305,8 +330,12 @@ final class BrowserApp {
     private String setConsent(CommunicationProfile profile, boolean enabled)
             throws IOException, InvalidInputException, StorageFullException {
         owner(profile); // Browser sessions are issued to communicator accounts only.
-        saveProfile(profile, profile.getDisplayName(), enabled);
-        if (profile.isAiSharingEnabled() != enabled) invalidatePending(profile.getProfileId());
+        if (v17ModeSettings(profile) != null) {
+            v17.handle("v17-settings", profile.getProfileId(), new BrowserForm("ai=" + enabled));
+        } else {
+            saveProfile(profile, profile.getDisplayName(), enabled);
+        }
+        invalidatePending(profile.getProfileId());
         return userReply(profile.getProfileId());
     }
 
@@ -597,7 +626,7 @@ final class BrowserApp {
             // V1 Match uses the communicator's words independently of interface localization.
             String fallbackLanguage = useV1 ? "" : account(session.profile)[6];
             Language language = BrowserHybridResponse.language(form.get("language"), fallbackLanguage, keywords);
-            boolean share = profile.isAiSharingEnabled()
+            boolean share = sharing(profile)
                     && (!useV1 || (provider != LOCAL_ONLY && form.checked("online")));
             boolean checkOffer = useV1 && !share && provider != LOCAL_ONLY && form.checked("offerOnline");
             String modelKeywords = useV1 ? v1.foodInput(keywords) : keywords;
@@ -691,7 +720,7 @@ final class BrowserApp {
         Session session = request.session();
         if (session != findSession(session.token) || session.revision != request.turn().revision()) return false;
         try {
-            return files.getProfile(session.profile).isAiSharingEnabled()
+            return sharing(files.getProfile(session.profile))
                     && request.partner() == files.getPartner(session.profile, request.partner().getPartnerId());
         } catch (InvalidInputException e) {
             return false;
@@ -967,7 +996,7 @@ final class BrowserApp {
         user.append("\"email\":").append(quote(account[3])).append(",\"name\":").append(quote(profile.getDisplayName()))
                 .append(",\"style\":").append(quote(profile.getLanguageStyle()))
                 .append(",\"tone\":").append(quote(profile.getPreferredTone()))
-                .append(",\"aiSharing\":").append(profile.isAiSharingEnabled());
+                .append(",\"aiSharing\":").append(sharing(profile));
         if (hybrid != null) user.append(",\"hybridPreview\":true");
         user.append(",\"gender\":").append(quote(account[5])).append(",\"language\":").append(quote(account[6]))
                 .append(",\"theme\":").append(quote(account[7])).append(",\"fontSize\":").append(quote(account[8]))
