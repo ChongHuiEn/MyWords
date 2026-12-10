@@ -10,10 +10,12 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import mywords.exception.InvalidInputException;
 import mywords.exception.StorageFullException;
@@ -287,27 +289,104 @@ public class FileManager
     // ===================== Step 3: 写档 =====================
     private void writeDataFile(String fileName, String type, String[] lines) throws IOException
     {
-        File folder = new File(dataFolder);
-        if (!folder.exists() && !folder.mkdirs()) //资料夹不存在就建;建不了就报错
-        {
-            throw new IOException("Cannot create data folder: " + folder.getAbsolutePath());
+        Path folder = Files.createDirectories(Path.of(dataFolder));
+        Path target = folder.resolve(fileName);
+        checkWritableTarget(target);
+        Path temp = Files.createTempFile(folder, "mywords-stage-", ".tmp");
+        try {
+            writeText(temp, type, lines);
+            replaceFile(temp, target);
+        } finally {
+            deleteTemporary(temp);
         }
-        File target = new File(folder, fileName);
-        File temp = new File(folder, fileName + ".tmp"); //先写到临时档
-        try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(temp), StandardCharsets.UTF_8)))
+    }
+
+    private static void checkWritableTarget(Path path) throws IOException
+    {
+        if (Files.exists(path, LinkOption.NOFOLLOW_LINKS) && !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
+            throw new IOException("Expected a regular data file: " + path.getFileName());
+    }
+
+    private static void writeText(Path path, String type, String[] lines) throws IOException
+    {
+        try (BufferedWriter writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8))
         {
-            writer.write("#MyWords|1|" + type); //第一行: 标头
+            writer.write("#MyWords|1|" + type);
             writer.newLine();
-            for (int i = 0; i < lines.length; i++)
+            for (String line : lines)
             {
-                writer.write(lines[i]);
+                writer.write(line);
                 writer.newLine();
             }
-        } //离开 try 自动 close (= 真正写进硬盘)
-        Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING); //写成功才把临时档换成正式档;中途失败原本的档案还在
+        }
     }
+
+    private static void replaceFile(Path source, Path target) throws IOException
+    {
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static void deleteTemporary(Path path)
+    {
+        if (path == null) return;
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            // A cleanup failure must not turn a successful replacement into a failed save.
+            System.err.println("MyWords could not remove a temporary data file.");
+        }
+    }
+
+    /** Stage and back up every core file before replacing the first one. */
+    private void writeCoreFiles(String[][] data) throws IOException
+    {
+        String[] names = {USERS_FILE, PROFILES_FILE, PARTNERS_FILE, PHRASES_FILE, FEEDBACK_FILE};
+        String[] types = {"USERS", "PROFILES", "PARTNERS", "PHRASES", "FEEDBACK"};
+        Path folder = Files.createDirectories(Path.of(dataFolder));
+        Path[] targets = new Path[names.length];
+        Path[] pending = new Path[names.length];
+        Path[] previous = new Path[names.length];
+        int published = 0;
+        boolean keepBackups = false;
+        try {
+            for (int i = 0; i < names.length; i++) {
+                targets[i] = folder.resolve(names[i]);
+                checkWritableTarget(targets[i]);
+                pending[i] = Files.createTempFile(folder, names[i] + "-", ".stage");
+                writeText(pending[i], types[i], data[i]);
+                if (Files.exists(targets[i])) {
+                    previous[i] = Files.createTempFile(folder, names[i] + "-", ".backup");
+                    Files.copy(targets[i], previous[i], StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+            while (published < names.length) {
+                replaceFile(pending[published], targets[published]);
+                published++;
+            }
+        } catch (IOException failure) {
+            for (int i = published - 1; i >= 0; i--) {
+                try {
+                    if (previous[i] == null) Files.deleteIfExists(targets[i]);
+                    else replaceFile(previous[i], targets[i]);
+                } catch (IOException rollback) {
+                    failure.addSuppressed(rollback);
+                    keepBackups = true;
+                }
+            }
+            throw failure;
+        } finally {
+            for (Path path : pending) deleteTemporary(path);
+            if (!keepBackups) for (Path path : previous) deleteTemporary(path);
+        }
+    }
+
     public synchronized void saveAll() throws IOException
     {
+        String[][] data = new String[5][];
         String[] lines = new String[userCount];
         for (int i = 0; i < userCount; i++)
         {
@@ -318,36 +397,36 @@ public class FileManager
             }
             lines[i] = RecordCodec.join(new String[] {users[i].getUserId(), users[i].getTypeCode(), users[i].getDisplayName(), users[i].getProfileId(), String.valueOf(authorized)});
         }
-        writeDataFile(USERS_FILE, "USERS", lines);
+        data[0] = lines;
         lines = new String[profileCount];
         for (int i = 0; i < profileCount; i++)
         {
             CommunicationProfile p = profiles[i];
             lines[i] = RecordCodec.join(new String[] {p.getProfileId(), p.getOwnerUserId(), p.getDisplayName(), p.getLanguageStyle(), p.getPreferredTone(), String.valueOf(p.isAiSharingEnabled())});
         }
-        writeDataFile(PROFILES_FILE, "PROFILES", lines);
+        data[1] = lines;
         lines = new String[partnerCount];
         for (int i = 0; i < partnerCount; i++)
         {
             ConversationPartner c = partners[i];
             lines[i] = RecordCodec.join(new String[] {c.getPartnerId(), c.getProfileId(), c.getContextCode(), c.getLabel(), c.getPreferredTone()});
         }
-        writeDataFile(PARTNERS_FILE, "PARTNERS", lines);
+        data[2] = lines;
         lines = new String[phraseCount];
         for (int i = 0; i < phraseCount; i++)
         {
             Phrase p = phrases[i];
             lines[i] = RecordCodec.join(new String[] {p.getPhraseId(), p.getProfileId(), p.getPartnerId(), p.getContextCode(), p.getKeywords(), p.getConfirmedText(), String.valueOf(p.isAllowAIReuse()), String.valueOf(p.getCreatedAt())});
         }
-        writeDataFile(PHRASES_FILE, "PHRASES", lines);
+        data[3] = lines;
         lines = new String[feedbackCount];
         for (int i = 0; i < feedbackCount; i++)
         {
             Feedback f = feedbacks[i];
             lines[i] = RecordCodec.join(new String[] {f.getFeedbackId(), f.getProfileId(), f.getPartnerId(), f.getContextCode(), f.getKeywords(), f.getCandidateText(), f.getDecisionCode(), f.getReasonCode(), f.getConfirmedText(), String.valueOf(f.isAllowAIReuse()), String.valueOf(f.getCreatedAt())});
         }
-        writeDataFile(FEEDBACK_FILE, "FEEDBACK", lines);
-        // 注意: 5 个档案是一个一个写的,中途失败可能只有部分更新 (还不是 multi-file atomic)
+        data[4] = lines;
+        writeCoreFiles(data);
     }
     // ===================== Rollback: 写档失败 -> 内存资料换回改之前的样子 =====================
     private void backup()
@@ -381,7 +460,7 @@ public class FileManager
         catch (IOException e) //写档失败
         {
             restore(); //内存换回改之前的样子,画面就不会显示"假的"已保存资料
-            throw new IOException("Could not save to " + dataFolder + ". Nothing was changed. (" + e.getMessage() + ")", e);
+            throw new IOException("Could not save to " + dataFolder + ". Check storage before retrying.", e);
         }
     }
     // ===================== 小工具 =====================
