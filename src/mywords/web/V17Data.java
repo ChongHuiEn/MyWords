@@ -12,6 +12,7 @@ final class V17Data {
     private static final String WORD = "V17_WORD";
     private static final String SAVED = "V17_SAVED";
     private static final String RECENT = "V17_RECENT";
+    private static final String REVISION = "(0|[A-Za-z0-9_-]{32})";
     private static final int MAX_WORDS = 50;
     private static final int MAX_SAVED = 30;
     private static final int MAX_RECENT = 5;
@@ -32,9 +33,19 @@ final class V17Data {
 
     static void validateStored(String[] row) throws InvalidInputException {
         if (SETTINGS.equals(row[0]) && (!row[8].matches("[01]{4}")
-                || !row[9].matches("(en|ms|zh):(regular|large|largest)"))) {
+                || !row[9].matches("(en|ms|zh):(regular|large|largest)(:" + REVISION + ":" + REVISION + ")?"))) {
             throw new InvalidInputException("Check the V17 settings record in browser.txt.");
         }
+    }
+
+    private static String[] layout(String[] row) {
+        String[] parts = row == null ? new String[]{"en", "regular"} : row[9].split(":", -1);
+        // Existing settings records contain just the locale and text size.
+        return parts.length == 4 ? parts : new String[]{parts[0], parts[1], "0", "0"};
+    }
+
+    static final class ConsentChanged extends InvalidInputException {
+        ConsentChanged() { super("Consent changed. Review the setting and try again."); }
     }
 
     private static String emergencyText(String name, String locale) {
@@ -76,18 +87,43 @@ final class V17Data {
         if (form.has("color")) row[7] = option(form, "color", "#1E1A17", "#5A3A22", "#A7A7A7", "#8C2F39", "#2D6E7E");
         if ("tudung".equals(row[6])) row[4] = "f";
         char[] flags = row[8].toCharArray();
-        String[] keys = {"ai", "voice", "glasses", "intro"};
-        for (int i = 0; i < keys.length; i++) {
-            if (form.has(keys[i])) flags[i] = option(form, keys[i], "true", "false").equals("true") ? '1' : '0';
+        String[] layout = layout(row);
+        String[] scopes = {"ai", "voice"};
+        for (int i = 0; i < scopes.length; i++) {
+            String scope = scopes[i];
+            if (form.has(scope)) setConsent(flags, layout, i, option(form, scope, "true", "false").equals("true"),
+                    form.get(scope + "Revision"));
         }
+        if (form.has("glasses")) flags[2] = option(form, "glasses", "true", "false").equals("true") ? '1' : '0';
+        if (form.has("intro")) flags[3] = option(form, "intro", "true", "false").equals("true") ? '1' : '0';
         if (flags[3] == '1' && (row[3].isEmpty() || row[4].isEmpty())) {
             throw new InvalidInputException("Enter your name and choose your avatar first.");
         }
+        if (form.has("locale")) layout[0] = option(form, "locale", "en", "ms", "zh");
+        if (form.has("size")) layout[1] = option(form, "size", "regular", "large", "largest");
+        storeSettings(row, flags, layout);
+    }
+
+    void saveAiConsent(String[] row, boolean enabled, String revision)
+            throws IOException, InvalidInputException, StorageFullException {
+        char[] flags = row[8].toCharArray();
+        String[] layout = layout(row);
+        setConsent(flags, layout, 0, enabled, revision);
+        storeSettings(row, flags, layout);
+    }
+
+    private static void setConsent(char[] flags, String[] layout, int scope, boolean enabled, String revision)
+            throws ConsentChanged {
+        int revisionIndex = scope + 2;
+        if (!layout[revisionIndex].equals(revision)) throw new ConsentChanged();
+        flags[scope] = enabled ? '1' : '0';
+        // A withdrawal invalidates every grant based on the prior revision, even if already off.
+        if (!enabled) layout[revisionIndex] = BrowserRecords.token();
+    }
+
+    private void storeSettings(String[] row, char[] flags, String[] layout) throws IOException, StorageFullException {
         row[8] = new String(flags);
-        String[] layout = row[9].split(":", -1);
-        String language = form.has("locale") ? option(form, "locale", "en", "ms", "zh") : layout[0];
-        String size = form.has("size") ? option(form, "size", "regular", "large", "largest") : layout[1];
-        row[9] = language + ":" + size;
+        row[9] = String.join(":", layout);
         records.put(row);
     }
 
@@ -168,12 +204,13 @@ final class V17Data {
     String state(String id, String consentScope) {
         StringBuilder json = new StringBuilder("{");
         if (!consentScope.isEmpty()) json.append("\"consentScope\":").append(quote(consentScope)).append(',');
-        json.append("\"settings\":");
         String[] row = settings(id);
+        String[] layout = layout(row);
+        json.append("\"aiRevision\":").append(quote(layout[2]))
+                .append(",\"voiceRevision\":").append(quote(layout[3])).append(",\"settings\":");
         if (row == null) {
             json.append("null");
         } else {
-            String[] layout = row[9].split(":", -1);
             json.append("{\"name\":").append(quote(row[3])).append(",\"gender\":").append(quote(row[4]))
                 .append(",\"look\":{\"skin\":").append(quote(row[5])).append(",\"hair\":").append(quote(row[6]))
                 .append(",\"color\":").append(quote(row[7])).append(",\"glasses\":").append(row[8].charAt(2) == '1')

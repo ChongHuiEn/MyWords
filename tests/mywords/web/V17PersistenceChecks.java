@@ -34,9 +34,10 @@ public final class V17PersistenceChecks {
     }
 
     private void write(String token) throws Exception {
-        call(token, "v17-settings", "name=Fictional+Mei&gender=f&hair=tudung&glasses=false&locale=zh&size=largest&intro=true&ai=true&voice=true");
+        call(token, "v17-settings", "name=Fictional+Mei&gender=f&hair=tudung&glasses=false&locale=zh&size=largest"
+                + "&intro=true&ai=true&voice=true&aiRevision=0&voiceRevision=0");
         expect(app.allowsTranscription(token) && app.allowsVoice(token), "Saved consent was not applied.");
-        call(token, "v17-settings", "ai=false&voice=false");
+        call(token, "v17-settings", "ai=false&voice=false&aiRevision=0&voiceRevision=0");
         expect(!app.allowsTranscription(token) && !app.allowsVoice(token), "Withdrawal did not take effect.");
         call(token, "v17-save", "text=" + encode("请给我 kopi O | kurang manis."));
         call(token, "v17-save", "text=" + encode("请给我 kopi O | kurang manis."));
