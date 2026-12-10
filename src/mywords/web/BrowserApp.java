@@ -170,6 +170,12 @@ final class BrowserApp {
         return settings == null || V17Data.voiceAllowed(settings);
     }
 
+    synchronized String voicePreference(String token) {
+        Session session = findSession(token);
+        String[] settings = session == null ? null : v17.settings(session.profile);
+        return settings == null ? "" : "f".equals(settings[4]) ? "female" : "male";
+    }
+
     private boolean sharing(CommunicationProfile profile) {
         return V17Data.aiAllowed(v17ModeSettings(profile), profile.isAiSharingEnabled());
     }

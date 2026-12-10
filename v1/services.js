@@ -574,6 +574,7 @@
       resumeDemo: () => { demoPaused = false; } },
     speech: { record, speechLanguage, supported: recordingSupported },
     localAudio: { feedback, stopFeedback, chime, stopChime, speak, stopSpeech },
+    // Compatibility exports for previous V1 clients and tests. V17 does not use them.
     localData: { preferences, write, demoPaused: () => read(demoPausedKey, false) === true,
       setDemoPaused: paused => write(demoPausedKey, paused), demoPausedStorageKey: keyPrefix + demoPausedKey,
       aiConsent: () => savedConsent(aiConsentKey), saveAiConsent: decision => write(aiConsentKey, Number(decision)),

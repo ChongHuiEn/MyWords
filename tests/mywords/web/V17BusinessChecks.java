@@ -1,5 +1,7 @@
 package mywords.web;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import mywords.app.DemoData;
 import mywords.exception.InvalidInputException;
@@ -46,6 +48,15 @@ public final class V17BusinessChecks {
         }
         review.begin(partner, "different", false, true, "", "", choices);
         expect(!review.dismissed("Option A!"), "Different input inherited a prior dismissal.");
+        BrowserTts voice = new BrowserTts((text, language, model) -> {
+            expect(model.equals("voice_4"), "Server did not use saved voice selection.");
+            return new byte[]{1};
+        });
+        byte[] speechForm = "text=Fictional+test&language=en&voicePreference=male".getBytes(StandardCharsets.UTF_8);
+        expect(voice.synthesize("application/x-www-form-urlencoded", new ByteArrayInputStream(speechForm),
+                "female", () -> true).status() == 200, "Stub voice did not work.");
+        expect(voice.synthesize("application/x-www-form-urlencoded", new ByteArrayInputStream(speechForm),
+                "female", () -> false).status() == 403, "Voice provider would receive withdrawn data.");
         System.out.println("V17 rules passed.");
     }
 

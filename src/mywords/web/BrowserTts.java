@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.Semaphore;
+import java.util.function.BooleanSupplier;
 import mywords.exception.AIServiceException;
 import mywords.exception.InvalidInputException;
 
@@ -31,6 +32,10 @@ final class BrowserTts {
     }
 
     Reply synthesize(String type, InputStream stream) throws IOException {
+        return synthesize(type, stream, "", () -> true);
+    }
+
+    Reply synthesize(String type, InputStream stream, String savedPreference, BooleanSupplier allowed) throws IOException {
         if (!available()) return error(503, "Online speech is unavailable.");
         if (type == null || !"application/x-www-form-urlencoded".equals(
                 type.split(";", 2)[0].strip().toLowerCase(Locale.ROOT))) {
@@ -55,11 +60,13 @@ final class BrowserTts {
         if (!preference.isEmpty() && !preference.matches("male|female")) {
             return error(400, "Unsupported voice preference.");
         }
-        String voice = "female".equals(preference) ? FEMALE_VOICE : MALE_VOICE;
+        String voice = "female".equals(savedPreference.isEmpty() ? preference : savedPreference)
+                ? FEMALE_VOICE : MALE_VOICE;
         if (!slots.tryAcquire()) return error(429, "Online speech is busy.");
         try {
+            if (!allowed.getAsBoolean()) return error(403, "Online speech permission is required.");
             byte[] audio = provider.speak(text, language, voice);
-            return new Reply(200, audio, "");
+            return allowed.getAsBoolean() ? new Reply(200, audio, "") : error(403, "Online speech permission is required.");
         } catch (AIServiceException e) {
             // The message names the cause (for example a rejected key) and never contains the key itself.
             System.err.println("ILMU voice failed, using the device voice instead: " + e.getMessage());
