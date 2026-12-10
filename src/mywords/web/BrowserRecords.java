@@ -93,13 +93,21 @@ final class BrowserRecords {
     }
 
     void put(String... values) throws IOException, StorageFullException {
-        int index = index(values[0], values[1], values[2]);
-        if (index < 0 && count == MAX_RECORDS) {
-            throw new StorageFullException("Browser settings storage is full.");
-        }
-        int nextCount = count + (index < 0 ? 1 : 0);
+        putTogether(row(values));
+    }
+
+    /** A contact and its initial main target are published in one text-file replacement. */
+    void putTogether(String[]... updates) throws IOException, StorageFullException {
         String[][] next = records.clone();
-        next[index < 0 ? count : index] = row(values);
+        int nextCount = count;
+        for (String[] update : updates) {
+            int index = index(update[0], update[1], update[2]);
+            if (index < 0) {
+                if (nextCount == MAX_RECORDS) throw new StorageFullException("Browser settings storage is full.");
+                index = nextCount++;
+            }
+            next[index] = update;
+        }
         files.saveBrowserRecords(java.util.Arrays.copyOf(next, nextCount));
         records = next;
         count = nextCount;

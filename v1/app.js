@@ -121,7 +121,7 @@ T.zh.homeHi=n=>`${n}，你好！你想说什么？`;
 /* ---------- wording for the live app (real backend, honest about what happens) ---------- */
 Object.assign(T.en,{
  wordsSub:"Names and words only you use. They show up as quick words when you type.",
- consent:"I agree that MyWords can save my name and my emergency contacts on this demo, send the words I type to ILMU and Talk audio to Google Gemini, and play sentences with an online voice. Sentences I save in this browser stay on this device and are not sent as AI examples. Student demo: use made-up names only. All data is deleted at the end of December 2026.",
+ consent:"I agree that MyWords can save my name and my emergency contacts on this demo, send the words I type to ILMU and Talk audio to Google Gemini, and play sentences with an online voice. My saved and recent sentences, words, avatar and settings are stored by MyWords. Saved records are kept out of AI examples. If Gemini is unavailable, Cakap/Talk may use the browser’s speech service. Student demo: use fictional details only.",
  emSub:"Emergency counts down 3 seconds, then opens your phone to call your main contact. MyWords shows and can say out loud what you need. Up to 5 people.",
  i3p:"The red Emergency button calls the person you trust most.",
  privacy:"Student demo. Use made-up names only. All data is deleted at the end of December 2026.",
@@ -141,7 +141,7 @@ Object.assign(T.en,{
  contactSaved:"Contact saved",noTranslate:"I can only change the language of ready sentences right now.",aiDownNote:"AI suggestions are not available right now. These are ready and saved sentences.",contactRemoved:"Contact removed"});
 Object.assign(T.ms,{
  wordsSub:"Nama dan perkataan yang hanya anda guna. Ia muncul sebagai perkataan pantas bila anda menaip.",
- consent:"Saya bersetuju MyWords menyimpan nama dan orang untuk kecemasan saya dalam demo ini, menghantar perkataan yang saya taip ke ILMU dan audio Cakap ke Google Gemini, serta membaca ayat dengan suara dalam talian. Ayat yang saya simpan dalam pelayar ini kekal pada peranti ini dan tidak dihantar sebagai contoh AI. Demo pelajar: guna nama rekaan sahaja. Semua data dipadam pada akhir Disember 2026.",
+ consent:"Saya bersetuju MyWords menyimpan nama dan orang untuk kecemasan saya dalam demo ini, menghantar perkataan yang saya taip ke ILMU dan audio Cakap ke Google Gemini, serta membaca ayat dengan suara dalam talian. MyWords menyimpan ayat tersimpan dan terkini, perkataan, avatar dan tetapan saya. Rekod tersimpan tidak dihantar sebagai contoh AI. Jika Gemini tidak tersedia, Cakap mungkin menggunakan perkhidmatan suara pelayar. Demo pelajar: guna maklumat rekaan sahaja.",
  emSub:"Kecemasan mengira 3 saat, kemudian membuka telefon untuk memanggil orang utama anda. MyWords menunjukkan dan boleh menyebut apa yang anda perlukan. Sehingga 5 orang.",
  i3p:"Butang merah Kecemasan menelefon orang yang paling anda percaya.",
  aiOn:"Hidup. Perkataan yang anda taip dihantar ke ILMU untuk membuat ayat; audio Cakap dihantar ke Google Gemini. Ayat yang disimpan dalam pelayar ini kekal di sini dan tidak dihantar sebagai contoh AI.",aiOff:"Mati. Hanya ayat simpanan dan ayat sedia digunakan. Cakap dimatikan.",
@@ -160,7 +160,7 @@ Object.assign(T.ms,{
  contactSaved:"Orang disimpan",noTranslate:"Buat masa ini saya hanya boleh tukar bahasa ayat sedia.",aiDownNote:"Cadangan AI tiada buat masa ini. Ini ayat sedia dan ayat simpanan.",contactRemoved:"Orang dipadam"});
 Object.assign(T.zh,{
  wordsSub:"只有你会用的名字和说法。打字时会变成快捷词，按一下就能加进去。",
- consent:"我同意 MyWords 在这个演示里保存我的名字和紧急联系人；把我输入的字传给 ILMU、把「说话」录音传给 Google Gemini 来组成句子；并用在线声音念出句子。我保存在这个浏览器里的句子留在本机，不会作为 AI 示例发送。学生演示版：请只用虚构的名字。所有资料会在 2026 年 12 月底删除。",
+ consent:"我同意 MyWords 在这个演示里保存我的名字和紧急联系人；把我输入的字传给 ILMU、把「说话」录音传给 Google Gemini 来组成句子；并用在线声音念出句子。MyWords 会保存我的收藏、最近说过的句子、词汇、头像及设置。保存的记录不会作为 AI 示例发送。若 Gemini 无法使用，说话功能可能改用浏览器语音服务。学生演示版，请只使用虚构资料。",
  emSub:"按「紧急求助」倒数 3 秒后，会打开手机拨号给主要联系人。MyWords 会显示并可以大声说出你需要帮忙。最多 5 位。",
  i3p:"红色的「紧急求助」按钮会打给你最信任的人。",
  aiOn:"开着。你输入的字会传给 ILMU 组成句子；「说话」录音会传给 Google Gemini。保存在这个浏览器里的句子留在本机，不会作为 AI 示例发送。",aiOff:"关着。只用存好的句子和现成句子，「说话」暂停。",
@@ -197,6 +197,7 @@ let lang = "en", voice = "m", size = "regular";
 let me = {}, aiConsent = null, ttsConsent = null;
 let savedExtra = [], recentSaid = [], dict = [], chips = [];
 let contacts = [];
+let callPlan = { contacts: [], countdown: 3, atCapacity: false };
 let sessionPartner = "";
 let dataJob = Promise.resolve();
 let paused = false;
@@ -610,13 +611,10 @@ async function speakIn(to) {
 async function loadContacts() {
   try {
     const s = await backend.session(); sessionPartner = s.partner;
-    const { user } = await backend.post("session");
-    const all = [];
-    for (const [category, people] of Object.entries(user?.members || {})) {
-      for (const p of people) if (p.phone) all.push({ id: p.id, name: p.name, role: p.role && p.role !== category && p.role !== "Emergency contact" ? p.role : "", phone: p.phone, category });
-    }
-    all.sort((a, b) => (b.id === user.callTarget) - (a.id === user.callTarget));
-    contacts = all.slice(0, 5);
+    const plan = await backend.post("v17-contacts");
+    if (paused) return;
+    callPlan = plan;
+    contacts = plan.contacts;
   } catch { /* server not reachable: keep what we had */ }
   paint();
 }
@@ -632,7 +630,7 @@ function renderContacts() {
   $("othersH").hidden = contacts.length < 2;
   $("otherContacts").innerHTML = contacts.slice(1).map((c, i) => `<div class="contact"><span class="pic">${initial(c.name)}</span><div><b>${esc(c.name)}</b> <small>${esc(c.role)}</small><br><small>${esc(c.phone)}</small>
       <div class="acts"><button data-main="${c.id}">${t("makeMain")}</button><a href="${tel(c)}">${t("callShort")}</a><button data-remove="${c.id}">${t("remove")}</button></div></div></div>`).join("")
-    + `<button class="add" id="addContact" ${contacts.length >= 5 ? "disabled" : ""}>${contacts.length >= 5 ? t("full") : "+ " + t("addContact")(contacts.length)}</button>`;
+    + `<button class="add" id="addContact" ${callPlan.atCapacity ? "disabled" : ""}>${callPlan.atCapacity ? t("full") : "+ " + t("addContact")(contacts.length)}</button>`;
 }
 async function contactAction(action, fields, okMsg) {
   try { await backend.session(); await backend.post(action, fields); if (okMsg) toast(okMsg); }
@@ -641,19 +639,21 @@ async function contactAction(action, fields, okMsg) {
 }
 
 /* ---------- Emergency call: 3-second countdown, then the phone dials ---------- */
-let callIdx = 0, callT = [], siren = null;
+let activeCallPlan, callT = [], siren = null;
 function stopCallTimers() { callT.forEach(clearTimeout); callT = []; playback.stop(); }
 function closeCall() { stopCallTimers(); stopSiren(); $("calling").classList.remove("on"); }
-function callPerson(i, now) {
-  if (!contacts.length && i !== "999") { toast(t("noContacts")); show("sos", true); return; }
-  stopCallTimers(); callIdx = i;
-  const c = i === "999" ? { name: "999", phone: "999" } : contacts[i];
-  $("callingFace").textContent = i === "999" ? "🚑" : (c.name[0] || "?").toUpperCase();
+function callPerson(id, now) {
+  if (!now) activeCallPlan = callPlan;
+  const c = id === "999" ? activeCallPlan.emergency : activeCallPlan.contacts.find(person => person.id === id);
+  if (!c) { toast(t("noContacts")); show("sos", true); return; }
+  stopCallTimers();
+  $("callingFace").textContent = id === "999" ? "🚑" : (c.name[0] || "?").toUpperCase();
   $("callingName").textContent = c.name; $("callingNum").textContent = c.phone;
   $("calling").classList.add("on");
   if (now) { connect(c); return; }
-  startSiren(3.2); if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]);
-  $("calling").dataset.state = "count"; let n = 3; $("countNum").textContent = n; $("cancelCall").focus();
+  let n = activeCallPlan.countdown;
+  startSiren(n + 0.2); if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]);
+  $("calling").dataset.state = "count"; $("countNum").textContent = n; $("cancelCall").focus();
   const tick = () => { n--; if (n <= 0) connect(c); else { $("countNum").textContent = n; callT.push(setTimeout(tick, 1000)); } };
   callT.push(setTimeout(tick, 1000));
 }
@@ -661,17 +661,17 @@ function connect(c) {
   stopSiren();
   $("calling").dataset.state = "call";
   $("emMsg").textContent = emText();
-  const sms = callIdx !== "999";
-  $("smsLink").hidden = !sms;
-  if (sms) $("smsLink").href = "sms:" + c.phone.replace(/[^0-9+]/g, "") + "?body=" + encodeURIComponent(emText());
-  $("callOthers").innerHTML = contacts.map((o, j) => j === callIdx ? "" : `<button data-switch="${j}">${esc(o.name)}</button>`).join("")
-    + (callIdx === "999" ? "" : `<button data-switch="999">🚑 999</button>`);
-  const nx = typeof callIdx === "number" && callIdx + 1 < contacts.length ? callIdx + 1 : null;
-  $("callNext").hidden = nx === null;
-  if (nx !== null) { $("callNext").textContent = t("noAnswer")(contacts[nx].name); $("callNext").onclick = () => callPerson(nx, true); }
+  $("smsLink").hidden = !c.sms;
+  if (c.sms) $("smsLink").href = "sms:" + c.phone.replace(/[^0-9+]/g, "") + "?body=" + encodeURIComponent(emText());
+  $("callOthers").innerHTML = activeCallPlan.contacts.filter(person => person.id !== c.id)
+    .map(person => `<button data-switch="${esc(person.id)}">${esc(person.name)}</button>`).join("")
+    + (c.sms && activeCallPlan.emergency ? '<button data-switch="999">🚑 999</button>' : "");
+  const next = activeCallPlan.contacts.find(person => person.id === c.next);
+  $("callNext").hidden = !next;
+  if (next) { $("callNext").textContent = t("noAnswer")(next.name); $("callNext").onclick = () => callPerson(next.id, true); }
   $("hang").focus();
-  // the phone's own dialer makes the call; a link click keeps this page open behind it
-  const dial = document.createElement("a"); dial.href = "tel:" + c.phone.replace(/[^0-9+]/g, ""); dial.click();
+  const dial = document.createElement("a");
+  dial.href = tel(c); dial.click();
 }
 function sayEmergency() {
   playback.stop();
@@ -749,7 +749,7 @@ $("wrong").onclick = async () => {
   } catch (e) { errorNotice(e); }
 };
 $("finish").onclick = () => { saying = null; $("bubble").textContent = ""; goTab(tab); };
-$("homeSos").onclick = () => callPerson(0);
+$("homeSos").onclick = () => callPerson(contacts[0]?.id);
 $("hang").onclick = $("cancelCall").onclick = () => closeCall();
 $("sayAloud").onclick = sayEmergency;
 $("loud").onclick = () => { playback.stop(); startSiren(5); toast(t("chimed")); };
@@ -783,10 +783,9 @@ $("contactForm").addEventListener("submit", async e => {
   const f = e.target, err = $("contactErr"); err.hidden = true;
   const btn = f.querySelector("[type=submit]"); btn.disabled = true;
   try {
-    const reply = await (async () => { await backend.session(); return backend.post("partner-add", {
+    await backend.post("partner-add", {
       name: f.elements.name.value.trim(), role: f.elements.role.value.trim() || "Emergency contact",
-      phone: f.elements.phone.value.trim(), category: "Family", callPhrase: "", tone: "" }); })();
-    if (!contacts.length && reply.partnerId) await backend.post("call-target", { partner: reply.partnerId });
+      phone: f.elements.phone.value.trim(), category: "Family", callPhrase: "", tone: "" });
     f.reset(); f.hidden = true; toast(t("contactSaved"));
   } catch (ex) { err.textContent = ex.serverMessage || t("serverUnavailable"); err.hidden = false; }
   finally { btn.disabled = false; loadContacts(); }
@@ -816,7 +815,7 @@ document.addEventListener("click", async e => {
   }
   const s = e.target.closest("[data-say]"); if (s) { say(s.dataset.say, s.dataset.fixed ? lang : s.dataset.lang, !!s.dataset.fixed); return; }
   const tb = e.target.closest("[data-tab]"); if (tb) { goTab(tb.dataset.tab); return; }
-  const sw = e.target.closest("[data-switch]"); if (sw) { callPerson(sw.dataset.switch === "999" ? "999" : +sw.dataset.switch, true); return; }
+  const sw = e.target.closest("[data-switch]"); if (sw) { callPerson(sw.dataset.switch, true); return; }
   const mk = e.target.closest("[data-main]");
   if (mk) { const c = contacts.find(x => x.id === mk.dataset.main); contactAction("call-target", { partner: mk.dataset.main }, t("mainTag") + ": " + (c?.name || "")).catch(() => {}); return; }
   const rm = e.target.closest("[data-remove]");
@@ -863,7 +862,7 @@ async function logout() {
   paused = true;
   me.introDone = false;
   $("pConsent").checked = false;
-  contacts = []; result = null; lastWords = ""; savedExtra = []; recentSaid = []; dict = []; chips = [];
+  contacts = []; callPlan = { contacts, countdown: 3, atCapacity: false }; result = null; lastWords = ""; savedExtra = []; recentSaid = []; dict = []; chips = [];
   goTab("home"); hist = ["home"]; hpos = 0; updateNav();
   openMeet(0);
 }
