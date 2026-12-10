@@ -32,6 +32,7 @@ public class FileManager
     // public 方法都是 synchronized: 画面 thread 在存档时,背景 thread (AI 请求) 不会同时读到改了一半的数组
     // Step 1: 数组的 find / get / save / delete. Step 2: RecordCodec. Step 3: 读写 .txt
     public static final int MAX_USERS = 100; //容量是提议值,全组同意后再定
+    public static final int MAX_BROWSER_RECORDS = 2500;
     public static final int MAX_PROFILES = 20;
     public static final int MAX_PARTNERS = 200;
     public static final int MAX_PHRASES = 1000;
@@ -846,7 +847,7 @@ public class FileManager
     public synchronized String[][] loadBrowserRecords()
             throws IOException, InvalidInputException, StorageFullException
     {
-        String[] lines = readDataLines("browser.txt", "BROWSER", 620);
+        String[] lines = readDataLines("browser.txt", "BROWSER", MAX_BROWSER_RECORDS);
         String[][] result = new String[lines.length][];
         for (int i = 0; i < lines.length; i++)
         {

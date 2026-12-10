@@ -353,7 +353,8 @@ public final class BrowserMain implements AutoCloseable {
             error(exchange, 403, "Open MyWords from its local server.");
         } else if (!app.hasSession(cookie(exchange, v1CookieName(exchange)))) {
             error(exchange, 401, "Sign in to MyWords first.");
-        } else if (!"yes".equals(headers.getFirst("X-MyWords-TTS-Consent"))) {
+        } else if (!"yes".equals(headers.getFirst("X-MyWords-TTS-Consent"))
+                || !app.allowsVoice(cookie(exchange, v1CookieName(exchange)))) {
             error(exchange, 403, "Online speech permission is required.");
         } else {
             var reply = tts.synthesize(headers.getFirst("Content-Type"), exchange.getRequestBody());

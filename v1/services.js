@@ -61,7 +61,7 @@
     return null;
   }
 
-  let demoPaused = read(demoPausedKey, false) === true;
+  let demoPaused = false;
   let demoGeneration = 0;
   let logoutPending = demoPaused;
   let logoutJob;
@@ -161,6 +161,7 @@
   function requestLogout() {
     logoutJob ||= Promise.resolve(sessionJob).catch(() => {}).then(() => post('logout'))
       .then(() => { logoutPending = false; })
+      .catch(error => { demoPaused = false; logoutPending = false; throw error; })
       .finally(() => { logoutJob = undefined; });
     return logoutJob;
   }
@@ -189,7 +190,7 @@
 
   async function suggest(keywords, settings, sharing, turn, signal) {
     let online = sharing === 'allowed' && navigator.onLine;
-    const { partner } = await (online ? consent(true, signal).catch(() => {
+    const { partner } = await (online && !settings.managed ? consent(true, signal).catch(() => {
       online = false;
       return session();
     }) : session());

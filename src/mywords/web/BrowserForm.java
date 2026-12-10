@@ -30,6 +30,11 @@ final class BrowserForm {
         return "";
     }
 
+    boolean has(String name) {
+        for (String[] field : fields) if (field[0].equals(name)) return true;
+        return false;
+    }
+
     boolean checked(String name) {
         return "true".equals(get(name));
     }

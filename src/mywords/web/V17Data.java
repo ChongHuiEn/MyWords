@@ -1,0 +1,169 @@
+package mywords.web;
+
+import java.io.IOException;
+import java.util.Arrays;
+import mywords.exception.InvalidInputException;
+import mywords.exception.StorageFullException;
+import static mywords.web.BrowserForm.quote;
+
+/** V17's profile-wide data. These records are never eligible for AI prompt reuse. */
+final class V17Data {
+    private static final String SETTINGS = "V17_SETTINGS";
+    private static final String WORD = "V17_WORD";
+    private static final String SAVED = "V17_SAVED";
+    private static final String RECENT = "V17_RECENT";
+    private static final int MAX_WORDS = 50;
+    private static final int MAX_SAVED = 30;
+    private static final int MAX_RECENT = 5;
+    private final BrowserRecords records;
+
+    V17Data(BrowserRecords records) {
+        this.records = records;
+    }
+
+    String[] settings(String id) {
+        return records.get(SETTINGS, id, id);
+    }
+
+    static boolean aiAllowed(String[] row, boolean legacy) {
+        return row == null ? legacy : row[8].charAt(0) == '1';
+    }
+
+    static boolean voiceAllowed(String[] row) {
+        return row != null && row[8].charAt(1) == '1';
+    }
+
+    String handle(String action, String id, BrowserForm form)
+            throws IOException, InvalidInputException, StorageFullException {
+        switch (action) {
+            case "v17-settings" -> saveSettings(id, form);
+            case "v17-word-save", "v17-word-delete" -> changeWords(action, id, form);
+            case "v17-save" -> sentence(id, SAVED, MAX_SAVED, form, false);
+            case "v17-recent" -> sentence(id, RECENT, MAX_RECENT, form, true);
+            default -> { /* v17-state is a read. */ }
+        }
+        return state(id);
+    }
+
+    private void saveSettings(String id, BrowserForm form)
+            throws IOException, InvalidInputException, StorageFullException {
+        String[] row = settings(id);
+        if (row == null) row = new String[]{SETTINGS, id, id, "", "", "#E9B48E", "bun", "#1E1A17", "0010", "en:regular"};
+        if (form.has("name")) row[3] = form.text("name", 30, true);
+        if (form.has("gender")) row[4] = option(form, "gender", "m", "f");
+        if (form.has("skin")) row[5] = option(form, "skin", "#F7D7BF", "#E9B48E", "#C68863", "#8D5A3B");
+        if (form.has("hair")) row[6] = option(form, "hair", "short", "long", "bun", "tudung", "little");
+        if (form.has("color")) row[7] = option(form, "color", "#1E1A17", "#5A3A22", "#A7A7A7", "#8C2F39", "#2D6E7E");
+        if ("tudung".equals(row[6])) row[4] = "f";
+        char[] flags = row[8].toCharArray();
+        String[] keys = {"ai", "voice", "glasses", "intro"};
+        for (int i = 0; i < keys.length; i++) {
+            if (form.has(keys[i])) flags[i] = option(form, keys[i], "true", "false").equals("true") ? '1' : '0';
+        }
+        if (flags[3] == '1' && (row[3].isEmpty() || row[4].isEmpty())) {
+            throw new InvalidInputException("Enter your name and choose your avatar first.");
+        }
+        row[8] = new String(flags);
+        String[] layout = row[9].split(":", -1);
+        String language = form.has("locale") ? option(form, "locale", "en", "ms", "zh") : layout[0];
+        String size = form.has("size") ? option(form, "size", "regular", "large", "largest") : layout[1];
+        row[9] = language + ":" + size;
+        records.put(row);
+    }
+
+    private static String option(BrowserForm form, String field, String... allowed) throws InvalidInputException {
+        String value = form.get(field);
+        for (String item : allowed) if (item.equals(value)) return value;
+        throw new InvalidInputException("Check " + field + ".");
+    }
+
+    private void sentence(String id, String type, int cap, BrowserForm form, boolean moveToFront)
+            throws IOException, InvalidInputException, StorageFullException {
+        String text = form.text("text", 500, true);
+        String[][] previous = records.list(type, id, cap);
+        String[][] next = new String[cap][];
+        int count = 0;
+        for (String[] row : previous) if (!moveToFront && text.equals(row[3])) return;
+        next[count++] = BrowserRecords.row(type, id, BrowserRecords.token(), text);
+        for (String[] row : previous) {
+            if (count == cap) break;
+            if (!text.equals(row[3])) next[count++] = row;
+        }
+        records.replace(id, type, Arrays.copyOf(next, count));
+    }
+
+    private String[][] words(String id) {
+        String[][] rows = records.list(WORD, id, MAX_WORDS + 1);
+        if (rows.length == 0) {
+            return new String[][]{
+                BrowserRecords.row(WORD, id, "starter-1", "Boboi", "my youngest son"),
+                BrowserRecords.row(WORD, id, "starter-2", "kopi O", "black coffee with sugar"),
+                BrowserRecords.row(WORD, id, "starter-3", "Ah Ma", "my grandmother")
+            };
+        }
+        // An empty marker distinguishes intentionally deleting all words from a first visit.
+        return rows[0][2].equals("empty") ? new String[0][] : rows;
+    }
+
+    private void changeWords(String action, String id, BrowserForm form)
+            throws IOException, InvalidInputException, StorageFullException {
+        String key = form.text("id", 32, false);
+        String[][] previous = words(id);
+        int index = -1;
+        for (int i = 0; i < previous.length; i++) if (previous[i][2].equals(key)) index = i;
+        boolean delete = action.equals("v17-word-delete");
+        if (index < 0 && (!key.isEmpty() || delete)) throw new InvalidInputException("This word no longer exists.");
+        String[][] next = new String[MAX_WORDS][];
+        int count = 0;
+        if (index < 0) next[count++] = word(id, BrowserRecords.token(), form);
+        for (int i = 0; i < previous.length && count < MAX_WORDS; i++) {
+            if (i == index) {
+                if (!delete) next[count++] = word(id, key, form);
+            } else {
+                next[count++] = previous[i];
+            }
+        }
+        if (count == 0) next[count++] = BrowserRecords.row(WORD, id, "empty");
+        records.replace(id, WORD, Arrays.copyOf(next, count));
+    }
+
+    private static String[] word(String id, String key, BrowserForm form) throws InvalidInputException {
+        return BrowserRecords.row(WORD, id, key, form.text("term", 40, true), form.text("meaning", 80, false));
+    }
+
+    String[] saved(String id) {
+        return texts(records.list(SAVED, id, MAX_SAVED));
+    }
+
+    private static String[] texts(String[][] rows) {
+        String[] texts = new String[rows.length];
+        for (int i = 0; i < rows.length; i++) texts[i] = rows[i][3];
+        return texts;
+    }
+
+    private String state(String id) {
+        StringBuilder json = new StringBuilder("{\"settings\":");
+        String[] row = settings(id);
+        if (row == null) {
+            json.append("null");
+        } else {
+            String[] layout = row[9].split(":", -1);
+            json.append("{\"name\":").append(quote(row[3])).append(",\"gender\":").append(quote(row[4]))
+                .append(",\"look\":{\"skin\":").append(quote(row[5])).append(",\"hair\":").append(quote(row[6]))
+                .append(",\"color\":").append(quote(row[7])).append(",\"glasses\":").append(row[8].charAt(2) == '1')
+                .append("},\"introDone\":").append(row[8].charAt(3) == '1')
+                .append(",\"ai\":").append(aiAllowed(row, false)).append(",\"voice\":").append(voiceAllowed(row))
+                .append(",\"locale\":").append(quote(layout[0])).append(",\"size\":").append(quote(layout[1])).append('}');
+        }
+        json.append(",\"saved\":").append(BrowserHybridResponse.strings(saved(id)))
+            .append(",\"recent\":").append(BrowserHybridResponse.strings(texts(records.list(RECENT, id, MAX_RECENT))))
+            .append(",\"words\":[");
+        String[][] rows = words(id);
+        for (int i = 0; i < rows.length; i++) {
+            if (i > 0) json.append(',');
+            json.append("{\"id\":").append(quote(rows[i][2])).append(",\"w\":").append(quote(rows[i][3]))
+                .append(",\"m\":").append(quote(rows[i][4])).append('}');
+        }
+        return json.append("]}").toString();
+    }
+}

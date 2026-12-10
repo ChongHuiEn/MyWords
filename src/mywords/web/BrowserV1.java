@@ -67,6 +67,7 @@ final class BrowserV1 {
         return switch (action) {
             case "session", "demo", "logout", "consent", "v1-suggest", "v1-profile",
                     "v1-reject", "v1-undo", "v1-feedback", "v1-cancel",
+                    "v17-state", "v17-settings", "v17-save", "v17-recent", "v17-word-save", "v17-word-delete",
                     // Caregiver phone number for the home Call button (Settings > Person to call).
                     "partner-add", "partner-edit", "partner-delete", "call-target" -> true;
             default -> false;
