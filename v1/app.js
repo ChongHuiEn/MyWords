@@ -203,31 +203,40 @@ let dataJob = Promise.resolve();
 let paused = false;
 let consentScope = "";
 let journalAvailable = true;
-const pendingLocally = { ai: false, voice: false };
+const localWithdrawal = { ai: "", voice: "" };
 
 function withdrawalKey(scope) {
   return "mywords-v17:withdraw:" + consentScope + ":" + scope;
 }
 
-// This outbox only holds deny requests until Java confirms them. It never grants permission.
-function withdrawalPending(scope) {
-  if (pendingLocally[scope]) return true;
-  if (!consentScope) return false;
-  try { return localStorage.getItem(withdrawalKey(scope)) === "1"; }
-  catch { journalAvailable = false; return false; }
+// Retain a confirmed denial so an older settings response in another tab cannot undo it.
+function withdrawalMark(scope) {
+  if (consentScope && journalAvailable) {
+    try { return localStorage.getItem(withdrawalKey(scope)) || ""; }
+    catch { journalAvailable = false; }
+  }
+  return localWithdrawal[scope];
 }
 
 function sharingAllowed(scope) {
-  return Boolean(consentScope && !withdrawalPending(scope) && journalAvailable && me[scope] === true);
+  return Boolean(consentScope && !withdrawalMark(scope) && journalAvailable && me[scope] === true);
 }
 
-function setWithdrawalPending(scope, pending) {
-  pendingLocally[scope] = pending;
-  if (!consentScope) return;
+function setWithdrawalMark(scope, mark) {
+  localWithdrawal[scope] = mark;
   try {
-    if (pending) localStorage.setItem(withdrawalKey(scope), "1");
+    if (mark) localStorage.setItem(withdrawalKey(scope), mark);
     else localStorage.removeItem(withdrawalKey(scope));
   } catch { journalAvailable = false; }
+}
+
+function acknowledgeWithdrawal(scope, mark, setting) {
+  if (!mark || withdrawalMark(scope) !== mark) return;
+  if (setting === false && mark.startsWith("pending:")) {
+    setWithdrawalMark(scope, mark.replace("pending:", "off:"));
+  } else if (setting === true && mark.startsWith("off:")) {
+    setWithdrawalMark(scope, "");
+  }
 }
 
 function initializeConsentScope(scope) {
@@ -243,7 +252,7 @@ function initializeConsentScope(scope) {
 }
 
 function consentLabel(scope, on, off) {
-  if (withdrawalPending(scope)) return t("withdrawPending");
+  if (withdrawalMark(scope).startsWith("pending:")) return t("withdrawPending");
   return journalAvailable ? t(sharingAllowed(scope) ? on : off) : t("journalUnavailable");
 }
 
@@ -766,16 +775,21 @@ function stopSharing(scope) {
 async function setConsent(scope) {
   const button = $(scope === "ai" ? "aiToggle" : "ttsToggle");
   if (button.disabled || !consentScope) return;
-  const on = !withdrawalPending(scope) && me[scope] !== true;
+  let mark = withdrawalMark(scope);
+  const pending = mark.startsWith("pending:");
+  const on = !pending && (mark.startsWith("off:") || me[scope] !== true);
   if (on && !journalAvailable) { toast(t("journalUnavailable")); return; }
   button.disabled = true;
   if (!on) {
-    setWithdrawalPending(scope, true);
+    if (!pending) {
+      mark = "pending:" + crypto.randomUUID();
+      setWithdrawalMark(scope, mark);
+    }
     stopSharing(scope); paint();
   }
   try {
     const state = await changeData("v17-settings", { [scope]: on });
-    if (!on && state.settings?.[scope] === false) setWithdrawalPending(scope, false);
+    acknowledgeWithdrawal(scope, mark, state.settings?.[scope]);
     paint();
   } catch (e) {
     if (on) errorNotice(e);
@@ -787,7 +801,7 @@ async function setConsent(scope) {
 
 function reconcileWithdrawals() {
   if (paused) return;
-  for (const scope of ["ai", "voice"]) if (withdrawalPending(scope)) setConsent(scope);
+  for (const scope of ["ai", "voice"]) if (withdrawalMark(scope).startsWith("pending:")) setConsent(scope);
 }
 
 /* ---------- events ---------- */
@@ -948,7 +962,7 @@ async function logout() {
   try { await backend.logout(); } catch (e) { errorNotice(e); return; }
   paused = true;
   consentScope = "";
-  pendingLocally.ai = pendingLocally.voice = false;
+  localWithdrawal.ai = localWithdrawal.voice = "";
   me.introDone = false;
   $("pConsent").checked = false;
   contacts = []; callPlan = { contacts, countdown: 3, atCapacity: false }; result = null; lastWords = ""; savedExtra = []; recentSaid = []; dict = []; chips = [];
@@ -1021,15 +1035,23 @@ async function closeMeet() {
       if (!$("pConsent").checked) { step = PROFILE; meetPaint(); return; }
       Object.assign(fields, { name: $("pName").value.trim(), ai: true, voice: true });
     }
-    await changeData("v17-settings", fields, async () => {
+    const priorWithdrawal = {};
+    const saved = await changeData("v17-settings", fields, async () => {
       backend.resumeDemo();
       await backend.session();
       const state = await backend.post("v17-state");
       initializeConsentScope(state.consentScope);
       paused = false;
       // A replayed introduction must not undo a queued withdrawal.
-      for (const scope of ["ai", "voice"]) if (withdrawalPending(scope)) fields[scope] = false;
+      for (const scope of ["ai", "voice"]) {
+        const mark = withdrawalMark(scope);
+        if (mark.startsWith("pending:")) fields[scope] = false;
+        if (scope in fields) priorWithdrawal[scope] = mark;
+      }
     });
+    for (const scope of Object.keys(priorWithdrawal)) {
+      acknowledgeWithdrawal(scope, priorWithdrawal[scope], saved.settings?.[scope]);
+    }
     hideMeet();
     reconcileWithdrawals();
     loadContacts();
@@ -1075,11 +1097,9 @@ addEventListener("storage", event => {
   if (!consentScope || paused) return;
   const scope = ["ai", "voice"].find(value => event.key === withdrawalKey(value));
   if (!scope) return;
-  // Other tabs pause immediately. Once Java commits, refresh the authoritative settings.
-  stopSharing(scope);
-  if (event.newValue === null) {
-    pendingLocally[scope] = false;
-    me = { ...me, [scope]: false };
+  // Other tabs pause immediately. Refresh settings once Java confirms the change.
+  if (event.newValue) stopSharing(scope);
+  if (!event.newValue?.startsWith("pending:")) {
     const current = consentScope;
     backend.post("v17-state").then(state => {
       if (consentScope === current && state.consentScope === current) applyData(state);

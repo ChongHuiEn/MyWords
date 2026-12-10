@@ -205,10 +205,35 @@ async function verifyFailedWithdrawal(context, page) {
   assert.deepEqual(providerAttempts, []);
 
   await tab.waitForFunction(() => ['aiToggle', 'ttsToggle'].every(id => !document.getElementById(id).disabled));
+  await page.waitForFunction(() => ['aiToggle', 'ttsToggle'].every(id => !document.getElementById(id).disabled));
+  // Hold a genuine settings response obtained while both scopes are still committed on.
+  let captured, release;
+  const staleSettings = new Promise(resolve => { captured = resolve; });
+  const releaseSettings = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/v17-settings', async route => {
+    const reply = await route.fetch();
+    captured(await reply.json());
+    await releaseSettings;
+    await route.fulfill({ response: reply });
+  });
+  await page.click('#menu');
+  await page.click('#drawer [data-v="ms"]');
+  const staleState = (await staleSettings).settings;
+  assert.equal(staleState.ai, true);
+  assert.equal(staleState.voice, true);
+  await tab.click('#menu');
+  await changed(tab, 'v17-settings', () => tab.click('#drawer [data-v="zh"]'));
   await context.unroute('**/api/v17-settings', blockWithdrawal);
   await tab.evaluate(() => window.dispatchEvent(new Event('online')));
-  await tab.waitForFunction(() => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
-    .every(key => !key.startsWith('mywords-v17:withdraw:')));
+  await page.locator('html[lang="zh-MY"]').waitFor({ state: 'attached' });
+  release();
+  await page.locator('html[lang="ms-MY"]').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#aiToggle').getAttribute('aria-checked'), 'false');
+  assert.equal(await page.locator('#ttsToggle').getAttribute('aria-checked'), 'false');
+  await page.unroute('**/api/v17-settings');
+  await page.click('#closeMenu');
+  await page.click('#goTalk');
+  await page.locator('#v-type.on').waitFor();
   await page.reload();
   await page.locator('#meet.gone').waitFor({ state: 'attached' });
   const committed = (await state(page)).settings;
@@ -217,6 +242,12 @@ async function verifyFailedWithdrawal(context, page) {
   assert.equal(await page.locator('#aiToggle').getAttribute('aria-checked'), 'false');
   assert.equal(await page.locator('#ttsToggle').getAttribute('aria-checked'), 'false');
   assert.deepEqual(providerAttempts, []);
+  await page.click('#menu');
+  await changed(page, 'v17-settings', () => page.click('#aiToggle'));
+  await changed(page, 'v17-settings', () => page.click('#ttsToggle'));
+  await page.locator('#aiToggle[aria-checked="true"]').waitFor();
+  await page.locator('#ttsToggle[aria-checked="true"]').waitFor();
+  assert.equal(await page.evaluate(() => localStorage.length), 0);
   await tab.close();
 }
 
