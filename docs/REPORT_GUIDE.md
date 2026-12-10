@@ -4,15 +4,15 @@ Last updated: **8 December 2026 (MYT)**. This file **replaces the planning table
 
 **Purpose:** all four members, and the AI assistants they use, write the report, record the video and package the submission in **one consistent way**. The submission baseline is current `main`, commit `6b6b15f36aef2691ffb722a348fc0a5b18782e97` (8 December 2026 MYT). The separate [`V1_FEATURE_FREEZE.md`](V1_FEATURE_FREEZE.md) records older commit `ac43b1a`; its results are historical and must not be presented as current-main verification. When the code changes, update this file and refresh the evidence against the new submission commit.
 
-Read together with: `AGENTS.md` (rules), `docs/TEAM_HANDBOOK.md` (real API and status), lecturer template `sources/FOP_Project_Report_Template.pdf`.
+Read together with: `docs/TEAM_HANDBOOK.md` (real API and status), lecturer template `sources/FOP_Project_Report_Template.pdf`.
 
 ---
 
 ## 0. Starter prompt for your AI (copy, replace X and the sections)
 
-> I am Role X of the MyWords FOP project. Read `AGENTS.md`, `docs/TEAM_HANDBOOK.md` and `docs/REPORT_GUIDE.md`. Write **report sections [numbers]** that the guide assigns to my role. Follow the guide exactly: its section order and headings, its terminology (section 2), its figure numbers (section 5), its tables and its code-snippet rules. Use only facts and code that exist in the repository; quote code from the current files, never invent code, results or numbers. Write in clear academic English at a first-year level. Mark anything you could not verify as `[TO CHECK: ...]`. Output Markdown that I can paste into the Word template.
+> I am Role X of the MyWords FOP project. Read `docs/TEAM_HANDBOOK.md` and `docs/REPORT_GUIDE.md`. Write **report sections [numbers]** that the guide assigns to my role. Follow the guide exactly: its section order and headings, its terminology (section 2), its figure numbers (section 5), its tables and its code-snippet rules. Use only facts and code that exist in the repository; quote code from the current files, never invent code, results or numbers. Write in clear academic English at a first-year level. Mark anything you could not verify as `[TO CHECK: ...]`. Output Markdown that I can paste into the Word template.
 
-Each member writes **their own sections** in a separate file `report/drafts/section-<numbers>-<role>.md` and pushes it. Role A merges the drafts into the template (`.docx`) at the end.
+Each member writes **their own sections** in a separate draft file and shares it. Role A merges the drafts into the template (`.docx`) at the end.
 
 ---
 
@@ -249,7 +249,7 @@ Recording: 1080p, readable font size, microphone check; upload as `[TO CHECK: MP
 ## 7. Submission package (one ZIP, name `G[NN]_T3_MyWords.zip`, group number `[TO CHECK]`)
 The repository has two runnable interfaces. Include the current V1 runtime (`v1/`, `run-v1.ps1`, `run-v1.sh`, `src/`, `tests/`, `docs/`, `README.md`, `config.example.txt`, and `src/mywords/hybrid/phrases.psv`) and the classic GUI assets/backend if the team is submitting both (`MyWords.html`, `browser.js`, `mywords.css`, and the classic GUI's referenced resources). Include only fresh fictional demo data if the lecturer requires a pre-populated `data/` directory; otherwise let the app create it on first run. Verify the folder layout from the clean ZIP rather than copying build output.
 
-Exclude `config.txt`, real keys, private or real user data, `out/`, `bin/`, `.vscode/`, `.git/`, logs from real tests and `latest_roles/` (archive). Do not include live test credentials or local evaluation output.
+Exclude `config.txt`, real keys, private or real user data, `out/`, `bin/`, `.vscode/`, `.git/`, logs from real tests. Do not include live test credentials or local evaluation output.
 
 Final check: unzip into an empty folder, compile with Java 17, launch the exact interface(s) being submitted, run the offline phrasebook journey, and confirm data persistence only where that feature claims it. Current-main Talk and physical-device checks remain unverified unless new evidence is collected. Report `GroupNo_TrackNo_ProjectName.docx/.pdf`; both upload destinations `[TO CHECK: Q04]`. Group number, team identities, lecturer, upload destinations and the video link require confirmation from the team; leave placeholders until then.
 
@@ -257,7 +257,7 @@ Final check: unzip into an empty folder, compile with Java 17, launch the exact 
 | Date | What |
 | --- | --- |
 | 29 Nov | Offline milestone + figures 01–03, 05–13, 15, 17 |
-| 3 Dec | Each owner pushes report drafts (`report/drafts/`) |
+| 3 Dec | Each owner shares report drafts |
 | 5 Dec | AI milestone (PR #4 merged) + figures 04, 14, 16 |
 | 7 Dec | A merges the report; everyone reviews |
 | 8 Dec | Code freeze; record the video |

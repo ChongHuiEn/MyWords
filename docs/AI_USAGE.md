@@ -4,14 +4,14 @@ The purpose is consistent project context, not automatic authority over every to
 
 ## Repository-based workflow
 
-1. Put the shared `AGENTS.md` and `docs/` in the same project checkout. Merge with existing project guidance rather than blindly overwriting it.
+1. Put the shared `docs/` in the same project checkout. Merge with existing project guidance rather than blindly overwriting it.
 2. Ask the assistant to read the shared files and your role file before coding. Confirm what it actually read.
 3. Give it the actual repository/build instructions and a bounded task. The context pack alone contains no source code to compile.
 4. Keep the accepted contract version synchronized. A new chat should start from the latest files, not a teammate's stale pasted summary.
 
 ## Upload/paste workflow
 
-Upload the companion all-in-one Markdown file, or provide `AGENTS.md`, requirements, project context, architecture, integration, privacy, decisions/open questions and your role file. Provide the lecturer PDF when the tool can read it. If upload/context size is limited, ask the assistant to identify missing documents before making assumptions. A role file alone is insufficient context.
+Provide the requirements, project context, architecture, integration, privacy, decisions/open questions and your role file. Provide the lecturer PDF when the tool can read it. If upload/context size is limited, ask the assistant to identify missing documents before making assumptions. A role file alone is insufficient context.
 
 ## Copyable common starter prompt
 
@@ -20,10 +20,9 @@ You are my development assistant for MyWords — Let Me Finish My Sentence,
 our Universiti Malaya WIX1002 FOP Hackathon Track 3 Healthcare project.
 My developer role is [A / B / C / D].
 
-Read the supplied AGENTS.md, source/requirement notes, project context,
+Read the supplied source/requirement notes, project context,
 architecture, integration, privacy, roadmap, decisions/open questions and
-my role file before implementation. If I supplied the all-in-one snapshot,
-use its corresponding sections. Tell me which files/sections you read.
+my role file before implementation. Tell me which files/sections you read.
 
 This pack is a proposed design, not proof of working code or team agreement.
 Inspect the actual repository if available. Separate lecturer requirements,

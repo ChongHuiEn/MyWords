@@ -4,17 +4,17 @@ Last updated: **8 December 2026 (MYT)**. Submission baseline: current `main` at 
 
 The status table below began as a November draft and is not evidence that every later V1 feature was retested at this commit. Use the dated, commit-specific records in [`V1_TEST_REPORT.md`](V1_TEST_REPORT.md) and [`V1_ROLE_C_MEMORY_INTEGRATION.md`](V1_ROLE_C_MEMORY_INTEGRATION.md) for current evidence. The older [`V1_FEATURE_FREEZE.md`](V1_FEATURE_FREEZE.md) describes `ac43b1a`, not this submission baseline.
 
-**This is the single source of truth for the code that exists now.** For the report, video and ZIP, use [`REPORT_GUIDE.md`](REPORT_GUIDE.md). Give this file to your AI assistant together with `AGENTS.md` and your `docs/ROLE_X.md`. When this handbook and an older doc disagree, this handbook wins. `docs/INTEGRATION.md` v0.1 was the *proposal*. Section 4 below lists the *actual* signatures in `src/`.
+**This is the single source of truth for the code that exists now.** For the report, video and ZIP, use [`REPORT_GUIDE.md`](REPORT_GUIDE.md). Give this file to your AI assistant together with your `docs/ROLE_X.md`. When this handbook and an older doc disagree, this handbook wins. `docs/INTEGRATION.md` v0.1 was the *proposal*. Section 4 below lists the *actual* signatures in `src/`.
 
 ---
 
 ## 0. How to use this with an AI assistant
 
 1. Run `git pull` first. Your AI must see the latest code, not an old copy.
-2. Give it these files, in this order: `AGENTS.md`, `docs/TEAM_HANDBOOK.md` (this file), `docs/ROLE_X.md` (yours), and the Java files you will edit.
+2. Give it these files, in this order: `docs/TEAM_HANDBOOK.md` (this file), `docs/ROLE_X.md` (yours), and the Java files you will edit.
 3. Paste this starter prompt, replacing X:
 
-> I am Role X in the MyWords FOP project. Read AGENTS.md and docs/TEAM_HANDBOOK.md first. Section 4 is the real API. Do not rename, remove or change the parameters of any public method listed there. Only edit files in my package (section 3). If I need something from another role's class, tell me what to ask them instead of editing their file. Use plain arrays plus int counters (no ArrayList/HashMap/List/Map/Set/streams), no JSON libraries, and Java 17. Explain the code line by line for a beginner. Before finishing, make sure the whole project compiles.
+> I am Role X in the MyWords FOP project. Read docs/TEAM_HANDBOOK.md first. Section 4 is the real API. Do not rename, remove or change the parameters of any public method listed there. Only edit files in my package (section 3). If I need something from another role's class, tell me what to ask them instead of editing their file. Use plain arrays plus int counters (no ArrayList/HashMap/List/Map/Set/streams), no JSON libraries, and Java 17. Explain the code line by line for a beginner. Before finishing, make sure the whole project compiles.
 
 4. Before you push, **[run the HTML app](../README.md#run-the-html-gui)** and click through your feature. If it does not open, do not push.
 
@@ -69,7 +69,6 @@ src/mywords/
 MyWords.html, browser.js, mywords.css  D's browser GUI
 data/         runtime .txt files (git-ignored, created automatically)
 docs/         shared docs; this handbook is the current contract
-latest_roles/ ARCHIVE copy of older role docs. Do not give it to your AI.
 ```
 
 Run the GUI with **`mywords.web.BrowserMain`** from the repository root and open the address printed in the terminal. See the [README](../README.md#run-the-html-gui). Run the Scanner menu with **`mywords.app.ConsoleMain`**.
@@ -311,7 +310,7 @@ Shared fictional test cases. Every role tests these:
 - [ ] **Review draft PR #4** with Roles A and D. Verify the HTML run instructions, shared backend and submission evidence, then record the review outcome.
 
 ### Everyone
-- [ ] Report, video and figures: follow `docs/REPORT_GUIDE.md` (your sections in its section 1, your figures in its section 5). Drafts go in `report/drafts/` by 3 Dec.
+- [ ] Report, video and figures: follow `docs/REPORT_GUIDE.md` (your sections in its section 1, your figures in its section 5).
 - [ ] Each member explains their own code in the 5–7 minute video.
 - [ ] Lecturer questions (`docs/OPEN_QUESTIONS.md` Q01–Q05) must be answered and recorded.
 
@@ -358,7 +357,7 @@ java -cp out mywords.web.BrowserChecks
 | `ui/MainFrame.java` (D) | Saving uses the confirmed session; stale AI results are discarded; only the Communicator can change AI sharing | Prevents saving to the wrong partner and a Supporter granting consent |
 | `app/AppController.java` (A) | Added session getters, `getSessionVersion`, `isCurrentSession`, `canActiveUserChangeConsent` | Used by the fixes above |
 | 26 Nov: `app/RequestSnapshot.java` (new), `AppController`, `FileManager` (A); `ui/MainFrame.java` (D); `ConsoleMenu` (A) | Request snapshot captured at the click, re-checked before sending; FileManager methods synchronized | B found that a quick conversation switch could send the previous keywords under the new profile's consent. Verified fixed: 10 race checks (including 200 switch-while-sending rounds), B's 54 and C's 7 checks pass together with PR #4 |
-| `AGENTS.md`, `docs/PROJECT_CONTEXT.md`, `docs/INTEGRATION.md`, `config.example.txt`, `.gitignore` | Role letters corrected; Malaysian slang section restored; `.vscode/` and `bin/` ignored | The old AGENTS.md used outdated role letters; the slang section was lost when docs were replaced |
+| Shared AI rules (not in the submission ZIP), `docs/PROJECT_CONTEXT.md`, `docs/INTEGRATION.md`, `config.example.txt`, `.gitignore` | Role letters corrected; Malaysian slang section restored; `.vscode/` and `bin/` ignored | The old shared rules used outdated role letters; the slang section was lost when docs were replaced |
 
 | 26 Nov (afternoon): `FileManager.appendAILogBatch` (A), console consent text (A), handbook, README | AI log rows for one request are written all-or-nothing; the console explains sending + local logging before AI sharing is turned on; the README no longer says the repo has no code | Requested in B's `ROLE_B.md` (partial log writes, consent wording) |
 
