@@ -39,6 +39,7 @@ final class BrowserApp {
     private static final String[] TOPICS = {"Toilet", "Eat or Drink", "Healthcare", "Comfort", "Others"};
     private static final String[] CATEGORIES = {"Family", "Friends", "Healthcare", "Others"};
     private static final int MAX_WORDS = 50;
+    private static final int V17_CONTACT_LIMIT = 5;
     private static final String[] REJECT_REASONS = {"WRONG_MEANING", "WRONG_TONE", "WRONG_PERSON_CONTEXT", "OTHER_UNSURE", "UNNATURAL"};
     private final AppController controller;
     private final FileManager files;
@@ -314,6 +315,7 @@ final class BrowserApp {
             case "feedback" -> feedback(profile, form);
             case "v17-state", "v17-save", "v17-recent", "v17-word-save", "v17-word-delete" ->
                     v17.handle(action, profile.getProfileId(), form);
+            case "v17-contacts" -> v17Contacts(profile);
             case "v17-dismiss" -> dismissV17(session, form);
             case "v17-language" -> languageV17(profile, session, form);
             case "v17-settings" -> {
@@ -411,18 +413,35 @@ final class BrowserApp {
         String context = category.toUpperCase(Locale.ROOT);
         String tone = form.text("tone", 120, false);
         if (tone.isEmpty()) tone = "HEALTHCARE".equals(context) ? "Polite" : "Friendly";
+        boolean creating = "partner-add".equals(action);
+        if (v1Mode && !phone.isEmpty() && (creating || !hasPhone(id, partnerId))
+                && contactCount(id) >= V17_CONTACT_LIMIT) {
+            throw new StorageFullException("Emergency contacts are full (5).");
+        }
+        ConversationPartner previous = creating ? null : files.getPartner(id, partnerId);
         ConversationPartner partner;
-        if ("partner-add".equals(action)) {
+        if (creating) {
             partner = controller.createPartner(owner(profile), id, context, name, tone);
         } else {
-            ConversationPartner original = files.getPartner(id, partnerId);
-            if (!context.equals(original.getContextCode())) throw new InvalidInputException("Keep the person's conversation category.");
+            if (!context.equals(previous.getContextCode())) throw new InvalidInputException("Keep the person's conversation category.");
             partner = new ConversationPartner(partnerId, id, context, name, tone);
             files.savePartner(partner);
         }
-        records.put("PARTNER", id, partner.getPartnerId(), role, phrase, phone);
-        if (records.get("CALL", id, id) == null && !phone.isEmpty()) {
-            records.put("CALL", id, id, partner.getPartnerId()); // the first person with a phone becomes the Call button's person
+        String[] metadata = BrowserRecords.row("PARTNER", id, partner.getPartnerId(), role, phrase, phone);
+        try {
+            if (records.get("CALL", id, id) == null && !phone.isEmpty()) {
+                records.putTogether(metadata, BrowserRecords.row("CALL", id, id, partner.getPartnerId()));
+            } else {
+                records.putTogether(metadata);
+            }
+        } catch (IOException | StorageFullException e) {
+            try {
+                if (creating) files.deletePartner(id, partner.getPartnerId());
+                else files.savePartner(previous);
+            } catch (IOException | InvalidInputException | StorageFullException rollback) {
+                e.addSuppressed(rollback);
+            }
+            throw e;
         }
         return userReply(id, ",\"partnerId\":" + quote(partner.getPartnerId()));
     }
@@ -432,8 +451,60 @@ final class BrowserApp {
             throws IOException, InvalidInputException, StorageFullException {
         String id = profile.getProfileId();
         ConversationPartner partner = files.getPartner(id, form.text("partner", 32, true));
+        if (v1Mode && !hasPhone(id, partner.getPartnerId())) {
+            throw new InvalidInputException("Choose an emergency contact with a phone number.");
+        }
         records.put("CALL", id, id, partner.getPartnerId());
         return userReply(id);
+    }
+
+    private boolean hasPhone(String id, String partner) {
+        String[] record = records.get("PARTNER", id, partner);
+        return record != null && !record[5].isEmpty();
+    }
+
+    private int contactCount(String id) throws InvalidInputException {
+        int count = 0;
+        for (ConversationPartner person : files.getPartners(id)) if (hasPhone(id, person.getPartnerId())) count++;
+        return count;
+    }
+
+    private String v17Contacts(CommunicationProfile profile) throws InvalidInputException {
+        String id = profile.getProfileId();
+        ConversationPartner[] partners = files.getPartners(id);
+        String[] main = records.get("CALL", id, id);
+        ConversationPartner[] ordered = new ConversationPartner[partners.length];
+        int count = 0;
+        for (ConversationPartner person : partners) {
+            if (main != null && main[3].equals(person.getPartnerId()) && hasPhone(id, main[3])) {
+                ordered[count++] = person;
+                break;
+            }
+        }
+        for (String category : CATEGORIES) {
+            for (ConversationPartner person : partners) {
+                if (count > 0 && person == ordered[0]) continue;
+                if (person.getContextCode().equalsIgnoreCase(category) && hasPhone(id, person.getPartnerId())) {
+                    ordered[count++] = person;
+                }
+            }
+        }
+        // Older files could contain more rows than the V17 UI historically displayed.
+        int visible = Math.min(count, V17_CONTACT_LIMIT);
+        StringBuilder json = new StringBuilder("{\"atCapacity\":").append(count >= V17_CONTACT_LIMIT);
+        json.append(",\"emergency\":{\"id\":\"999\",\"name\":\"999\",\"phone\":\"999\",\"sms\":false},\"countdown\":3,\"contacts\":[");
+        for (int i = 0; i < visible; i++) {
+            if (i > 0) json.append(',');
+            ConversationPartner person = ordered[i];
+            String[] record = records.get("PARTNER", id, person.getPartnerId());
+            String role = record[3];
+            if (role.equalsIgnoreCase(person.getContextCode()) || role.equals("Emergency contact")) role = "";
+            String next = i + 1 < visible ? ordered[i + 1].getPartnerId() : "";
+            json.append("{\"id\":").append(quote(person.getPartnerId())).append(",\"name\":").append(quote(person.getLabel()))
+                .append(",\"role\":").append(quote(role)).append(",\"phone\":").append(quote(record[5]))
+                .append(",\"sms\":true,\"next\":").append(quote(next)).append('}');
+        }
+        return json.append("]}").toString();
     }
 
     /** Keeps digits, spaces, dashes and one leading +, so the browser can make a tel: link. */

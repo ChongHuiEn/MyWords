@@ -46,6 +46,22 @@ public final class V17PersistenceChecks {
         String id = state.split("\"words\":\\[\\{\"id\":\"")[1].split("\"")[0];
         call(token, "v17-word-save", "id=" + id + "&term=roti+planta&meaning=Fictional+breakfast");
         call(token, "v17-word-delete", "id=starter-3");
+        for (int i = 1; i <= 5; i++) {
+            call(token, "partner-add", "name=Fictional+Contact+" + i
+                    + "&role=Friend&category=Family&phone=%2B1202555011" + i);
+        }
+        String plan = call(token, "v17-contacts", "");
+        String first = firstContact(plan);
+        String next = plan.split("\"next\":\"")[1].split("\"")[0];
+        expect(!next.isEmpty(), "Java did not supply next contact.");
+        call(token, "call-target", "partner=" + next);
+        expect(!firstContact(call(token, "v17-contacts", "")).equals(first), "Main target did not change.");
+        try {
+            call(token, "partner-add", "name=Fictional+Overflow&role=Friend&category=Family&phone=%2B12025550119");
+            throw new AssertionError("Allowed a sixth contact.");
+        } catch (mywords.exception.StorageFullException expected) {
+            expect(call(token, "v17-contacts", "").contains("\"atCapacity\":true"), "Capacity not reported.");
+        }
         try {
             call(token, "v17-settings", "locale=invalid");
             throw new AssertionError("Accepted invalid locale.");
@@ -64,6 +80,13 @@ public final class V17PersistenceChecks {
         expect(state.indexOf("kurang manis") == state.lastIndexOf("kurang manis"), "Duplicate save.");
         expect(!state.contains("Ah Ma") && !state.contains("Fictional 0"), "Deleted or expired data returned.");
         String other = app.run("demo", new BrowserForm(""), "").cookie();
+        String plan = call(token, "v17-contacts", "");
+        expect(plan.split("\"contacts\":")[1].startsWith("[{") && plan.indexOf("Fictional Contact 2") < plan.indexOf("Fictional Contact 1"),
+                "Main contact did not restore.");
+        String delete = firstContact(plan);
+        call(token, "partner-delete", "partner=" + delete);
+        expect(!call(token, "v17-contacts", "").contains("Fictional Contact 2"), "Deleted contact returned.");
+        expect(call(other, "v17-contacts", "").contains("\"contacts\":[]"), "Contacts leaked across guests.");
         String otherState = call(other, "v17-state", "");
         expect(!otherState.contains("Fictional") && !otherState.contains("roti planta"), "Guest data leaked.");
         try {
@@ -77,6 +100,10 @@ public final class V17PersistenceChecks {
     private String call(String token, String action, String body) throws Exception {
         expect(BrowserV1.accepts(action), "V17 HTTP allowlist excludes " + action);
         return app.run(action, new BrowserForm(body), token).json();
+    }
+
+    private static String firstContact(String plan) {
+        return plan.split("\"contacts\":\\[\\{\"id\":\"")[1].split("\"")[0];
     }
 
     private static String encode(String value) {
