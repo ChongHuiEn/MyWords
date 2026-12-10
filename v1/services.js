@@ -197,11 +197,12 @@
     if (signal.aborted) throw new DOMException('Suggestion canceled', 'AbortError');
     const fields = { partner, keywords, turn, interfaceLanguage: settings.language,
       language: apiLanguages[settings.suggestionLanguage] || '', online };
+    if (settings.managed) Object.assign(fields, { managed: true, retry: settings.retry, previous: settings.previous });
     let result;
     try {
       result = await post('v1-suggest', fields, signal);
     } catch (error) {
-      if (!fields.online || signal.aborted) throw error;
+      if (settings.managed || !fields.online || signal.aborted) throw error;
       result = await post('v1-suggest', { ...fields, online: false }, signal);
     }
     if (result.version !== 1 || typeof result.request !== 'string' || !Array.isArray(result.suggestions)
@@ -216,6 +217,7 @@
     });
     return {
       request: result.request, candidates, action: result.action,
+      canRetry: result.canRetry === true, common: result.common === true,
       message: typeof result.message === 'string' ? result.message.slice(0, 1000) : '',
       answers: Array.isArray(result.answers)
         ? result.answers.filter(value => typeof value === 'string' && value.length <= 300).slice(0, 2) : [],
