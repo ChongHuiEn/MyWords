@@ -195,7 +195,7 @@ const SIZE_OF = { '1': 'regular', '1.15': 'large', '1.3': 'largest' };
 /* ---------- Java-backed guest profile ---------- */
 let lang = "en", voice = "m", size = "regular";
 let me = {}, aiConsent = null, ttsConsent = null;
-let savedExtra = [], recentSaid = [], dict = [];
+let savedExtra = [], recentSaid = [], dict = [], chips = [];
 let contacts = [];
 let sessionPartner = "";
 let dataJob = Promise.resolve();
@@ -216,6 +216,7 @@ function applyData(state, repaint = true) {
   savedExtra = state.saved;
   recentSaid = state.recent;
   dict = state.words;
+  chips = state.chips;
   if (state.settings) {
     me = state.settings;
     lang = me.locale; size = me.size; voice = me.gender || "m";
@@ -357,7 +358,7 @@ function startEditWord(i) {
 }
 function stopEditWord() { editingWord = -1; $("newWord").value = $("newMeaning").value = ""; wordFormMode(); renderDict(); }
 function renderChips() {
-  $("chips").innerHTML = [...new Set([...dict.map(d => d.w), ...t("quick")])].map(w => `<button class="chip" data-chip="${esc(w)}">${esc(w)}</button>`).join("");
+  $("chips").innerHTML = chips.map(w => `<button class="chip" data-chip="${esc(w)}">${esc(w)}</button>`).join("");
 }
 function remember(text) { changeData("v17-recent", { text }).catch(errorNotice); }
 function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 2200); }
@@ -498,9 +499,7 @@ function openType(note, words) {
 }
 
 /* ---------- Choose: real sentence suggestions from Java ---------- */
-let lastWords = "", search = null, result = null, retryCount = 0;
-const dismissed = new Map();          // words -> Set of sentences the person already passed over
-const keyOf = s => s.normalize("NFC").toLowerCase().trim().replace(/\s+/g, " ").replace(/[.。!！]+$/, "");
+let lastWords = "", search = null, result = null;
 function cancelSearch() {
   if (!search) return;
   const { controller, turn } = search; search = null; controller.abort();
@@ -508,9 +507,10 @@ function cancelSearch() {
 }
 let askLanguage = "";              // one-off language from "Speak in"; not saved
 async function choose(words, { retry = false, language = "" } = {}) {
-  words = words.replace(/[\r\n\t]+/g, " ").trim().slice(0, 300);
+  words = words.trim();
   if (!words) return;
-  if (!retry) { retryCount = 0; askLanguage = language; if (words !== lastWords) dismissed.delete(words); }
+  if (!retry) askLanguage = language;
+  const previous = result?.request || "";
   lastWords = words;
   cancelSearch();
   const job = { controller: new AbortController(), turn: crypto.randomUUID() };
@@ -518,51 +518,27 @@ async function choose(words, { retry = false, language = "" } = {}) {
   if (view !== "choose") show("choose", true);
   mood("avChoose", "thinking"); renderChoose();
   try {
-    const settingsNow = { language: lang, suggestionLanguage: askLanguage || "match", managed: true };
+    const settingsNow = { language: lang, suggestionLanguage: askLanguage || "match", managed: true, retry, previous };
     const r = await backend.suggest(words, settingsNow, aiConsent === true ? "allowed" : "offline", job.turn, job.controller.signal);
     if (search !== job) return;
     result = r;
   } catch (e) {
     if (search !== job) return;
-    result = { failed: true, candidates: [], answers: [] };
+    if (retry) {
+      search = null; mood("avChoose", ""); openType(t("noMoreRetry"), lastWords); return;
+    }
+    // With no Java response, present static Quick say buttons and the communicator's own words.
+    result = { failed: true, common: true, candidates: t("everyday").slice(0, 3)
+      .map(text => ({ text, source: "LOCAL", language: lang })) };
   }
   search = null;
   mood("avChoose", "");
   renderChoose();
 }
-/* When no sentence came back (AI off or offline), offer saved and ready sentences that share a word */
-const STOP = new Set(["the", "and", "for", "you", "want", "need", "please", "saya", "nak", "mau", "我", "要"]);
-function readyMatches(words) {
-  const keys = words.toLowerCase().split(/[\s,.!?，。]+/).filter(k => (k.length > 2 || /\p{Script=Han}/u.test(k)) && !STOP.has(k));
-  if (!keys.length) return [];
-  const pool = [...new Set([...savedExtra, ...(result?.manual || []), ...t("everyday"), ...t("saved"), ...t("recentList")])];
-  // whole words only: "air" (water) must not match inside "wheelchair"; Chinese has no spaces, so it matches by characters
-  const wordsOf = s => s.toLowerCase().split(/[^\p{L}\p{N}]+/u);
-  const score = s => keys.filter(k => /\p{Script=Han}/u.test(k) ? s.includes(k) : wordsOf(s).some(w => w === k || (k.length >= 4 && w.startsWith(k)))).length;
-  return pool.map(s => [s, score(s)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3)
-    .map(([s]) => ({ text: s, source: savedExtra.includes(s) ? "SAVED" : "LOCAL", language: speech.speechLanguage(s, lang) }));
-}
-/* Nothing shares a word either: still give the person something to tap, never an empty screen */
-let commonShown = false;
-function commonSentences() {
-  const pool = [...new Set([...savedExtra, ...t("everyday"), ...t("saved")])];
-  return pool.slice(0, 3).map(s => ({ text: s, source: savedExtra.includes(s) ? "SAVED" : "LOCAL", language: speech.speechLanguage(s, lang) }));
-}
-function visibleCandidates() {
-  const gone = dismissed.get(lastWords) || new Set();
-  let list = (result?.candidates || []).filter(c => !gone.has(keyOf(c.text)));
-  commonShown = false;
-  if (!list.length && result && !result.candidates?.length) list = readyMatches(lastWords).filter(c => !gone.has(keyOf(c.text)));
-  if (!list.length && result && !result.candidates?.length) {
-    list = commonSentences().filter(c => !gone.has(keyOf(c.text)));
-    commonShown = list.length > 0;
-  }
-  return list;
-}
 function renderChoose() {
   const loading = !!search;
-  const list = loading ? [] : visibleCandidates();
-  $("chooseTitle").textContent = loading ? t("finding") : commonShown ? t("noCloseMatch") : list.length ? t("chooseTitle") : t("noMatches");
+  const list = loading ? [] : result?.candidates || [];
+  $("chooseTitle").textContent = loading ? t("finding") : result?.common ? t("noCloseMatch") : list.length ? t("chooseTitle") : t("noMatches");
   $("chooseSub").textContent = loading ? "" : list.length ? t("chooseSub") : "";
   let note = "";
   if (!loading && result) {
@@ -584,12 +560,8 @@ function renderChoose() {
 }
 function tryAgain() {
   if (search) return;
-  if (retryCount >= 2 || !result || result.failed || result.assistance === "offline") { openType(t("noMoreRetry"), lastWords); return; }
-  const gone = dismissed.get(lastWords) || new Set();
-  visibleCandidates().forEach(c => gone.add(keyOf(c.text)));
-  dismissed.set(lastWords, gone);
-  retryCount++;
-  choose(lastWords, { retry: true });
+  if (result?.canRetry) choose(lastWords, { retry: true });
+  else openType(t("noMoreRetry"), lastWords);
 }
 
 /* ---------- Speak: read the chosen sentence out loud ---------- */
@@ -622,16 +594,16 @@ function speakNow() {
   });
 }
 /* "Speak in": ready sentences switch language directly; other sentences are made again in that language */
-function speakIn(to) {
-  if (!saying) return;
-  const pools = L => [...T[L].everyday, ...T[L].saved, ...T[L].recentList];
-  for (const L of ["en", "ms", "zh"]) {
-    const i = pools(L).indexOf(saying.text);
-    if (i > -1) { say(pools(to)[i], to, true); return; }
-  }
-  const aiWorks = aiConsent === true && navigator.onLine && result && !result.failed && result.assistance !== "offline";
-  if (lastWords && aiWorks) { toast(t("newLang")); choose(lastWords, { language: to }); }
-  else { seg("out", saying.language); toast(t("noTranslate")); }
+async function speakIn(to) {
+  const job = saying;
+  if (!job) return;
+  try {
+    const reply = await backend.post("v17-language", { text: job.text, language: to, request: result?.request || "" });
+    if (job !== saying || view !== "speak") return;
+    if (reply.text) { say(reply.text, to, true); return; }
+    if (lastWords && reply.regenerate) { toast(t("newLang")); choose(lastWords, { language: to }); return; }
+  } catch { /* Device playback of the current sentence remains available. */ }
+  if (job === saying && view === "speak") { seg("out", saying.language); toast(t("noTranslate")); }
 }
 
 /* ---------- Emergency contacts (stored by Java, up to 5, main first) ---------- */
@@ -765,11 +737,16 @@ $("makeBtn").onclick = () => {
 };
 $("tryAgain").onclick = tryAgain;
 $("repeat").onclick = speakNow;
-$("wrong").onclick = () => {
-  if (lastWords && result && !result.failed && saying) {
-    const gone = dismissed.get(lastWords) || new Set(); gone.add(keyOf(saying.text)); dismissed.set(lastWords, gone);
+$("wrong").onclick = async () => {
+  const job = saying, previous = result;
+  if (!lastWords || !previous?.request || !job) { goTab("home"); return; }
+  try {
+    const reply = await backend.post("v17-dismiss", { request: previous.request, text: job.text });
+    if (saying !== job || result !== previous || view !== "speak") return;
+    result = { ...previous, common: reply.common, canRetry: reply.canRetry,
+      candidates: reply.suggestions.map(c => ({ ...c, language: speech.speechLanguage(c.text, lang) })) };
     show("choose", true); renderChoose();
-  } else goTab("home");
+  } catch (e) { errorNotice(e); }
 };
 $("finish").onclick = () => { saying = null; $("bubble").textContent = ""; goTab(tab); };
 $("homeSos").onclick = () => callPerson(0);
@@ -886,7 +863,7 @@ async function logout() {
   paused = true;
   me.introDone = false;
   $("pConsent").checked = false;
-  contacts = []; result = null; lastWords = ""; dismissed.clear(); savedExtra = []; recentSaid = []; dict = [];
+  contacts = []; result = null; lastWords = ""; savedExtra = []; recentSaid = []; dict = []; chips = [];
   goTab("home"); hist = ["home"]; hpos = 0; updateNav();
   openMeet(0);
 }

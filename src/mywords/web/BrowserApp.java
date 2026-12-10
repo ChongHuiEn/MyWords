@@ -77,7 +77,7 @@ final class BrowserApp {
 
     private record HybridRequest(Session session, ConversationPartner partner, String keywords,
                                  String id, HybridEngine.Turn turn, boolean v1,
-                                 GenerationRequest memoryRequest) {}
+                                 GenerationRequest memoryRequest, boolean managed, String locale) {}
 
     private static final class Session {
         final String token;
@@ -88,6 +88,9 @@ final class BrowserApp {
         Suggestion[] choices = new Suggestion[0];
         long revision;
         String v1Turn = "";
+        final V17Turn review = new V17Turn();
+        String[] v17Manual;
+        String locale = "en";
         final String[] canceledV1Turns = new String[12];
         int nextCanceledV1Turn;
         boolean[] rejected = new boolean[0]; // a rejected suggestion cannot be chosen again, the others stay available
@@ -311,6 +314,8 @@ final class BrowserApp {
             case "feedback" -> feedback(profile, form);
             case "v17-state", "v17-save", "v17-recent", "v17-word-save", "v17-word-delete" ->
                     v17.handle(action, profile.getProfileId(), form);
+            case "v17-dismiss" -> dismissV17(session, form);
+            case "v17-language" -> languageV17(profile, session, form);
             case "v17-settings" -> {
                 String state = v17.handle(action, profile.getProfileId(), form);
                 if (form.has("ai")) invalidatePending(profile.getProfileId());
@@ -615,19 +620,26 @@ final class BrowserApp {
                     if (turnId.equals(canceled)) return staleSuggestion();
                 }
             }
+            boolean managed = useV1 && form.checked("managed");
+            CommunicationProfile profile = files.getProfile(session.profile);
+            ConversationPartner partner = partner(profile, form);
+            String keywords = managed ? v17Input(form) : form.text("keywords", HybridEngine.MAX_INPUT, true);
+            String locale = managed ? v17.locale(session.profile) : "en";
+            // Match uses the communicator's words independently of interface localization.
+            String fallbackLanguage = useV1 ? "" : account(session.profile)[6];
+            Language language = BrowserHybridResponse.language(form.get("language"), fallbackLanguage, keywords);
+            boolean share = sharing(profile) && (!useV1 || (provider != LOCAL_ONLY && form.checked("online")));
+            if (managed) {
+                session.review.begin(partner.getPartnerId(), keywords, form.checked("retry"), share,
+                        form.get("previous"), session.requestId, session.choices);
+            }
             long revision = ++session.revision;
             session.requestId = "";
             session.choices = new Suggestion[0];
             session.rejected = new boolean[0];
             session.v1Turn = turnId;
-            CommunicationProfile profile = files.getProfile(session.profile);
-            ConversationPartner partner = partner(profile, form);
-            String keywords = form.text("keywords", HybridEngine.MAX_INPUT, true);
-            // V1 Match uses the communicator's words independently of interface localization.
-            String fallbackLanguage = useV1 ? "" : account(session.profile)[6];
-            Language language = BrowserHybridResponse.language(form.get("language"), fallbackLanguage, keywords);
-            boolean share = sharing(profile)
-                    && (!useV1 || (provider != LOCAL_ONLY && form.checked("online")));
+            session.v17Manual = null;
+            session.locale = locale;
             boolean checkOffer = useV1 && !share && provider != LOCAL_ONLY && form.checked("offerOnline");
             String modelKeywords = useV1 ? v1.foodInput(keywords) : keywords;
             V1Trace.record("vocabulary-normalized-input", modelKeywords);
@@ -649,7 +661,7 @@ final class BrowserApp {
                         partner.getContextCode(), modelKeywords, profile.getLanguageStyle(),
                         partner.getPreferredTone(), true, allowedPhrases, allowedFeedback);
             }
-            request = new HybridRequest(session, partner, keywords, requestId, turn, useV1, memoryRequest);
+            request = new HybridRequest(session, partner, keywords, requestId, turn, useV1, memoryRequest, managed, locale);
             if (!turn.modelNeeded()) {
                 return useV1 ? publishV1(request, turn, offerOnline) : publishHybrid(request, turn, false);
             }
@@ -755,6 +767,9 @@ final class BrowserApp {
     private Reply publishV1(HybridRequest request, HybridEngine.Turn turn, boolean offerOnline)
             throws InvalidInputException {
         Suggestion[] results = v1.suggestions(request.id(), request.partner(), request.keywords(), turn);
+        boolean generatedChoices = false;
+        for (Suggestion choice : results) if (Codes.SOURCE_AI.equals(choice.getSourceCode())) generatedChoices = true;
+        if (request.managed()) results = request.session().review.visible(results);
         String[] aiText = new String[results.length];
         int count = 0;
         for (Suggestion result : results) {
@@ -768,15 +783,73 @@ final class BrowserApp {
                 turn = hybrid.complete(request.turn(), request.session().revision, true, null);
                 results = v1.suggestions(request.id(), request.partner(), request.keywords(), turn);
                 count = 0;
+                generatedChoices = false;
+                if (request.managed()) results = request.session().review.visible(results);
                 V1Trace.record("display-log", "unavailable; using local assistance");
             }
+        }
+        String managedFields = "";
+        if (request.managed()) {
+            Session session = request.session();
+            boolean online = generatedChoices;
+            boolean common = false;
+            if (results.length == 0 && count == 0 && !turn.generated()) {
+                session.v17Manual = hybrid.manualBoard(turn.language());
+                V17Phrases.Fallback fallback = V17Phrases.fallback(request.id(), request.keywords(),
+                        request.locale(), v17.saved(session.profile), session.v17Manual, session.review);
+                results = fallback.choices();
+                common = fallback.common();
+            }
+            session.review.publish(online, common);
+            managedFields = reviewFields(session);
         }
         V1Trace.record("final-route", turn.action());
         return new Reply(publishSuggestions(request.session(), request.partner(), request.keywords(), request.id(),
                 results, BrowserHybridResponse.message(turn), BrowserHybridResponse.fields(hybrid, turn)
-                        + ",\"assistance\":" + quote(count > 0 ? "online" : "offline")
+                        + ",\"assistance\":" + quote(generatedChoices ? "online" : "offline")
                         + ",\"answers\":" + BrowserHybridResponse.strings(hybrid.answerChoices(turn))
-                        + ",\"offerOnline\":" + (offerOnline && results.length == 0)));
+                        + ",\"offerOnline\":" + (offerOnline && results.length == 0) + managedFields));
+    }
+
+    private static String v17Input(BrowserForm form) throws InvalidInputException {
+        String cleaned = form.get("keywords").replaceAll("[\\r\\n\\t]+", " ").strip();
+        if (cleaned.isEmpty() || cleaned.length() > HybridEngine.MAX_INPUT
+                || cleaned.codePoints().anyMatch(Character::isISOControl)) {
+            throw new InvalidInputException("Check keywords (300 characters maximum).");
+        }
+        return cleaned;
+    }
+
+    private String dismissV17(Session session, BrowserForm form) throws InvalidInputException {
+        V17Turn.requireCurrent(form.get("request"), session.requestId);
+        String text = form.text("text", 500, true);
+        boolean known = session.keywords.equals(text);
+        for (Suggestion choice : session.choices) if (choice.getText().equals(text)) known = true;
+        if (!known) throw new InvalidInputException("Choose a sentence from this result.");
+        session.review.dismiss(text);
+        session.choices = session.review.visible(session.choices);
+        if (session.v17Manual != null) {
+            V17Phrases.Fallback fallback = V17Phrases.fallback(session.requestId, session.keywords,
+                    session.locale, v17.saved(session.profile), session.v17Manual, session.review);
+            session.choices = fallback.choices();
+            session.review.publish(false, fallback.common());
+        }
+        return "{\"request\":" + quote(session.requestId) + ",\"suggestions\":"
+                + choicesJson(session.choices) + reviewFields(session) + "}";
+    }
+
+    private String languageV17(CommunicationProfile profile, Session session, BrowserForm form)
+            throws InvalidInputException {
+        String locale = option(form.get("language"), "speech language", "en", "ms", "zh");
+        String text = form.text("text", 500, true);
+        String translation = V17Phrases.translation(text, locale);
+        boolean regenerate = translation.isEmpty() && sharing(profile) && session.review.online()
+                && !session.requestId.isEmpty() && session.requestId.equals(form.get("request"));
+        return "{\"text\":" + quote(translation) + ",\"regenerate\":" + regenerate + "}";
+    }
+
+    private static String reviewFields(Session session) {
+        return ",\"canRetry\":" + session.review.canRetry() + ",\"common\":" + session.review.common();
     }
 
     private String cancelV1(BrowserForm form, Session session) throws InvalidInputException {
@@ -819,15 +892,18 @@ final class BrowserApp {
         session.rejected = new boolean[results.length];
         session.partnerId = partner.getPartnerId();
         session.keywords = keywords;
-        StringBuilder json = new StringBuilder("{\"request\":").append(quote(session.requestId))
-                .append(",\"message\":").append(quote(message))
-                .append(",\"suggestions\":[");
+        return "{\"request\":" + quote(session.requestId) + ",\"message\":" + quote(message)
+                + ",\"suggestions\":" + choicesJson(results) + additionalFields + "}";
+    }
+
+    private static String choicesJson(Suggestion[] results) {
+        StringBuilder json = new StringBuilder("[");
         for (int i = 0; i < results.length; i++) {
             if (i > 0) json.append(',');
             json.append("{\"text\":").append(quote(results[i].getText()))
                     .append(",\"source\":").append(quote(results[i].getSourceCode())).append('}');
         }
-        return json.append(']').append(additionalFields).append('}').toString();
+        return json.append(']').toString();
     }
 
     private String decision(CommunicationProfile profile, BrowserForm form, Session session)

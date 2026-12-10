@@ -25,6 +25,11 @@ final class V17Data {
         return records.get(SETTINGS, id, id);
     }
 
+    String locale(String id) {
+        String[] row = settings(id);
+        return row == null ? "en" : row[9].split(":", -1)[0];
+    }
+
     static boolean aiAllowed(String[] row, boolean legacy) {
         return row == null ? legacy : row[8].charAt(0) == '1';
     }
@@ -164,6 +169,22 @@ final class V17Data {
             json.append("{\"id\":").append(quote(rows[i][2])).append(",\"w\":").append(quote(rows[i][3]))
                 .append(",\"m\":").append(quote(rows[i][4])).append('}');
         }
-        return json.append("]}").toString();
+        return json.append("],\"chips\":")
+                .append(BrowserHybridResponse.strings(chips(rows, locale(id)))).append('}').toString();
+    }
+
+    private static String[] chips(String[][] rows, String locale) {
+        String[] defaults = V17Phrases.shortcuts(locale);
+        String[] result = new String[rows.length + defaults.length];
+        int count = 0;
+        for (String[] row : rows) count = addChip(result, count, row[3]);
+        for (String shortcut : defaults) count = addChip(result, count, shortcut);
+        return Arrays.copyOf(result, count);
+    }
+
+    private static int addChip(String[] chips, int count, String value) {
+        for (int i = 0; i < count; i++) if (chips[i].equals(value)) return count;
+        chips[count++] = value;
+        return count;
     }
 }
