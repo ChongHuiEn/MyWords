@@ -14,7 +14,7 @@ import mywords.storage.FileManager;
 
 /** Supplemental browser fields. FileManager remains the only writer of application files. */
 final class BrowserRecords {
-    static final int MAX_RECORDS = 620;
+    static final int MAX_RECORDS = FileManager.MAX_BROWSER_RECORDS;
     static final int WIDTH = 10;
     private static final SecureRandom RANDOM = new SecureRandom();
     private final FileManager files;
@@ -24,6 +24,7 @@ final class BrowserRecords {
     BrowserRecords(FileManager files) throws IOException, InvalidInputException, StorageFullException {
         this.files = files;
         String[][] stored = files.loadBrowserRecords();
+        for (String[] record : stored) V17Data.validateStored(record);
         count = stored.length;
         System.arraycopy(stored, 0, records, 0, count);
     }
@@ -93,16 +94,21 @@ final class BrowserRecords {
     }
 
     void put(String... values) throws IOException, StorageFullException {
-        int index = index(values[0], values[1], values[2]);
-        if (index < 0 && count == MAX_RECORDS) {
-            throw new StorageFullException("Browser settings storage is full.");
-        }
-        int nextCount = count + (index < 0 ? 1 : 0);
+        putTogether(row(values));
+    }
+
+    /** A contact and its initial main target are published in one text-file replacement. */
+    void putTogether(String[]... updates) throws IOException, StorageFullException {
         String[][] next = records.clone();
-        String[] row = new String[WIDTH];
-        java.util.Arrays.fill(row, "");
-        System.arraycopy(values, 0, row, 0, values.length);
-        next[index < 0 ? count : index] = row;
+        int nextCount = count;
+        for (String[] update : updates) {
+            int index = index(update[0], update[1], update[2]);
+            if (index < 0) {
+                if (nextCount == MAX_RECORDS) throw new StorageFullException("Browser settings storage is full.");
+                index = nextCount++;
+            }
+            next[index] = update;
+        }
         files.saveBrowserRecords(java.util.Arrays.copyOf(next, nextCount));
         records = next;
         count = nextCount;
@@ -117,6 +123,48 @@ final class BrowserRecords {
         files.saveBrowserRecords(java.util.Arrays.copyOf(next, count - 1));
         records = next;
         count--;
+    }
+
+    /** Removes contact and call-target rows in the same commit as the core partner. */
+    void deletePartner(String profile, String partner, boolean hasCore) throws IOException, InvalidInputException {
+        String[][] next = new String[MAX_RECORDS][];
+        int nextCount = 0;
+        for (int i = 0; i < count; i++) {
+            String[] row = records[i];
+            boolean target = ("PARTNER".equals(row[0]) && partner.equals(row[2]))
+                    || ("CALL".equals(row[0]) && partner.equals(row[3]));
+            if (!profile.equals(row[1]) || !target) next[nextCount++] = row;
+        }
+        String[][] snapshot = java.util.Arrays.copyOf(next, nextCount);
+        if (hasCore) files.deletePartner(profile, partner, snapshot);
+        else if (nextCount != count) files.saveBrowserRecords(snapshot);
+        records = next;
+        count = nextCount;
+    }
+
+    static String[] row(String... values) {
+        String[] row = new String[WIDTH];
+        java.util.Arrays.fill(row, "");
+        System.arraycopy(values, 0, row, 0, values.length);
+        return row;
+    }
+
+    /** Replace one profile's bounded list in one file write. */
+    void replace(String profile, String type, String[][] replacement) throws IOException, StorageFullException {
+        String[][] next = new String[MAX_RECORDS][];
+        int nextCount = 0;
+        for (int i = 0; i < count; i++) {
+            String[] current = records[i];
+            if (!type.equals(current[0]) || !profile.equals(current[1])) next[nextCount++] = current;
+        }
+        if (nextCount + replacement.length > next.length) {
+            throw new StorageFullException("Browser settings storage is full.");
+        }
+        System.arraycopy(replacement, 0, next, nextCount, replacement.length);
+        nextCount += replacement.length;
+        files.saveBrowserRecords(java.util.Arrays.copyOf(next, nextCount));
+        records = next;
+        count = nextCount;
     }
 
     private int index(String type, String profileId, String id) {

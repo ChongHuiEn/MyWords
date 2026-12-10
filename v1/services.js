@@ -61,7 +61,7 @@
     return null;
   }
 
-  let demoPaused = read(demoPausedKey, false) === true;
+  let demoPaused = false;
   let demoGeneration = 0;
   let logoutPending = demoPaused;
   let logoutJob;
@@ -89,6 +89,7 @@
         // Keep Java's validation message (for example InvalidInputException) so the page can show it.
         const detail = await response.json().catch(() => ({}));
         const failure = new Error('MyWords request failed');
+        failure.status = response.status;
         failure.serverMessage = typeof detail.error === 'string' ? detail.error : '';
         throw failure;
       }
@@ -161,6 +162,7 @@
   function requestLogout() {
     logoutJob ||= Promise.resolve(sessionJob).catch(() => {}).then(() => post('logout'))
       .then(() => { logoutPending = false; })
+      .catch(error => { demoPaused = false; logoutPending = false; throw error; })
       .finally(() => { logoutJob = undefined; });
     return logoutJob;
   }
@@ -189,18 +191,19 @@
 
   async function suggest(keywords, settings, sharing, turn, signal) {
     let online = sharing === 'allowed' && navigator.onLine;
-    const { partner } = await (online ? consent(true, signal).catch(() => {
+    const { partner } = await (online && !settings.managed ? consent(true, signal).catch(() => {
       online = false;
       return session();
     }) : session());
     if (signal.aborted) throw new DOMException('Suggestion canceled', 'AbortError');
     const fields = { partner, keywords, turn, interfaceLanguage: settings.language,
       language: apiLanguages[settings.suggestionLanguage] || '', online };
+    if (settings.managed) Object.assign(fields, { managed: true, retry: settings.retry, previous: settings.previous });
     let result;
     try {
       result = await post('v1-suggest', fields, signal);
     } catch (error) {
-      if (!fields.online || signal.aborted) throw error;
+      if (settings.managed || !fields.online || signal.aborted) throw error;
       result = await post('v1-suggest', { ...fields, online: false }, signal);
     }
     if (result.version !== 1 || typeof result.request !== 'string' || !Array.isArray(result.suggestions)
@@ -215,6 +218,8 @@
     });
     return {
       request: result.request, candidates, action: result.action,
+      canRetry: result.canRetry === true, common: result.common === true,
+      words: typeof result.words === "string" ? result.words : keywords,
       message: typeof result.message === 'string' ? result.message.slice(0, 1000) : '',
       answers: Array.isArray(result.answers)
         ? result.answers.filter(value => typeof value === 'string' && value.length <= 300).slice(0, 2) : [],
@@ -571,6 +576,7 @@
       resumeDemo: () => { demoPaused = false; } },
     speech: { record, speechLanguage, supported: recordingSupported },
     localAudio: { feedback, stopFeedback, chime, stopChime, speak, stopSpeech },
+    // Compatibility exports for previous V1 clients and tests. V17 does not use them.
     localData: { preferences, write, demoPaused: () => read(demoPausedKey, false) === true,
       setDemoPaused: paused => write(demoPausedKey, paused), demoPausedStorageKey: keyPrefix + demoPausedKey,
       aiConsent: () => savedConsent(aiConsentKey), saveAiConsent: decision => write(aiConsentKey, Number(decision)),

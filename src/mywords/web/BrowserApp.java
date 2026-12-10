@@ -39,11 +39,13 @@ final class BrowserApp {
     private static final String[] TOPICS = {"Toilet", "Eat or Drink", "Healthcare", "Comfort", "Others"};
     private static final String[] CATEGORIES = {"Family", "Friends", "Healthcare", "Others"};
     private static final int MAX_WORDS = 50;
+    private static final int V17_CONTACT_LIMIT = 5;
     private static final String[] REJECT_REASONS = {"WRONG_MEANING", "WRONG_TONE", "WRONG_PERSON_CONTEXT", "OTHER_UNSURE", "UNNATURAL"};
     private final AppController controller;
     private final FileManager files;
     private final BrowserRecords records;
     private final BrowserV1 v1;
+    private final V17Data v17;
     private final boolean v1Mode;
     private final HybridEngine hybrid;
     private final HybridProvider provider;
@@ -76,7 +78,7 @@ final class BrowserApp {
 
     private record HybridRequest(Session session, ConversationPartner partner, String keywords,
                                  String id, HybridEngine.Turn turn, boolean v1,
-                                 GenerationRequest memoryRequest) {}
+                                 GenerationRequest memoryRequest, boolean managed, String locale) {}
 
     private static final class Session {
         final String token;
@@ -87,6 +89,9 @@ final class BrowserApp {
         Suggestion[] choices = new Suggestion[0];
         long revision;
         String v1Turn = "";
+        final V17Turn review = new V17Turn();
+        String[] v17Manual;
+        String locale = "en";
         final String[] canceledV1Turns = new String[12];
         int nextCanceledV1Turn;
         boolean[] rejected = new boolean[0]; // a rejected suggestion cannot be chosen again, the others stay available
@@ -107,6 +112,7 @@ final class BrowserApp {
         hybrid = provider == null ? null : new HybridEngine(communicationOnly
                 ? HybridEngine.Routing.COMMUNICATION : HybridEngine.Routing.LOCAL_FIRST);
         records = new BrowserRecords(files);
+        v17 = new V17Data(records);
         v1 = new BrowserV1(files, records, vocabularyPath);
         controller = new AppController(files, ai, new MemoryManager(), new SuggestionService());
     }
@@ -150,10 +156,32 @@ final class BrowserApp {
         Session session = findSession(token);
         if (session == null) return false;
         try {
-            return files.getProfile(session.profile).isAiSharingEnabled();
+            return sharing(files.getProfile(session.profile));
         } catch (InvalidInputException e) {
             return false;
         }
+    }
+
+    synchronized boolean allowsVoice(String token) {
+        Session session = findSession(token);
+        if (session == null) return false;
+        String[] settings = v17.settings(session.profile);
+        // Archived clients without V17 settings request permission per utterance.
+        return settings == null || V17Data.voiceAllowed(settings);
+    }
+
+    synchronized String voicePreference(String token) {
+        Session session = findSession(token);
+        String[] settings = session == null ? null : v17.settings(session.profile);
+        return settings == null ? "" : "f".equals(settings[4]) ? "female" : "male";
+    }
+
+    private boolean sharing(CommunicationProfile profile) {
+        return V17Data.aiAllowed(v17ModeSettings(profile), profile.isAiSharingEnabled());
+    }
+
+    private String[] v17ModeSettings(CommunicationProfile profile) {
+        return v1Mode ? v17.settings(profile.getProfileId()) : null;
     }
 
     private Session findSession(String token) {
@@ -274,7 +302,7 @@ final class BrowserApp {
             throws InvalidInputException, StorageFullException, IOException, GeneralSecurityException {
         CommunicationProfile profile = files.getProfile(session.profile);
         return switch (action) {
-            case "consent" -> setConsent(profile, form.checked("enabled"));
+            case "consent" -> setConsent(profile, form);
             case "profile" -> profileSettings(profile, form);
             case "name" -> rename(profile, form);
             case "password" -> password(profile, form);
@@ -291,6 +319,20 @@ final class BrowserApp {
             case "phrases" -> phrases(profile, form);
             case "phrase-delete", "phrase-reuse" -> phraseAction(action, profile, form);
             case "feedback" -> feedback(profile, form);
+            // A paused guest resumes the same profile with a different session cookie.
+            case "v17-state" -> v17.state(profile.getProfileId(),
+                    BrowserRecords.demoKey("mywords-v17-withdrawal:" + profile.getProfileId()));
+            case "v17-save", "v17-recent", "v17-word-save", "v17-word-delete" ->
+                    v17.handle(action, profile.getProfileId(), form);
+            case "v17-contacts" -> v17Contacts(profile);
+            case "v17-dismiss" -> dismissV17(session, form);
+            case "v17-language" -> languageV17(profile, session, form);
+            case "v17-settings" -> {
+                boolean repeatedGrant = form.checked("ai") && sharing(profile);
+                String state = v17.handle(action, profile.getProfileId(), form);
+                if (form.has("ai") && !repeatedGrant) invalidatePending(profile.getProfileId());
+                yield state;
+            }
             case "v1-profile" -> v1.profile(profile.getProfileId(), form);
             case "v1-reject" -> v1Decision(profile, form, session);
             case "v1-undo" -> v1.undo(partner(profile, form), BrowserV1.token(form, "receipt"));
@@ -302,11 +344,18 @@ final class BrowserApp {
         };
     }
 
-    private String setConsent(CommunicationProfile profile, boolean enabled)
+    private String setConsent(CommunicationProfile profile, BrowserForm form)
             throws IOException, InvalidInputException, StorageFullException {
         owner(profile); // Browser sessions are issued to communicator accounts only.
-        saveProfile(profile, profile.getDisplayName(), enabled);
-        if (profile.isAiSharingEnabled() != enabled) invalidatePending(profile.getProfileId());
+        boolean enabled = form.checked("enabled");
+        String[] settings = v17ModeSettings(profile);
+        boolean repeatedGrant = enabled && V17Data.aiAllowed(settings, false);
+        if (settings != null) {
+            v17.saveAiConsent(settings, enabled, form.get("aiRevision"));
+        } else {
+            saveProfile(profile, profile.getDisplayName(), enabled);
+        }
+        if (!repeatedGrant) invalidatePending(profile.getProfileId());
         return userReply(profile.getProfileId());
     }
 
@@ -363,10 +412,17 @@ final class BrowserApp {
         String id = profile.getProfileId();
         String partnerId = form.text("partner", 32, false);
         if ("partner-delete".equals(action)) {
-            files.deletePartner(id, partnerId);
-            records.remove("PARTNER", id, partnerId);
-            String[] call = records.get("CALL", id, id);
-            if (call != null && partnerId.equals(call[3])) records.remove("CALL", id, id);
+            if (partnerId.isEmpty()) throw new InvalidInputException("Choose a contact to remove.");
+            boolean hasCore = false;
+            for (ConversationPartner person : files.getPartners(id)) {
+                if (partnerId.equals(person.getPartnerId())) hasCore = true;
+            }
+            if (hasCore && v1Mode && !hasPhone(id, partnerId)) {
+                throw new InvalidInputException("Choose an emergency contact to remove.");
+            }
+            if (!v1Mode && !hasCore) files.getPartner(id, partnerId);
+            // An absent V17 partner may have already been deleted or left metadata by an older build.
+            records.deletePartner(id, partnerId, hasCore);
             return userReply(id);
         }
         String name = form.text("name", 60, true);
@@ -377,18 +433,35 @@ final class BrowserApp {
         String context = category.toUpperCase(Locale.ROOT);
         String tone = form.text("tone", 120, false);
         if (tone.isEmpty()) tone = "HEALTHCARE".equals(context) ? "Polite" : "Friendly";
+        boolean creating = "partner-add".equals(action);
+        if (v1Mode && !phone.isEmpty() && (creating || !hasPhone(id, partnerId))
+                && contactCount(id) >= V17_CONTACT_LIMIT) {
+            throw new StorageFullException("Emergency contacts are full (5).");
+        }
+        ConversationPartner previous = creating ? null : files.getPartner(id, partnerId);
         ConversationPartner partner;
-        if ("partner-add".equals(action)) {
+        if (creating) {
             partner = controller.createPartner(owner(profile), id, context, name, tone);
         } else {
-            ConversationPartner original = files.getPartner(id, partnerId);
-            if (!context.equals(original.getContextCode())) throw new InvalidInputException("Keep the person's conversation category.");
+            if (!context.equals(previous.getContextCode())) throw new InvalidInputException("Keep the person's conversation category.");
             partner = new ConversationPartner(partnerId, id, context, name, tone);
             files.savePartner(partner);
         }
-        records.put("PARTNER", id, partner.getPartnerId(), role, phrase, phone);
-        if (records.get("CALL", id, id) == null && !phone.isEmpty()) {
-            records.put("CALL", id, id, partner.getPartnerId()); // the first person with a phone becomes the Call button's person
+        String[] metadata = BrowserRecords.row("PARTNER", id, partner.getPartnerId(), role, phrase, phone);
+        try {
+            if (records.get("CALL", id, id) == null && !phone.isEmpty()) {
+                records.putTogether(metadata, BrowserRecords.row("CALL", id, id, partner.getPartnerId()));
+            } else {
+                records.putTogether(metadata);
+            }
+        } catch (IOException | StorageFullException e) {
+            try {
+                if (creating) files.deletePartner(id, partner.getPartnerId());
+                else files.savePartner(previous);
+            } catch (IOException | InvalidInputException | StorageFullException rollback) {
+                e.addSuppressed(rollback);
+            }
+            throw e;
         }
         return userReply(id, ",\"partnerId\":" + quote(partner.getPartnerId()));
     }
@@ -398,8 +471,60 @@ final class BrowserApp {
             throws IOException, InvalidInputException, StorageFullException {
         String id = profile.getProfileId();
         ConversationPartner partner = files.getPartner(id, form.text("partner", 32, true));
+        if (v1Mode && !hasPhone(id, partner.getPartnerId())) {
+            throw new InvalidInputException("Choose an emergency contact with a phone number.");
+        }
         records.put("CALL", id, id, partner.getPartnerId());
         return userReply(id);
+    }
+
+    private boolean hasPhone(String id, String partner) {
+        String[] record = records.get("PARTNER", id, partner);
+        return record != null && !record[5].isEmpty();
+    }
+
+    private int contactCount(String id) throws InvalidInputException {
+        int count = 0;
+        for (ConversationPartner person : files.getPartners(id)) if (hasPhone(id, person.getPartnerId())) count++;
+        return count;
+    }
+
+    private String v17Contacts(CommunicationProfile profile) throws InvalidInputException {
+        String id = profile.getProfileId();
+        ConversationPartner[] partners = files.getPartners(id);
+        String[] main = records.get("CALL", id, id);
+        ConversationPartner[] ordered = new ConversationPartner[partners.length];
+        int count = 0;
+        for (ConversationPartner person : partners) {
+            if (main != null && main[3].equals(person.getPartnerId()) && hasPhone(id, main[3])) {
+                ordered[count++] = person;
+                break;
+            }
+        }
+        for (String category : CATEGORIES) {
+            for (ConversationPartner person : partners) {
+                if (count > 0 && person == ordered[0]) continue;
+                if (person.getContextCode().equalsIgnoreCase(category) && hasPhone(id, person.getPartnerId())) {
+                    ordered[count++] = person;
+                }
+            }
+        }
+        // Older files could contain more rows than the V17 UI historically displayed.
+        int visible = Math.min(count, V17_CONTACT_LIMIT);
+        StringBuilder json = new StringBuilder("{\"atCapacity\":").append(count >= V17_CONTACT_LIMIT);
+        json.append(",\"emergency\":{\"id\":\"999\",\"name\":\"999\",\"phone\":\"999\",\"sms\":false},\"countdown\":3,\"contacts\":[");
+        for (int i = 0; i < visible; i++) {
+            if (i > 0) json.append(',');
+            ConversationPartner person = ordered[i];
+            String[] record = records.get("PARTNER", id, person.getPartnerId());
+            String role = record[3];
+            if (role.equalsIgnoreCase(person.getContextCode()) || role.equals("Emergency contact")) role = "";
+            String next = i + 1 < visible ? ordered[i + 1].getPartnerId() : "";
+            json.append("{\"id\":").append(quote(person.getPartnerId())).append(",\"name\":").append(quote(person.getLabel()))
+                .append(",\"role\":").append(quote(role)).append(",\"phone\":").append(quote(record[5]))
+                .append(",\"sms\":true,\"next\":").append(quote(next)).append('}');
+        }
+        return json.append("]}").toString();
     }
 
     /** Keeps digits, spaces, dashes and one leading +, so the browser can make a tel: link. */
@@ -586,19 +711,26 @@ final class BrowserApp {
                     if (turnId.equals(canceled)) return staleSuggestion();
                 }
             }
+            boolean managed = useV1 && form.checked("managed");
+            CommunicationProfile profile = files.getProfile(session.profile);
+            ConversationPartner partner = partner(profile, form);
+            String keywords = managed ? v17Input(form) : form.text("keywords", HybridEngine.MAX_INPUT, true);
+            String locale = managed ? v17.locale(session.profile) : "en";
+            // Match uses the communicator's words independently of interface localization.
+            String fallbackLanguage = useV1 ? "" : account(session.profile)[6];
+            Language language = BrowserHybridResponse.language(form.get("language"), fallbackLanguage, keywords);
+            boolean share = sharing(profile) && (!useV1 || (provider != LOCAL_ONLY && form.checked("online")));
+            if (managed) {
+                session.review.begin(partner.getPartnerId(), keywords, form.checked("retry"), share,
+                        form.get("previous"), session.requestId, session.choices);
+            }
             long revision = ++session.revision;
             session.requestId = "";
             session.choices = new Suggestion[0];
             session.rejected = new boolean[0];
             session.v1Turn = turnId;
-            CommunicationProfile profile = files.getProfile(session.profile);
-            ConversationPartner partner = partner(profile, form);
-            String keywords = form.text("keywords", HybridEngine.MAX_INPUT, true);
-            // V1 Match uses the communicator's words independently of interface localization.
-            String fallbackLanguage = useV1 ? "" : account(session.profile)[6];
-            Language language = BrowserHybridResponse.language(form.get("language"), fallbackLanguage, keywords);
-            boolean share = profile.isAiSharingEnabled()
-                    && (!useV1 || (provider != LOCAL_ONLY && form.checked("online")));
+            session.v17Manual = null;
+            session.locale = locale;
             boolean checkOffer = useV1 && !share && provider != LOCAL_ONLY && form.checked("offerOnline");
             String modelKeywords = useV1 ? v1.foodInput(keywords) : keywords;
             V1Trace.record("vocabulary-normalized-input", modelKeywords);
@@ -620,7 +752,7 @@ final class BrowserApp {
                         partner.getContextCode(), modelKeywords, profile.getLanguageStyle(),
                         partner.getPreferredTone(), true, allowedPhrases, allowedFeedback);
             }
-            request = new HybridRequest(session, partner, keywords, requestId, turn, useV1, memoryRequest);
+            request = new HybridRequest(session, partner, keywords, requestId, turn, useV1, memoryRequest, managed, locale);
             if (!turn.modelNeeded()) {
                 return useV1 ? publishV1(request, turn, offerOnline) : publishHybrid(request, turn, false);
             }
@@ -691,7 +823,7 @@ final class BrowserApp {
         Session session = request.session();
         if (session != findSession(session.token) || session.revision != request.turn().revision()) return false;
         try {
-            return files.getProfile(session.profile).isAiSharingEnabled()
+            return sharing(files.getProfile(session.profile))
                     && request.partner() == files.getPartner(session.profile, request.partner().getPartnerId());
         } catch (InvalidInputException e) {
             return false;
@@ -726,6 +858,9 @@ final class BrowserApp {
     private Reply publishV1(HybridRequest request, HybridEngine.Turn turn, boolean offerOnline)
             throws InvalidInputException {
         Suggestion[] results = v1.suggestions(request.id(), request.partner(), request.keywords(), turn);
+        boolean generatedChoices = false;
+        for (Suggestion choice : results) if (Codes.SOURCE_AI.equals(choice.getSourceCode())) generatedChoices = true;
+        if (request.managed()) results = request.session().review.visible(results);
         String[] aiText = new String[results.length];
         int count = 0;
         for (Suggestion result : results) {
@@ -739,15 +874,73 @@ final class BrowserApp {
                 turn = hybrid.complete(request.turn(), request.session().revision, true, null);
                 results = v1.suggestions(request.id(), request.partner(), request.keywords(), turn);
                 count = 0;
+                generatedChoices = false;
+                if (request.managed()) results = request.session().review.visible(results);
                 V1Trace.record("display-log", "unavailable; using local assistance");
             }
+        }
+        String managedFields = "";
+        if (request.managed()) {
+            Session session = request.session();
+            boolean online = generatedChoices;
+            boolean common = false;
+            if (results.length == 0 && count == 0 && !turn.generated()) {
+                session.v17Manual = hybrid.manualBoard(turn.language());
+                V17Phrases.Fallback fallback = V17Phrases.fallback(request.id(), request.keywords(),
+                        request.locale(), v17.saved(session.profile), session.v17Manual, session.review);
+                results = fallback.choices();
+                common = fallback.common();
+            }
+            session.review.publish(online, common);
+            managedFields = reviewFields(session) + ",\"words\":" + quote(request.keywords());
         }
         V1Trace.record("final-route", turn.action());
         return new Reply(publishSuggestions(request.session(), request.partner(), request.keywords(), request.id(),
                 results, BrowserHybridResponse.message(turn), BrowserHybridResponse.fields(hybrid, turn)
-                        + ",\"assistance\":" + quote(count > 0 ? "online" : "offline")
+                        + ",\"assistance\":" + quote(generatedChoices ? "online" : "offline")
                         + ",\"answers\":" + BrowserHybridResponse.strings(hybrid.answerChoices(turn))
-                        + ",\"offerOnline\":" + (offerOnline && results.length == 0)));
+                        + ",\"offerOnline\":" + (offerOnline && results.length == 0) + managedFields));
+    }
+
+    private static String v17Input(BrowserForm form) throws InvalidInputException {
+        String cleaned = form.get("keywords").replaceAll("[\\r\\n\\t]+", " ").strip();
+        if (cleaned.isEmpty() || cleaned.length() > HybridEngine.MAX_INPUT
+                || cleaned.codePoints().anyMatch(Character::isISOControl)) {
+            throw new InvalidInputException("Check keywords (300 characters maximum).");
+        }
+        return cleaned;
+    }
+
+    private String dismissV17(Session session, BrowserForm form) throws InvalidInputException {
+        V17Turn.requireCurrent(form.get("request"), session.requestId);
+        String text = form.text("text", 500, true);
+        boolean known = session.keywords.equals(text);
+        for (Suggestion choice : session.choices) if (choice.getText().equals(text)) known = true;
+        if (!known) throw new InvalidInputException("Choose a sentence from this result.");
+        session.review.dismiss(text);
+        session.choices = session.review.visible(session.choices);
+        if (session.v17Manual != null) {
+            V17Phrases.Fallback fallback = V17Phrases.fallback(session.requestId, session.keywords,
+                    session.locale, v17.saved(session.profile), session.v17Manual, session.review);
+            session.choices = fallback.choices();
+            session.review.publish(false, fallback.common());
+        }
+        return "{\"request\":" + quote(session.requestId) + ",\"suggestions\":"
+                + choicesJson(session.choices) + reviewFields(session) + "}";
+    }
+
+    private String languageV17(CommunicationProfile profile, Session session, BrowserForm form)
+            throws InvalidInputException {
+        String locale = option(form.get("language"), "speech language", "en", "ms", "zh");
+        String text = form.text("text", 500, true);
+        String translation = V17Phrases.translation(text, locale);
+        boolean regenerate = translation.isEmpty() && sharing(profile) && session.review.online()
+                && !session.requestId.isEmpty() && session.requestId.equals(form.get("request"));
+        return "{\"text\":" + quote(translation) + ",\"regenerate\":" + regenerate + "}";
+    }
+
+    private static String reviewFields(Session session) {
+        return ",\"canRetry\":" + session.review.canRetry() + ",\"common\":" + session.review.common();
     }
 
     private String cancelV1(BrowserForm form, Session session) throws InvalidInputException {
@@ -790,15 +983,18 @@ final class BrowserApp {
         session.rejected = new boolean[results.length];
         session.partnerId = partner.getPartnerId();
         session.keywords = keywords;
-        StringBuilder json = new StringBuilder("{\"request\":").append(quote(session.requestId))
-                .append(",\"message\":").append(quote(message))
-                .append(",\"suggestions\":[");
+        return "{\"request\":" + quote(session.requestId) + ",\"message\":" + quote(message)
+                + ",\"suggestions\":" + choicesJson(results) + additionalFields + "}";
+    }
+
+    private static String choicesJson(Suggestion[] results) {
+        StringBuilder json = new StringBuilder("[");
         for (int i = 0; i < results.length; i++) {
             if (i > 0) json.append(',');
             json.append("{\"text\":").append(quote(results[i].getText()))
                     .append(",\"source\":").append(quote(results[i].getSourceCode())).append('}');
         }
-        return json.append(']').append(additionalFields).append('}').toString();
+        return json.append(']').toString();
     }
 
     private String decision(CommunicationProfile profile, BrowserForm form, Session session)
@@ -967,7 +1163,7 @@ final class BrowserApp {
         user.append("\"email\":").append(quote(account[3])).append(",\"name\":").append(quote(profile.getDisplayName()))
                 .append(",\"style\":").append(quote(profile.getLanguageStyle()))
                 .append(",\"tone\":").append(quote(profile.getPreferredTone()))
-                .append(",\"aiSharing\":").append(profile.isAiSharingEnabled());
+                .append(",\"aiSharing\":").append(sharing(profile));
         if (hybrid != null) user.append(",\"hybridPreview\":true");
         user.append(",\"gender\":").append(quote(account[5])).append(",\"language\":").append(quote(account[6]))
                 .append(",\"theme\":").append(quote(account[7])).append(",\"fontSize\":").append(quote(account[8]))
