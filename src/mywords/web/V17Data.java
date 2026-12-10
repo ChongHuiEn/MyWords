@@ -30,6 +30,21 @@ final class V17Data {
         return row == null ? "en" : row[9].split(":", -1)[0];
     }
 
+    static void validateStored(String[] row) throws InvalidInputException {
+        if (SETTINGS.equals(row[0]) && (!row[8].matches("[01]{4}")
+                || !row[9].matches("(en|ms|zh):(regular|large|largest)"))) {
+            throw new InvalidInputException("Check the V17 settings record in browser.txt.");
+        }
+    }
+
+    private static String emergencyText(String name, String locale) {
+        return switch (locale) {
+            case "ms" -> "Helo, ini " + name + ". Saya kena strok dan susah bercakap. Saya perlukan bantuan sekarang.";
+            case "zh" -> "你好，我是 " + name + "。我中风了，说话不方便。我现在需要帮忙。";
+            default -> "Hello, this is " + name + ". I had a stroke and can't speak well. I need help now.";
+        };
+    }
+
     static boolean aiAllowed(String[] row, boolean legacy) {
         return row == null ? legacy : row[8].charAt(0) == '1';
     }
@@ -160,6 +175,8 @@ final class V17Data {
                 .append(",\"ai\":").append(aiAllowed(row, false)).append(",\"voice\":").append(voiceAllowed(row))
                 .append(",\"locale\":").append(quote(layout[0])).append(",\"size\":").append(quote(layout[1])).append('}');
         }
+        String name = row == null || row[3].isEmpty() ? "Mei" : row[3];
+        json.append(",\"emergencyText\":").append(quote(emergencyText(name, locale(id))));
         json.append(",\"saved\":").append(BrowserHybridResponse.strings(saved(id)))
             .append(",\"recent\":").append(BrowserHybridResponse.strings(texts(records.list(RECENT, id, MAX_RECENT))))
             .append(",\"words\":[");

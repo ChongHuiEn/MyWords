@@ -24,6 +24,7 @@ final class BrowserRecords {
     BrowserRecords(FileManager files) throws IOException, InvalidInputException, StorageFullException {
         this.files = files;
         String[][] stored = files.loadBrowserRecords();
+        for (String[] record : stored) V17Data.validateStored(record);
         count = stored.length;
         System.arraycopy(stored, 0, records, 0, count);
     }

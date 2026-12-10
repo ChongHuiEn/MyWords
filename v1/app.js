@@ -19,8 +19,8 @@ en:{meetH:["Hi, I'm the little you.","Say a few words. I'll finish the sentence.
  addContact:n=>`Add a contact (${n} of 5)`,full:"5 of 5 contacts",chime:"Play a loud sound",chimeSub:"To get the attention of someone nearby",chimed:"Sound played",calling:"Calling…",endCall:"End call",
  tSay:"Say",tPhrases:"Sentences",tWords:"My words",tSos:"Emergency",
  settings:"Settings",signedIn:"Demo account",logout:"Log out",language:"Language",voice:"Voice",female:"Female",male:"Male",textSize:"Text size",normal:"Normal",large:"Large",larger:"Larger",
- aiTitle:"Sentence suggestions",aiOn:"On. Your typed words go to ILMU to make sentences; Talk audio goes to Google Gemini. Sentences saved in this browser stay here and are not sent as AI examples.",aiOff:"Off. Only your saved sentences are used.",manageContacts:"Emergency contacts",
- privacy:"Student demo. Use made-up names only. All data is deleted at the end of December 2026.",
+ aiTitle:"Sentence suggestions",aiOn:"On. Your typed words go to ILMU to make sentences; Talk audio goes to Google Gemini. Saved sentences are stored by MyWords and kept out of AI examples.",aiOff:"Off. Only your saved sentences are used.",manageContacts:"Emergency contacts",
+ privacy:"Student demo. Use made-up names only. Use this demo with fictional details.",
  heard:["Boboi","…","birthday","…","call"],
  recentList:["I want some kopi O, less sugar.","My left leg hurts more today."],
  saved:["Boboi is my youngest son.","I want some kopi O, less sugar.","Please speak slowly. I understand you."],
@@ -41,7 +41,7 @@ ms:{meetH:["Hai, saya si kecil anda.","Sebut sedikit. Saya habiskan ayatnya.","P
  addContact:n=>`Tambah orang (${n} daripada 5)`,full:"5 daripada 5 orang",chime:"Mainkan bunyi kuat",chimeSub:"Untuk menarik perhatian orang berdekatan",chimed:"Bunyi dimainkan",calling:"Memanggil…",endCall:"Tamat panggilan",
  tSay:"Cakap",tPhrases:"Ayat",tWords:"Perkataan",tSos:"Kecemasan",
  settings:"Tetapan",signedIn:"Akaun demo",logout:"Log keluar",language:"Bahasa",voice:"Suara",female:"Perempuan",male:"Lelaki",textSize:"Saiz tulisan",normal:"Biasa",large:"Besar",larger:"Lebih besar",
- aiTitle:"Cadangan ayat",aiOn:"Hidup. Perkataan yang anda taip dihantar ke ILMU untuk membuat ayat; audio Cakap dihantar ke Google Gemini. Ayat yang disimpan dalam pelayar ini kekal di sini dan tidak dihantar sebagai contoh AI.",aiOff:"Mati. Hanya ayat yang disimpan digunakan.",manageContacts:"Orang untuk kecemasan",
+ aiTitle:"Cadangan ayat",aiOn:"Hidup. Perkataan yang anda taip dihantar ke ILMU untuk membuat ayat; audio Cakap dihantar ke Google Gemini. MyWords menyimpan ayat dan tidak menghantarnya sebagai contoh AI.",aiOff:"Mati. Hanya ayat yang disimpan digunakan.",manageContacts:"Orang untuk kecemasan",
  privacy:"Demo pelajar. Guna nama rekaan sahaja. Semua data dipadam pada akhir Disember 2026.",
  heard:["Boboi","…","hari jadi","…","telefon"],
  recentList:["Saya nak kopi O, kurang manis.","Kaki kiri saya lebih sakit hari ini."],
@@ -63,7 +63,7 @@ zh:{meetH:["嗨，我是小小的你。","说几个字，我帮你把话说完�
  addContact:n=>`加联系人（${n}/5）`,full:"已满 5 位联系人",chime:"播放大声提示音",chimeSub:"提醒附近的人过来",chimed:"已播放提示音",calling:"正在打电话…",endCall:"挂断",
  tSay:"说话",tPhrases:"句子",tWords:"我的词",tSos:"紧急",
  settings:"设置",signedIn:"演示帐号",logout:"登出",language:"语言",voice:"声音",female:"女声",male:"男声",textSize:"字体大小",normal:"一般",large:"大",larger:"更大",
- aiTitle:"句子建议",aiOn:"开着。你输入的字会传给 ILMU 组成句子；「说话」录音会传给 Google Gemini。保存在这个浏览器里的句子留在本机，不会作为 AI 示例发送。",aiOff:"关着。只用你存好的句子。",manageContacts:"紧急联系人",
+ aiTitle:"句子建议",aiOn:"开着。你输入的字会传给 ILMU 组成句子；「说话」录音会传给 Google Gemini。MyWords 保存的句子不会作为 AI 示例发送。",aiOff:"关着。只用你存好的句子。",manageContacts:"紧急联系人",
  privacy:"学生演示版。请只用虚构的名字。所有资料会在 2026 年 12 月底删除。",
  heard:["Boboi","…","生日","…","电话"],
  recentList:["我要一杯咖啡乌，少糖。","我的左脚今天比较痛。"],
@@ -74,7 +74,6 @@ Object.assign(T.en,{
  speakIn:"Speak in",saveIt:"⭐ Save",savedOk:"Saved to your sentences",deleted:"Deleted",del:"Delete",
  aiOffNote:"Sentence suggestions are off, so these come from your saved sentences.",offlineNote:"No internet. Showing your saved sentences.",
  cancelHint:"Pressed by mistake? Tap Cancel.",speakingFor:"MyWords is speaking for you:",
- emMsg:"Hello, this is Mei. I had a stroke and can't speak well. I need help now. I am at home, 12 Jalan Melati, Petaling Jaya.",
  smsSent:n=>`📍 Your location was sent to ${n} by SMS`,noAnswer:n=>`No answer? Call ${n}`,e999:"Call 999 (ambulance, police)",
  skinNames:["Light","Medium","Tan","Dark"],colourNames:["Black","Brown","Grey","Maroon","Teal"]});
 Object.assign(T.ms,{
@@ -82,7 +81,6 @@ Object.assign(T.ms,{
  speakIn:"Sebut dalam",saveIt:"⭐ Simpan",savedOk:"Disimpan dalam ayat anda",deleted:"Dipadam",del:"Padam",
  aiOffNote:"Cadangan ayat dimatikan, jadi ini daripada ayat yang anda simpan.",offlineNote:"Tiada internet. Menunjukkan ayat yang anda simpan.",
  cancelHint:"Tertekan tak sengaja? Tekan Batal.",speakingFor:"MyWords sedang bercakap untuk anda:",
- emMsg:"Helo, ini Mei. Saya kena strok dan susah bercakap. Saya perlukan bantuan sekarang. Saya di rumah, 12 Jalan Melati, Petaling Jaya.",
  smsSent:n=>`📍 Lokasi anda dihantar kepada ${n} melalui SMS`,noAnswer:n=>`Tiada jawapan? Telefon ${n}`,e999:"Telefon 999 (ambulans, polis)",
  skinNames:["Cerah","Sederhana","Sawo matang","Gelap"],colourNames:["Hitam","Perang","Kelabu","Merah tua","Biru hijau"]});
 Object.assign(T.zh,{
@@ -90,7 +88,6 @@ Object.assign(T.zh,{
  speakIn:"用这个语言说",saveIt:"⭐ 保存",savedOk:"已存到你的句子",deleted:"已删除",del:"删除",
  aiOffNote:"句子建议已关，这些来自你存的句子。",offlineNote:"没有网络，先显示你存的句子。",
  cancelHint:"按错了？按「取消」。",speakingFor:"MyWords 正在帮你说：",
- emMsg:"你好，我是 Mei。我中风了，说话不方便。我现在需要帮忙。我在家，地址是 Petaling Jaya, Jalan Melati 12 号。",
  smsSent:n=>`📍 已用短信把你的位置发给 ${n}`,noAnswer:n=>`没人接？打给 ${n}`,e999:"打 999（救护车、警察）",
  skinNames:["白皙","中等","小麦色","深色"],colourNames:["黑色","棕色","灰色","酒红","青色"]});
 T.en.meetP[2]="Press Emergency. After 3 seconds I call your main person and tell them you need help.";
@@ -103,13 +100,10 @@ T.en.meetH.splice(3,0,"First, tell me about you.");T.en.meetP.splice(3,0,"So I c
 T.ms.meetH.splice(3,0,"Mula-mula, beritahu saya tentang anda.");T.ms.meetP.splice(3,0,"Supaya saya boleh sebut nama anda bila bercakap untuk anda.");
 T.zh.meetH.splice(3,0,"先告诉我你是谁。");T.zh.meetP.splice(3,0,"这样我帮你说话时，可以说出你的名字。");
 Object.assign(T.en,{yourName:"Your name",namePh:"e.g. Mei",genderL:"I am",genders:["Male","Female"],voiceFromLook:"I am (MyWords reads in this voice)",
- consent:"I agree that MyWords can save my name, my words and my emergency contacts, send the words I type or say to ILMU (a Malaysian AI) to make sentences, and share my location with my emergency contacts when I press Emergency. Student demo: all data is deleted at the end of December 2026.",
  needInfo:"Enter your name and tick the box to continue.",needGender:"Choose Male or Female so I know which voice to use."});
 Object.assign(T.ms,{yourName:"Nama anda",namePh:"cth. Mei",genderL:"Saya",genders:["Lelaki","Perempuan"],voiceFromLook:"Saya (MyWords membaca dengan suara ini)",
- consent:"Saya bersetuju MyWords menyimpan nama, perkataan dan orang untuk kecemasan saya, menghantar perkataan yang saya taip atau sebut ke ILMU (AI Malaysia) untuk membuat ayat, dan berkongsi lokasi saya dengan orang untuk kecemasan bila saya tekan Kecemasan. Demo pelajar: semua data dipadam pada akhir Disember 2026.",
  needInfo:"Masukkan nama dan tandakan kotak untuk teruskan.",needGender:"Pilih Lelaki atau Perempuan supaya saya tahu suara mana untuk digunakan."});
 Object.assign(T.zh,{yourName:"你的名字",namePh:"例如：Mei",genderL:"性别",genders:["男","女"],voiceFromLook:"性别（MyWords 会用这个声音念）",
- consent:"我同意 MyWords 保存我的名字、我的词和紧急联系人；把我打的字或说的话传给马来西亚 AI「ILMU」来组成句子；在我按「紧急求助」时，把我的位置发给紧急联系人。学生演示版：所有资料会在 2026 年 12 月底删除。",
  needInfo:"请填名字并勾选同意，才能继续。",needGender:"请选男或女，我才知道要用哪种声音。"});
 Object.assign(T.en,{quickTitle:"Quick say",mySent:"My sentences",everydayShort:["Thirsty","Toilet","Pain","Tired","Thank you"]});
 Object.assign(T.ms,{quickTitle:"Sebut cepat",mySent:"Ayat saya",everydayShort:["Dahaga","Tandas","Sakit","Penat","Terima kasih"]});
@@ -121,14 +115,13 @@ T.zh.homeHi=n=>`${n}，你好！你想说什么？`;
 /* ---------- wording for the live app (real backend, honest about what happens) ---------- */
 Object.assign(T.en,{
  wordsSub:"Names and words only you use. They show up as quick words when you type.",
- consent:"I agree that MyWords can save my name and my emergency contacts on this demo, send the words I type to ILMU and Talk audio to Google Gemini, and play sentences with an online voice. My saved and recent sentences, words, avatar and settings are stored by MyWords. Saved records are kept out of AI examples. If Gemini is unavailable, Cakap/Talk may use the browser’s speech service. Student demo: use fictional details only.",
+ consent:"I agree that MyWords can save my name and my emergency contacts on this demo, send the words I type to ILMU and Talk audio to Google Gemini, and play sentences with an online voice. My saved and recent sentences, words, avatar and settings are stored by MyWords. Saved records are kept out of AI examples. If Gemini is unavailable, Talk may use the browser’s speech service. Student demo: use fictional details only.",
  emSub:"Emergency counts down 3 seconds, then opens your phone to call your main contact. MyWords shows and can say out loud what you need. Up to 5 people.",
  i3p:"The red Emergency button calls the person you trust most.",
- privacy:"Student demo. Use made-up names only. All data is deleted at the end of December 2026.",
- aiOn:"On. Your typed words go to ILMU to make sentences; Talk audio goes to Google Gemini. Sentences saved in this browser stay here and are not sent as AI examples.",aiOff:"Off. Only saved and ready sentences are used. Talk is off.",
- ttsTitle:"Natural Malaysian voice",dgDisplay:"Display",dgOnline:"Online help",dgMore:"More",aiShortOn:"On: MyWords suggests full sentences",aiShortOff:"Off: only your saved sentences",aiDetail:"Typed words go to ILMU. Talk audio goes to Google Gemini. Saved sentences stay on this phone.",ttsShortOn:"On: a natural Malaysian voice reads aloud",ttsShortOff:"Off: your phone's own voice reads aloud",ttsDetail:"The sentence you choose is sent to ILMU to be read.",ttsOn:"On. The sentence you choose is sent to ILMU to be read aloud.",ttsOff:"Off. Your phone's own voice reads it.",
+ privacy:"Student demo. Use made-up names only. Use this demo with fictional details.",
+ aiOn:"On. Your typed words go to ILMU to make sentences; Talk audio goes to Google Gemini. Saved sentences are stored by MyWords and kept out of AI examples.",aiOff:"Off. Only saved and ready sentences are used. Talk is off.",
+ ttsTitle:"Natural Malaysian voice",dgDisplay:"Display",dgOnline:"Online help",dgMore:"More",aiShortOn:"On: MyWords suggests full sentences",aiShortOff:"Off: only your saved sentences",aiDetail:"Typed words go to ILMU. Talk audio goes to Google Gemini. MyWords stores saved sentences without using them as AI examples.",ttsShortOn:"On: a natural Malaysian voice reads aloud",ttsShortOff:"Off: your phone's own voice reads aloud",ttsDetail:"The sentence you choose is sent to ILMU to be read.",ttsOn:"On. The sentence you choose is sent to ILMU to be read aloud.",ttsOff:"Off. Your phone's own voice reads it.",
  listenTitle:"I'm listening…",listenSub:"Say a few words, then tap Done.",startingMic:"Getting the microphone ready…",processing:"Working out your words…",
- emMsg:"Hello, this is Mei. I had a stroke and can't speak well. I need help now.",
  sayAloud:"🔊 Say it out loud",sendSms:"✉️ Send as a text",noContacts:"Add the person to call first.",
  noMain:"No emergency contact yet",addFirst:"Add the person you trust most. Emergency will call them.",
  addContactTitle:"Add a contact",cNamePh:"Name, e.g. Lin",cRolePh:"Who, e.g. Daughter",remove:"Remove",removeSure:"Tap again to remove",callShort:"Call",
@@ -144,10 +137,9 @@ Object.assign(T.ms,{
  consent:"Saya bersetuju MyWords menyimpan nama dan orang untuk kecemasan saya dalam demo ini, menghantar perkataan yang saya taip ke ILMU dan audio Cakap ke Google Gemini, serta membaca ayat dengan suara dalam talian. MyWords menyimpan ayat tersimpan dan terkini, perkataan, avatar dan tetapan saya. Rekod tersimpan tidak dihantar sebagai contoh AI. Jika Gemini tidak tersedia, Cakap mungkin menggunakan perkhidmatan suara pelayar. Demo pelajar: guna maklumat rekaan sahaja.",
  emSub:"Kecemasan mengira 3 saat, kemudian membuka telefon untuk memanggil orang utama anda. MyWords menunjukkan dan boleh menyebut apa yang anda perlukan. Sehingga 5 orang.",
  i3p:"Butang merah Kecemasan menelefon orang yang paling anda percaya.",
- aiOn:"Hidup. Perkataan yang anda taip dihantar ke ILMU untuk membuat ayat; audio Cakap dihantar ke Google Gemini. Ayat yang disimpan dalam pelayar ini kekal di sini dan tidak dihantar sebagai contoh AI.",aiOff:"Mati. Hanya ayat simpanan dan ayat sedia digunakan. Cakap dimatikan.",
- ttsTitle:"Suara Malaysia semula jadi",dgDisplay:"Paparan",dgOnline:"Bantuan dalam talian",dgMore:"Lagi",aiShortOn:"Hidup: MyWords cadangkan ayat penuh",aiShortOff:"Mati: hanya ayat yang anda simpan",aiDetail:"Perkataan yang ditaip dihantar ke ILMU. Audio Cakap dihantar ke Google Gemini. Ayat yang disimpan kekal di telefon ini.",ttsShortOn:"Hidup: suara Malaysia semula jadi membaca",ttsShortOff:"Mati: suara telefon anda membaca",ttsDetail:"Ayat yang anda pilih dihantar ke ILMU untuk dibacakan.",ttsOn:"Hidup. Ayat yang anda pilih dihantar ke ILMU untuk dibacakan.",ttsOff:"Mati. Suara telefon anda yang membaca.",
+ aiOn:"Hidup. Perkataan yang anda taip dihantar ke ILMU untuk membuat ayat; audio Cakap dihantar ke Google Gemini. MyWords menyimpan ayat dan tidak menghantarnya sebagai contoh AI.",aiOff:"Mati. Hanya ayat simpanan dan ayat sedia digunakan. Cakap dimatikan.",
+ ttsTitle:"Suara Malaysia semula jadi",dgDisplay:"Paparan",dgOnline:"Bantuan dalam talian",dgMore:"Lagi",aiShortOn:"Hidup: MyWords cadangkan ayat penuh",aiShortOff:"Mati: hanya ayat yang anda simpan",aiDetail:"Perkataan yang ditaip dihantar ke ILMU. Audio Cakap dihantar ke Google Gemini. MyWords menyimpan ayat tanpa menggunakannya sebagai contoh AI.",ttsShortOn:"Hidup: suara Malaysia semula jadi membaca",ttsShortOff:"Mati: suara telefon anda membaca",ttsDetail:"Ayat yang anda pilih dihantar ke ILMU untuk dibacakan.",ttsOn:"Hidup. Ayat yang anda pilih dihantar ke ILMU untuk dibacakan.",ttsOff:"Mati. Suara telefon anda yang membaca.",
  startingMic:"Menyediakan mikrofon…",processing:"Sedang memahami perkataan anda…",
- emMsg:"Helo, ini Mei. Saya kena strok dan susah bercakap. Saya perlukan bantuan sekarang.",
  sayAloud:"🔊 Sebut dengan kuat",sendSms:"✉️ Hantar SMS",noContacts:"Tambah orang untuk dihubungi dahulu.",
  noMain:"Belum ada orang untuk kecemasan",addFirst:"Tambah orang yang paling anda percaya. Kecemasan akan menelefon mereka.",
  addContactTitle:"Tambah orang",cNamePh:"Nama, cth. Lin",cRolePh:"Siapa, cth. Anak perempuan",remove:"Padam",removeSure:"Tekan lagi untuk padam",callShort:"Telefon",
@@ -163,10 +155,9 @@ Object.assign(T.zh,{
  consent:"我同意 MyWords 在这个演示里保存我的名字和紧急联系人；把我输入的字传给 ILMU、把「说话」录音传给 Google Gemini 来组成句子；并用在线声音念出句子。MyWords 会保存我的收藏、最近说过的句子、词汇、头像及设置。保存的记录不会作为 AI 示例发送。若 Gemini 无法使用，说话功能可能改用浏览器语音服务。学生演示版，请只使用虚构资料。",
  emSub:"按「紧急求助」倒数 3 秒后，会打开手机拨号给主要联系人。MyWords 会显示并可以大声说出你需要帮忙。最多 5 位。",
  i3p:"红色的「紧急求助」按钮会打给你最信任的人。",
- aiOn:"开着。你输入的字会传给 ILMU 组成句子；「说话」录音会传给 Google Gemini。保存在这个浏览器里的句子留在本机，不会作为 AI 示例发送。",aiOff:"关着。只用存好的句子和现成句子，「说话」暂停。",
- ttsTitle:"自然的马来西亚声音",dgDisplay:"显示",dgOnline:"联网帮助",dgMore:"更多",aiShortOn:"开着：MyWords 帮你组成完整句子",aiShortOff:"关着：只用你存好的句子",aiDetail:"打的字会传给 ILMU，「说话」录音会传给 Google Gemini。存好的句子只留在这台手机。",ttsShortOn:"开着：用自然的马来西亚声音念",ttsShortOff:"关着：用手机自己的声音念",ttsDetail:"你选的句子会传给 ILMU 念出来。",ttsOn:"开着。你选的句子会传给 ILMU 念出来。",ttsOff:"关着。用手机自己的声音念。",
+ aiOn:"开着。你输入的字会传给 ILMU 组成句子；「说话」录音会传给 Google Gemini。MyWords 保存的句子不会作为 AI 示例发送。",aiOff:"关着。只用存好的句子和现成句子，「说话」暂停。",
+ ttsTitle:"自然的马来西亚声音",dgDisplay:"显示",dgOnline:"联网帮助",dgMore:"更多",aiShortOn:"开着：MyWords 帮你组成完整句子",aiShortOff:"关着：只用你存好的句子",aiDetail:"打的字会传给 ILMU，「说话」录音会传给 Google Gemini。MyWords 保存的句子不会作为 AI 示例发送。",ttsShortOn:"开着：用自然的马来西亚声音念",ttsShortOff:"关着：用手机自己的声音念",ttsDetail:"你选的句子会传给 ILMU 念出来。",ttsOn:"开着。你选的句子会传给 ILMU 念出来。",ttsOff:"关着。用手机自己的声音念。",
  startingMic:"正在准备麦克风…",processing:"正在听懂你说的话…",
- emMsg:"你好，我是 Mei。我中风了，说话不方便。我现在需要帮忙。",
  sayAloud:"🔊 大声说出来",sendSms:"✉️ 发短信",noContacts:"请先加一位紧急联系人。",
  noMain:"还没有紧急联系人",addFirst:"加上你最信任的人，「紧急求助」会打给他们。",
  addContactTitle:"加联系人",cNamePh:"名字，例如 阿琳",cRolePh:"关系，例如 女儿",remove:"删除",removeSure:"再按一次确认删除",callShort:"打电话",
@@ -201,10 +192,11 @@ let callPlan = { contacts: [], countdown: 3, atCapacity: false };
 let sessionPartner = "";
 let dataJob = Promise.resolve();
 let paused = false;
+let aiOffPending = false, voiceOffPending = false;
 
 const t = k => T[lang][k];
 const uName = () => me.name || 'Mei';
-const emText = () => t('emMsg').replace('Mei', uName());
+let emergencyText = "";
 const errorNotice = e => toast(e.serverMessage || t("serverUnavailable"));
 
 function paintPreferences() {
@@ -218,11 +210,12 @@ function applyData(state, repaint = true) {
   recentSaid = state.recent;
   dict = state.words;
   chips = state.chips;
+  emergencyText = state.emergencyText;
   if (state.settings) {
     me = state.settings;
     lang = me.locale; size = me.size; voice = me.gender || "m";
     gender = me.gender; look = { ...me.look };
-    aiConsent = me.ai; ttsConsent = me.voice;
+    aiConsent = me.ai && !aiOffPending; ttsConsent = me.voice && !voiceOffPending;
     if ($("meet").classList.contains("gone")) $("pName").value = me.name;
   }
   if (repaint) {
@@ -660,9 +653,9 @@ function callPerson(id, now) {
 function connect(c) {
   stopSiren();
   $("calling").dataset.state = "call";
-  $("emMsg").textContent = emText();
+  $("emMsg").textContent = emergencyText;
   $("smsLink").hidden = !c.sms;
-  if (c.sms) $("smsLink").href = "sms:" + c.phone.replace(/[^0-9+]/g, "") + "?body=" + encodeURIComponent(emText());
+  if (c.sms) $("smsLink").href = "sms:" + c.phone.replace(/[^0-9+]/g, "") + "?body=" + encodeURIComponent(emergencyText);
   $("callOthers").innerHTML = activeCallPlan.contacts.filter(person => person.id !== c.id)
     .map(person => `<button data-switch="${esc(person.id)}">${esc(person.name)}</button>`).join("")
     + (c.sms && activeCallPlan.emergency ? '<button data-switch="999">🚑 999</button>' : "");
@@ -675,7 +668,7 @@ function connect(c) {
 }
 function sayEmergency() {
   playback.stop();
-  playback.speak({ text: emText(), language: lang, voice: voice === "f" ? "female" : "male", origin: "quick" }, onlineVoice(), () => {});
+  playback.speak({ text: emergencyText, language: lang, voice: voice === "f" ? "female" : "male", origin: "quick" }, onlineVoice(), () => {});
 }
 /* two-tone wailing siren, made in the browser (no sound file needed) */
 function startSiren(sec) {
@@ -699,18 +692,32 @@ function startSiren(sec) {
 function stopSiren() { if (!siren) return; try { siren.o.stop(); siren.o2.stop(); siren.ac.close(); } catch (e) {} siren = null; }
 
 /* ---------- consent (AI suggestions + online voice) ---------- */
-function setAi(on) {
-  // Stop in-flight capture immediately on withdrawal. Java commits the durable decision.
+async function setAi(on) {
+  const button = $("aiToggle");
+  if (button.disabled) return;
+  button.disabled = true;
   if (!on) {
-    aiConsent = false; cancelVoice(); cancelSearch();
+    aiOffPending = true; aiConsent = false; cancelVoice(); cancelSearch();
     if (view === "listen") openType(t("talkNeedsAi"));
     paint();
   }
-  changeData("v17-settings", { ai: on }).catch(errorNotice);
+  try {
+    const state = await changeData("v17-settings", { ai: on });
+    aiOffPending = false; applyData(state);
+  } catch (e) { errorNotice(e); }
+  finally { button.disabled = false; }
 }
-function setTts(on) {
-  if (!on) { ttsConsent = false; playback.stop(); paint(); }
-  changeData("v17-settings", { voice: on }).catch(errorNotice);
+
+async function setTts(on) {
+  const button = $("ttsToggle");
+  if (button.disabled) return;
+  button.disabled = true;
+  if (!on) { voiceOffPending = true; ttsConsent = false; playback.stop(); paint(); }
+  try {
+    const state = await changeData("v17-settings", { voice: on });
+    voiceOffPending = false; applyData(state);
+  } catch (e) { errorNotice(e); }
+  finally { button.disabled = false; }
 }
 
 /* ---------- events ---------- */
@@ -932,12 +939,14 @@ async function closeMeet() {
       if (!$("pConsent").checked) { step = PROFILE; meetPaint(); return; }
       Object.assign(fields, { name: $("pName").value.trim(), ai: true, voice: true });
     }
-    await changeData("v17-settings", fields, async () => {
+    const state = await changeData("v17-settings", fields, async () => {
       backend.resumeDemo();
       await backend.session();
       paused = false;
     });
-    hideMeet();
+    if (fields.ai === true) aiOffPending = false;
+    if (fields.voice === true) voiceOffPending = false;
+    applyData(state); hideMeet();
     loadContacts();
   } catch (e) { errorNotice(e); }
   finally { $("meetSkip").disabled = false; checkProfile(); }
@@ -973,6 +982,12 @@ $("changeLook").onclick = () => openMeet(STEPS - 1);
 $("replayIntro").onclick = () => openMeet(0);
 
 /* ---------- start ---------- */
+addEventListener("online", () => {
+  serverTalk = null;
+  if (paused) return;
+  if (aiOffPending) setAi(false);
+  if (voiceOffPending) setTts(false);
+});
 addEventListener("pagehide", () => { cancelVoice(); cancelSearch(); playback.stop(); stopSiren(); });
 paintPreferences(); seg("out", lang);
 drawAvatars(); paint(); updateNav(); meetPaint();

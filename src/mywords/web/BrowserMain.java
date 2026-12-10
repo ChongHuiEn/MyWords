@@ -349,15 +349,17 @@ public final class BrowserMain implements AutoCloseable {
     private static void synthesize(HttpExchange exchange, String expectedOrigin, BrowserApp app, BrowserTts tts)
             throws IOException {
         var headers = exchange.getRequestHeaders();
+        String session = cookie(exchange, v1CookieName(exchange));
         if (!expectedOrigin.equalsIgnoreCase(headers.getFirst("Origin"))) {
             error(exchange, 403, "Open MyWords from its local server.");
-        } else if (!app.hasSession(cookie(exchange, v1CookieName(exchange)))) {
+        } else if (!app.hasSession(session)) {
             error(exchange, 401, "Sign in to MyWords first.");
         } else if (!"yes".equals(headers.getFirst("X-MyWords-TTS-Consent"))
-                || !app.allowsVoice(cookie(exchange, v1CookieName(exchange)))) {
+                || !app.allowsVoice(session)) {
             error(exchange, 403, "Online speech permission is required.");
         } else {
-            var reply = tts.synthesize(headers.getFirst("Content-Type"), exchange.getRequestBody());
+            var reply = tts.synthesize(headers.getFirst("Content-Type"), exchange.getRequestBody(),
+                    app.voicePreference(session), () -> app.allowsVoice(session));
             if (reply.audio() != null) send(exchange, 200, "audio/wav", reply.audio());
             else error(exchange, reply.status(), reply.message());
         }
