@@ -405,6 +405,9 @@ final class BrowserApp {
         String id = profile.getProfileId();
         String partnerId = form.text("partner", 32, false);
         if ("partner-delete".equals(action)) {
+            if (v1Mode && !hasPhone(id, partnerId)) {
+                throw new InvalidInputException("Choose an emergency contact to remove.");
+            }
             files.deletePartner(id, partnerId);
             records.remove("PARTNER", id, partnerId);
             String[] call = records.get("CALL", id, id);
@@ -878,7 +881,7 @@ final class BrowserApp {
                 common = fallback.common();
             }
             session.review.publish(online, common);
-            managedFields = reviewFields(session);
+            managedFields = reviewFields(session) + ",\"words\":" + quote(request.keywords());
         }
         V1Trace.record("final-route", turn.action());
         return new Reply(publishSuggestions(request.session(), request.partner(), request.keywords(), request.id(),
