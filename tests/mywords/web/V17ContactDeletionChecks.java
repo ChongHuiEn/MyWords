@@ -20,6 +20,7 @@ public final class V17ContactDeletionChecks {
         String token = call(app, "", "demo", "").cookie();
         String first = add(app, token, "Fictional Lin", "12025550117");
         String second = add(app, token, "Fictional Ng", "12025550118");
+        call(app, token, "call-target", "partner=" + first);
         String target = primary ? first : second;
         String remaining = primary ? second : first;
         Path browserFile = root.resolve("browser.txt");
@@ -47,15 +48,24 @@ public final class V17ContactDeletionChecks {
         delete(app, other, target);
         expect(Files.readString(browserFile).contains("|" + target + "|"), "An unrelated guest deleted the contact.");
 
-        // Simulate a legacy interrupted deletion where only the core row was written.
-        String profile = original.lines().filter(line -> line.startsWith("PARTNER|") && line.contains("|" + target + "|"))
-                .findFirst().orElseThrow().split("\\|")[1];
-        files.deletePartner(profile, target);
+        // Retry a previously failed deletion and repeat it against a fresh in-memory store.
+        delete(app, token, target);
         app = browser(reopen(root));
         delete(app, token, target);
-        delete(app, token, target);
+        expect(!Files.readString(browserFile).contains("|" + target + "|"), "Retry left phone or call metadata.");
+
+        // Separately simulate a legacy interrupted deletion where only the core row was written.
+        String orphan = add(app, token, "Fictional Orphan", "12025550119");
+        if (primary) call(app, token, "call-target", "partner=" + orphan);
+        files = reopen(root);
+        String profile = Files.readString(browserFile).lines().filter(line -> line.startsWith("PARTNER|") && line.contains("|" + orphan + "|"))
+                .findFirst().orElseThrow().split("\\|")[1];
+        files.deletePartner(profile, orphan);
+        app = browser(reopen(root));
+        delete(app, token, orphan);
+        delete(app, token, orphan);
         String rows = Files.readString(browserFile);
-        expect(!rows.contains("|" + target + "|"), "A phone row or call target survived a retry.");
+        expect(!rows.contains("|" + orphan + "|"), "A phone row or call target survived an orphan cleanup.");
         expect(rows.contains("|" + remaining + "|"), "Retry changed another contact.");
 
         // Verify normal deletion (including the linked primary row) and idempotence after reload.

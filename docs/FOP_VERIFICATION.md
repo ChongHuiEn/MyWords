@@ -7,6 +7,7 @@ The lecturer’s Part A §2 on PDF p. 1 requires Java business logic, storage, f
 | A §2, A §4 durable data | `BrowserApp.perform` → `V17Data` → `BrowserRecords` → `FileManager`. The active GUI uses `v17-state`, `v17-settings`, `v17-save`, `v17-recent` and `v17-word-*`. | `V17PersistenceChecks` writes and reads physical records in separate JVMs. |
 | A §2, selection and retry | `v1-suggest` in managed mode, `V17Phrases`, `V17Turn`, `v17-dismiss` and `v17-language`. | `V17BusinessChecks` tests the dispatcher and rule class. |
 | A §2, contact policy | `v17-contacts` returns the ordered, capped Java contact plan, next recipients and countdown. `partner-add` and `call-target` validate updates. | `V17PersistenceChecks` changes and restores main contact and verifies cap, deletion and guest isolation. |
+| A §4, contact deletion and consent failures | Java stages the contact and its browser metadata together. A repeated deletion can clear scoped metadata from an older partial write. The browser pauses a requested consent withdrawal until Java acknowledges it. | `V17ContactDeletionChecks` covers primary and secondary deletion, failed writes, reload, retry and legacy remnants. `V17ConsentWriteChecks` verifies committed flags, reload and guest resumption after a failed write. |
 | A §4 restart and exceptions | `FileManager.writeCoreFiles` stages all core files before replacing them and attempts rollback on publish failure. `BrowserMain` catches custom form and storage errors. | `WriteFailureChecks` obstructs the last file, checks the earlier files and reloads. |
 
 ## Files and identity
@@ -36,6 +37,8 @@ fixture=$(mktemp -d)
 java -cp "$check" mywords.web.V17PersistenceChecks write "$fixture"
 java -cp "$check" mywords.web.V17PersistenceChecks reload "$fixture"
 java -cp "$check" mywords.web.V17BusinessChecks
+java -cp "$check" mywords.web.V17ContactDeletionChecks
+java -cp "$check" mywords.web.V17ConsentWriteChecks
 java -cp "$check" mywords.storage.WriteFailureChecks
 node --test tests/v1-playback.test.mjs tests/v1-services.test.mjs
 ```
@@ -46,6 +49,6 @@ For the real GUI HTTP and restart test, make the Playwright module available to 
 node tests/v17-gui-restart.mjs
 ```
 
-On non-macOS systems set `CHROME` to the Chrome executable. Set `MYWORDS_PLAYWRIGHT` to the Playwright module entry point if it is installed outside the project. Set `MYWORDS_TEST_PORT` to an unused port if 18741 is unavailable. The harness stops its own JVM, uses a new browser context and transfers only the fictional authorized cookie to that context. Calls and SMS are intercepted by the harness. This test uses the offline Java configuration. Genuine provider speech, output and consent withdrawal during network failure need separate verification with approved fictional inputs.
+On non-macOS systems set `CHROME` to the Chrome executable. Set `MYWORDS_PLAYWRIGHT` to the Playwright module entry point if it is installed outside the project. Set `MYWORDS_TEST_PORT` to an unused port if 18741 is unavailable. The harness stops its own JVM, uses a new browser context and transfers only the fictional authorized cookie to that context. It exercises welcome localization, consent disclosure, turn-specific dismissal, validation feedback, and recovery from failed contact and consent writes. Calls and SMS are intercepted. Device playback is checked at the browser speech API. The harness uses the offline Java configuration and observes provider-bound browser requests during failed withdrawal. Live provider acceptance is a separate check.
 
 Existing historical V1 Chrome tests are retained. Their selectors and view expectations predate this layout, and they are not acceptance evidence for V17. The written repair report tracks which checks actually ran.

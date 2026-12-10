@@ -60,9 +60,9 @@ final class V17Data {
             case "v17-word-save", "v17-word-delete" -> changeWords(action, id, form);
             case "v17-save" -> sentence(id, SAVED, MAX_SAVED, form, false);
             case "v17-recent" -> sentence(id, RECENT, MAX_RECENT, form, true);
-            default -> { /* v17-state is a read. */ }
+            default -> throw new InvalidInputException("Unknown V17 settings or data action.");
         }
-        return state(id);
+        return state(id, "");
     }
 
     private void saveSettings(String id, BrowserForm form)
@@ -165,8 +165,10 @@ final class V17Data {
         return texts;
     }
 
-    private String state(String id) {
-        StringBuilder json = new StringBuilder("{\"settings\":");
+    String state(String id, String consentScope) {
+        StringBuilder json = new StringBuilder("{");
+        if (!consentScope.isEmpty()) json.append("\"consentScope\":").append(quote(consentScope)).append(',');
+        json.append("\"settings\":");
         String[] row = settings(id);
         if (row == null) {
             json.append("null");
