@@ -218,6 +218,7 @@
     return {
       request: result.request, candidates, action: result.action,
       canRetry: result.canRetry === true, common: result.common === true,
+      words: typeof result.words === "string" ? result.words : keywords,
       message: typeof result.message === 'string' ? result.message.slice(0, 1000) : '',
       answers: Array.isArray(result.answers)
         ? result.answers.filter(value => typeof value === 'string' && value.length <= 300).slice(0, 2) : [],

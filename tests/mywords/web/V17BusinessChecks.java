@@ -18,9 +18,10 @@ public final class V17BusinessChecks {
         String cookie = guest.cookie();
         String partner = guest.json().split("\"Others\":\\[\\{\"id\":\"")[1].split("\"")[0];
         app.run("v17-save", new BrowserForm("text=Please+pass+the+fictional+umbrella."), cookie);
-        var turn = app.run("v1-suggest", new BrowserForm("managed=true&online=false&keywords=umbrella"
+        var turn = app.run("v1-suggest", new BrowserForm("managed=true&online=false&keywords=%09umbrella%0A"
                 + "&partner=" + partner + "&turn=11111111-1111-1111-1111-111111111111"), cookie);
         expect(turn.json().contains("Please pass the fictional umbrella."), "Java did not rank saved fallback.");
+        expect(turn.json().contains("\"words\":\"umbrella\""), "GUI received unnormalized Java input.");
         expect(turn.json().contains("\"canRetry\":false"), "Offline retry must return to Type.");
         String request = turn.json().split("\"request\":\"")[1].split("\"")[0];
         String dismiss = app.run("v17-dismiss",

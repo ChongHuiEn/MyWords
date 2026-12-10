@@ -1,0 +1,51 @@
+# Academic candidate verification
+
+The lecturer’s Part A §2 on PDF p. 1 requires Java business logic, storage, file I/O and exception handling with a connected GUI. Part A §4 on p. 2 requires plain arrays with counters, custom exceptions, valid text files and restart restoration. Part A §5 on p. 2 requires source, data and launch instructions. The FOP repair branch leaves the public build and its data intact. The browser handles the UI, native device APIs, and fixed Quick say and direct speech on an already loaded page during loss of Java.
+
+| Requirement | Production implementation | Review evidence |
+|---|---|---|
+| A §2, A §4 durable data | `BrowserApp.perform` → `V17Data` → `BrowserRecords` → `FileManager`. The active GUI uses `v17-state`, `v17-settings`, `v17-save`, `v17-recent` and `v17-word-*`. | `V17PersistenceChecks` writes and reads physical records in separate JVMs. |
+| A §2, selection and retry | `v1-suggest` in managed mode, `V17Phrases`, `V17Turn`, `v17-dismiss` and `v17-language`. | `V17BusinessChecks` tests the dispatcher and rule class. |
+| A §2, contact policy | `v17-contacts` returns the ordered, capped Java contact plan, next recipients and countdown. `partner-add` and `call-target` validate updates. | `V17PersistenceChecks` changes and restores main contact and verifies cap, deletion and guest isolation. |
+| A §4 restart and exceptions | `FileManager.writeCoreFiles` stages all core files before replacing them and attempts rollback on publish failure. `BrowserMain` catches custom form and storage errors. | `WriteFailureChecks` obstructs the last file, checks the earlier files and reloads. |
+
+## Files and identity
+
+All files are UTF-8. The new rows use the existing escaped `#MyWords|1|BROWSER` format and ten fields per row. Examples below are schematic. Each row uses the guest profile ID. FileManager is the only application writer.
+
+| Row kind | Populated fields following kind, profile ID and record ID |
+|---|---|
+| `V17_SETTINGS` | Display name, gender, skin, hair, hair colour, four flags (AI, online voice, glasses, introduction completed), locale and text size. |
+| `V17_WORD` | Term and optional meaning. The empty marker records a deliberately empty dictionary. |
+| `V17_SAVED` | Explicitly saved sentence. |
+| `V17_RECENT` | Sentence selected for playback. Java caps and deduplicates the list. |
+| `PARTNER`, `CALL`, `V1_GUEST` | Existing metadata, selected primary contact and hashed guest links. The contact name itself remains in `partners.txt`. |
+
+The candidate does not make older localStorage entries authoritative or upload them automatically. It also does not delete those entries. V17's Saved, Recent and My words never become AI prompt examples. Java still honors separately granted reuse for partner-scoped records. A normal **Not right** is a temporary decision and is not automatically remembered as learning. Voice and AI switches apply to separate provider paths.
+
+## Independent test
+
+Use Java 17 or later and Node 22 or later. The following uses an isolated directory. Run from the extracted project root.
+
+```sh
+check=$(mktemp -d)
+find src tests -name '*.java' -print0 | xargs -0 javac --release 17 -encoding UTF-8 -d "$check"
+mkdir -p "$check/mywords/hybrid"
+cp src/mywords/hybrid/phrases.psv "$check/mywords/hybrid/"
+fixture=$(mktemp -d)
+java -cp "$check" mywords.web.V17PersistenceChecks write "$fixture"
+java -cp "$check" mywords.web.V17PersistenceChecks reload "$fixture"
+java -cp "$check" mywords.web.V17BusinessChecks
+java -cp "$check" mywords.storage.WriteFailureChecks
+node --test tests/v1-playback.test.mjs tests/v1-services.test.mjs
+```
+
+For the real GUI HTTP and restart test, make the Playwright module available to Node, followed by:
+
+```sh
+node tests/v17-gui-restart.mjs
+```
+
+On non-macOS systems set `CHROME` to the Chrome executable. Set `MYWORDS_PLAYWRIGHT` to the Playwright module entry point if it is installed outside the project. Set `MYWORDS_TEST_PORT` to an unused port if 18741 is unavailable. The harness stops its own JVM, uses a new browser context and transfers only the fictional authorized cookie to that context. Calls and SMS are intercepted by the harness. This test uses the offline Java configuration. Genuine provider speech, output and consent withdrawal during network failure need separate verification with approved fictional inputs.
+
+Existing historical V1 Chrome tests are retained. Their selectors and view expectations predate this layout, and they are not acceptance evidence for V17. The written repair report tracks which checks actually ran.

@@ -515,7 +515,7 @@ async function choose(words, { retry = false, language = "" } = {}) {
     const settingsNow = { language: lang, suggestionLanguage: askLanguage || "match", managed: true, retry, previous };
     const r = await backend.suggest(words, settingsNow, aiConsent === true ? "allowed" : "offline", job.turn, job.controller.signal);
     if (search !== job) return;
-    result = r;
+    result = r; lastWords = r.words;
   } catch (e) {
     if (search !== job) return;
     if (retry) {

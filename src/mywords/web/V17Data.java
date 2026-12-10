@@ -99,7 +99,11 @@ final class V17Data {
 
     private void sentence(String id, String type, int cap, BrowserForm form, boolean moveToFront)
             throws IOException, InvalidInputException, StorageFullException {
-        String text = form.text("text", 500, true);
+        String text = form.get("text").strip();
+        if (text.isEmpty() || text.length() > 500 || text.codePoints().anyMatch(ch ->
+                Character.isISOControl(ch) && ch != '\r' && ch != '\n' && ch != '\t')) {
+            throw new InvalidInputException("Check text (500 characters maximum).");
+        }
         String[][] previous = records.list(type, id, cap);
         String[][] next = new String[cap][];
         int count = 0;

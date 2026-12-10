@@ -4,7 +4,7 @@ MyWords is a student communication-aid prototype for a fictional demonstration. 
 
 ## Submission version
 
-The source baseline selected for these submission updates is GitHub `main` at **`6b6b15f36aef2691ffb722a348fc0a5b18782e97`** (8 December 2026, MYT). The fixes in this working copy are not committed yet, so the final submission commit will have a newer hash. The earlier [`V1_FEATURE_FREEZE.md`](docs/V1_FEATURE_FREEZE.md) describes a different historical build (`ac43b1a`); its results must not be presented as tests of this current version. See [`REPORT_GUIDE.md`](docs/REPORT_GUIDE.md) for the current packaging and report checklist.
+This academic candidate is based on GitHub main `f1f232a9f978a89383f3a94f27489c18b4e0383d`. See [FOP verification](docs/FOP_VERIFICATION.md) for the repaired routes, file formats and restart test. The source ZIP includes fictional seed data and a `SUBMISSION_VERSION.txt` manifest. The older freeze and presentation materials describe earlier revisions.
 
 ## Run V1 locally
 
@@ -18,7 +18,7 @@ Requirements: Java 17 or newer and PowerShell on Windows, or a POSIX shell on ma
 ./run-v1.sh --offline
 ```
 
-Keep the terminal open, then open [http://127.0.0.1:18120/](http://127.0.0.1:18120/) in Chrome or Edge. Select **Try Demo** and use **Type** to try fictional keywords. The offline mode does not require an API key or internet connection. Use **Saved by you** sentences offline; V1 stores those in this browser's local storage. Clearing browser data removes them.
+Keep the terminal open, then open [http://127.0.0.1:18120/](http://127.0.0.1:18120/) in Chrome or Edge. Complete the introduction with fictional details, then use **Type**. Offline mode needs a running local Java server and works without an API key or internet. The browser can still speak your own words and show fixed Quick say phrases during a Java outage if the page is already open and device speech is available.
 
 ## Run the Java checks
 
@@ -26,8 +26,8 @@ See the reproduction commands in [`V1_TEST_REPORT.md`](docs/V1_TEST_REPORT.md) a
 
 ## Privacy and known limits
 
-- The V1 phrasebook saved from the browser is kept in that browser and is available offline. It is not sent as an AI example.
-- Java feedback is also stored locally. V1-created rejection feedback has AI reuse disabled. The backend can include only separately AI-reuse-permitted Java records in a consented online prompt; there is no V1 control to enable that per-record permission.
+- V17 saves the phrasebook, recent sentences, vocabulary, avatar, settings and guest linkage in Java-managed text files under `data/v1/`. The guest cookie identifies those records. Clearing the cookie loses access to that guest. The browser does not upload records from older browser storage automatically.
+- The V17 **Not right** action changes only the current Java turn. Separately remembered Java feedback is stored in text files and has AI reuse disabled by default. The backend can include only separately AI-reuse-permitted Java records in a consented online prompt; there is no V1 control to enable that per-record permission.
 - Talk depends on Gemini access and microphone permission. The last recorded live Talk attempt returned HTTP 429, so successful live Talk is not established. The current-main checks and device status are listed in the report evidence.
 - No physical phone or tablet was available for acceptance testing; device microphone, speaker, and mobile-browser checks are not claimed as passed.
 
