@@ -4,7 +4,7 @@ MyWords is a student communication-aid prototype for a fictional demonstration. 
 
 ## Submission version
 
-This academic candidate is based on GitHub main `f1f232a9f978a89383f3a94f27489c18b4e0383d`. See [FOP verification](docs/FOP_VERIFICATION.md) for the repaired routes, file formats and restart test. The older freeze and presentation materials describe earlier revisions.
+This academic candidate is the FOP compliance version merged in pull request #22 (`47879c6`). See [FOP verification](docs/FOP_VERIFICATION.md) for the repaired routes, file formats and restart test. The older freeze and presentation materials describe earlier revisions.
 
 ## Run V1 locally
 
@@ -32,7 +32,7 @@ See the reproduction commands in [`V1_TEST_REPORT.md`](docs/V1_TEST_REPORT.md) a
 - Talk depends on Gemini access and microphone permission. The last recorded live Talk attempt returned HTTP 429, so successful live Talk is not established. The current-main checks and device status are listed in the report evidence.
 - No physical phone or tablet was available for acceptance testing; device microphone, speaker, and mobile-browser checks are not claimed as passed.
 
-Use fictional names and speech only. Never commit `config.txt`, API keys, or private `data/` files. Read [`AGENTS.md`](AGENTS.md) and [`TEAM_HANDBOOK.md`](docs/TEAM_HANDBOOK.md) before changing code.
+Use fictional names and speech only. Never commit `config.txt`, API keys, or private `data/` files. Read [`TEAM_HANDBOOK.md`](docs/TEAM_HANDBOOK.md) before changing code.
 
 ## Project and evidence
 
