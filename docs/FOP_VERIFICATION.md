@@ -24,7 +24,7 @@ All files are UTF-8. The new rows use the existing escaped `#MyWords|1|BROWSER` 
 
 The candidate does not make older localStorage entries authoritative or upload them automatically. It also does not delete those entries. V17's Saved, Recent and My words never become AI prompt examples. Java still honors separately granted reuse for partner-scoped records. A normal **Not right** is a temporary decision and is not automatically remembered as learning. Voice and AI switches apply to separate provider paths.
 
-Each V17 consent change submits the Java revision last seen for that scope. Java saves the flag and advances that scope's revision together on withdrawal, even if the flag was already off. Older or missing revisions return HTTP 409. A new explicit grant uses the latest revision. The browser can refresh after a conflict and asks for another action before sending a grant again. Failed writes preserve the committed flag and revision.
+Each V17 consent change submits the Java revision last seen for that scope. Java saves the flag and advances that scope's revision together on withdrawal, even if the flag was already off. Older or missing revisions return HTTP 409. Failed writes preserve the committed flag and revision. The browser retries a pending withdrawal using its original revision. If Java has since acknowledged a new grant, another explicit withdrawal is needed. A new grant also requires an explicit action with the latest revision.
 
 ## Independent test
 

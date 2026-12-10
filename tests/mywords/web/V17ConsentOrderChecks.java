@@ -7,6 +7,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import mywords.ai.AIHelper;
@@ -35,8 +36,17 @@ public final class V17ConsentOrderChecks {
         FileManager files = new FileManager(root.toString());
         DemoData.createIfEmpty(files);
         AtomicInteger generation = new AtomicInteger(), speech = new AtomicInteger(), synthesis = new AtomicInteger();
+        var started = new CompletableFuture<Void>();
+        var release = new CompletableFuture<Void>();
         try (var server = BrowserMain.startV1(Path.of("v1/index.html"), files, new AIHelper(files), 0,
-                (text, language) -> { generation.incrementAndGet(); return null; },
+                (text, language) -> {
+                    generation.incrementAndGet();
+                    if (text.equals("fictional duplicate lantern")) {
+                        started.complete(null);
+                        release.orTimeout(5, TimeUnit.SECONDS).join();
+                    }
+                    return null;
+                },
                 (audio, type) -> { speech.incrementAndGet(); return "Fictional blue lantern"; },
                 new BrowserTts((text, language, voice) -> { synthesis.incrementAndGet(); return AUDIO; }))) {
             var test = new V17ConsentOrderChecks("http://127.0.0.1:" + server.port());
@@ -76,6 +86,19 @@ public final class V17ConsentOrderChecks {
             if (generation.get() != (other.equals("ai") ? 2 : 1) || speech.get() != generation.get()
                     || synthesis.get() != (other.equals("voice") ? 2 : 1)) {
                 throw new AssertionError("Explicit grant did not restore the affected provider: " + scope);
+            }
+            if ("ai".equals(scope)) {
+                var pending = HTTP.sendAsync(test.request("v1-suggest", cookie, "partner=" + partner
+                        + "&keywords=fictional+duplicate+lantern&online=true&managed=true&turn=" + UUID.randomUUID()).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                try {
+                    started.get(5, TimeUnit.SECONDS);
+                    test.settings(cookie, fields(scope, true, current), 200);
+                    test.send("consent", cookie, "enabled=true&aiRevision=" + current, 200);
+                } finally {
+                    release.complete(null);
+                }
+                expectStatus(pending.get(5, TimeUnit.SECONDS), 200);
             }
 
             var enable = HTTP.sendAsync(test.request("v17-settings", cookie, fields(scope, true, current)).build(),

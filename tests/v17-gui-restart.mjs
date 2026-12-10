@@ -397,9 +397,58 @@ async function verifyDelayedGrants(browser, context, page) {
       assert.equal(granted.settings[other], before.settings[other]);
       await restored.locator(button + '[aria-checked="true"]').waitFor();
     }
+    await verifyLostAcknowledgements(browser, restored, cookies, tabs);
     console.log('Chrome rejected delayed AI and voice grants, then restored both withdrawals in a new JVM and cookie-only context.');
   } finally {
     await clean.close();
+  }
+}
+
+async function verifyLostAcknowledgements(browser, page, cookies, tabs) {
+  for (const { scope, button } of tabs) {
+    const loseReply = async route => {
+      const committed = await route.fetch();
+      assert.equal((await committed.json()).settings[scope], false);
+      await route.abort();
+    };
+    await page.route('**/api/v17-settings', loseReply);
+    await Promise.all([
+      page.waitForEvent('requestfailed', request => request.url().endsWith('/api/v17-settings')),
+      page.click(button)
+    ]);
+    await page.locator(button + ':not([disabled])').waitFor();
+    await page.unroute('**/api/v17-settings', loseReply);
+  }
+
+  const fresh = await browser.newContext();
+  try {
+    await fresh.addCookies(cookies);
+    const other = await fresh.newPage();
+    await other.goto(origin);
+    await other.locator('#meet.gone').waitFor({ state: 'attached' });
+    await other.click('#menu');
+    for (const { button } of tabs) {
+      assert.equal(await other.locator(button).getAttribute('aria-checked'), 'false');
+      await changed(other, 'v17-settings', () => other.click(button));
+      await other.locator(button + '[aria-checked="true"]').waitFor();
+    }
+    const retries = tabs.map(({ scope }) => page.waitForResponse(response =>
+      response.url().endsWith('/api/v17-settings') && response.request().method() === 'POST'
+      && new URLSearchParams(response.request().postData()).get(scope) === 'false'));
+    await page.reload();
+    for (const retry of await Promise.all(retries)) assert.equal(retry.status(), 409);
+    const reply = await other.request.post(origin + '/api/v17-state', { headers: { Origin: origin }, form: {} });
+    const { settings } = await reply.json();
+    assert.equal(settings.ai, true);
+    assert.equal(settings.voice, true);
+    await page.click('#menu');
+    for (const { button } of tabs) {
+      await page.locator(button + '[aria-checked="false"]:not([disabled])').waitFor();
+      await changed(page, 'v17-settings', () => page.click(button));
+    }
+    console.log('Lost withdrawal responses retried the original revisions. A newer explicit grant survived until a new withdrawal.');
+  } finally {
+    await fresh.close();
   }
 }
 

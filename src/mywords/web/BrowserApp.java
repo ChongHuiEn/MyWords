@@ -328,8 +328,9 @@ final class BrowserApp {
             case "v17-dismiss" -> dismissV17(session, form);
             case "v17-language" -> languageV17(profile, session, form);
             case "v17-settings" -> {
+                boolean repeatedGrant = form.checked("ai") && sharing(profile);
                 String state = v17.handle(action, profile.getProfileId(), form);
-                if (form.has("ai")) invalidatePending(profile.getProfileId());
+                if (form.has("ai") && !repeatedGrant) invalidatePending(profile.getProfileId());
                 yield state;
             }
             case "v1-profile" -> v1.profile(profile.getProfileId(), form);
@@ -348,12 +349,13 @@ final class BrowserApp {
         owner(profile); // Browser sessions are issued to communicator accounts only.
         boolean enabled = form.checked("enabled");
         String[] settings = v17ModeSettings(profile);
+        boolean repeatedGrant = enabled && V17Data.aiAllowed(settings, false);
         if (settings != null) {
             v17.saveAiConsent(settings, enabled, form.get("aiRevision"));
         } else {
             saveProfile(profile, profile.getDisplayName(), enabled);
         }
-        invalidatePending(profile.getProfileId());
+        if (!repeatedGrant) invalidatePending(profile.getProfileId());
         return userReply(profile.getProfileId());
     }
 

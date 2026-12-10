@@ -778,18 +778,21 @@ function stopSharing(scope) {
   } else playback.stop();
 }
 
-async function setConsent(scope) {
+async function setConsent(scope, automatic = false) {
   const button = $(scope === "ai" ? "aiToggle" : "ttsToggle");
   if (button.disabled || !consentScope) return;
   let mark = withdrawalMark(scope);
   const pending = mark.startsWith("pending:");
+  const pendingRevision = pending ? mark.split(":")[2] : "";
   const on = !pending && (mark.startsWith("off:") || me[scope] !== true);
-  const revision = consentRevisions[scope];
+  // An automatic retry must reuse the original revision, including after reload.
+  const revision = automatic ? pendingRevision : consentRevisions[scope];
+  if (!revision) return;
   if (on && !journalAvailable) { toast(t("journalUnavailable")); return; }
   button.disabled = true;
   if (!on) {
-    if (!pending) {
-      mark = "pending:" + crypto.randomUUID();
+    if (!pending || pendingRevision !== revision) {
+      mark = "pending:" + crypto.randomUUID() + ":" + revision;
       setWithdrawalMark(scope, mark);
     }
     stopSharing(scope); paint();
@@ -809,6 +812,8 @@ async function setConsent(scope) {
           return;
         }
       }
+      errorNotice(e);
+      return;
     }
     if (on) errorNotice(e);
     else toast(t("withdrawPending"));
@@ -819,7 +824,7 @@ async function setConsent(scope) {
 
 function reconcileWithdrawals() {
   if (paused) return;
-  for (const scope of ["ai", "voice"]) if (withdrawalMark(scope).startsWith("pending:")) setConsent(scope);
+  for (const scope of ["ai", "voice"]) setConsent(scope, true);
 }
 
 /* ---------- events ---------- */
@@ -1061,10 +1066,10 @@ async function closeMeet() {
       const state = await backend.post("v17-state");
       initializeConsentScope(state.consentScope);
       paused = false;
-      // A replayed introduction must not undo a queued withdrawal.
+      // Reconcile queued withdrawals separately, without refreshing their revisions.
       for (const scope of ["ai", "voice"]) {
         const mark = withdrawalMark(scope);
-        if (mark.startsWith("pending:")) fields[scope] = false;
+        if (mark.startsWith("pending:")) delete fields[scope];
         if (scope in fields) {
           priorWithdrawal[scope] = mark;
           fields[scope + "Revision"] = observedRevisions[scope] ?? state[scope + "Revision"];
